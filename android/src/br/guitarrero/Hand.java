@@ -23,6 +23,8 @@ final class Hand {
     final boolean able;                                     // este aparelho tem câmera e Android para isto
     volatile boolean on, adjusting;
     volatile boolean signs;                                 // o jeito de tocar: letras de Libras ou, sem isto, pinça
+    volatile boolean arm;                                   // ou a guitarra no braço, em teste (#169): só na página, como as Libras
+    private String taught;                                  // o que a pessoa mostrou dos dedos no braço, em JSON; vazio: ainda nada
     volatile int[] eye;                                     // os perfis de Eye: fps, resolução e tamanho
     private Eyes eyes;                                      // o leitor nativo com a câmera, ou null
     private int[] asked;                                    // com que perfis ele foi aberto
@@ -38,18 +40,18 @@ final class Hand {
         able = host.camera();
         String[] was = host.load("mao", "0 0").split(" ");
         on = able && was[0].equals("1"); fix = Integer.parseInt(was[1]);
-        eye = Eye.parse(host.load(Eye.KEY, ""));
+        eye = Eye.parse(host.load(Eye.KEY, "")); taught = host.load(ARM, "");
         String[] fell = host.load(FELL, "").split(" ");     // vezes seguidas que o jogo fechou com o nativo abrindo, nesta versão
         broken = !Olho.here() || host.lens() == null || fell.length == 2 && fell[0].equals(host.version()) && fell[1].compareTo("3") >= 0;
-        if (was.length > 3) { signs = was[2].equals("libras"); known = Integer.parseInt(was[3]); }      // antes de Libras eram só dois
+        if (was.length > 3) { signs = was[2].equals("libras"); arm = was[2].equals("braco"); known = Integer.parseInt(was[3]); }      // antes de Libras eram só dois
     }
-    private static final String FELL = "olho-quedas";
+    private static final String FELL = "olho-quedas", ARM = "braco";
     /** A pinça é lida pelo leitor nativo. */
     boolean near() { return !broken; }
     synchronized Eyes eyes() { return eyes; }
     synchronized void reload() { eye = Eye.parse(host.load(Eye.KEY, "")); }
     /** Onde fica o quadrinho na partida; null: a pessoa não quer a imagem. */
-    float[] spot(boolean up) { return Eye.spot(up, signs && Eye.ROOMS[eye[2]] == 0 ? 1 : eye[2]); }      // em Libras ele mostra também o sinal que vem
+    float[] spot(boolean up) { return Eye.spot(up, (signs || arm) && Eye.ROOMS[eye[2]] == 0 ? 1 : eye[2]); }      // em Libras ele mostra também o sinal que vem; no braço, onde está cada cor
     /** Troca um perfil. Vale na hora: se a câmera está ligada, ela abre de novo. */
     synchronized void eye(int which, int v) {
         int[] e = eye.clone();
@@ -116,7 +118,7 @@ final class Hand {
         synchronized (this) {
             rest(null);
             if (n != turn) return;
-            if (code.equals("motor") && lanes > 0) { broken = true; host.save(FELL, ""); play(lanes, false); return; }      // sem ele, a página
+            if (code.equals("motor") && lanes > 0) { broken = true; host.save(FELL, ""); play(lanes, PINCH); return; }      // sem ele, a página
             why = WHY.containsKey(code) ? WHY.get(code) : WHY.get("motor");
         }
     }
@@ -127,15 +129,19 @@ final class Hand {
         WHY.put("motor", "O leitor de mãos não funcionou neste aparelho.");
     }
     private void save() { host.save("mao", (on ? "1 " : "0 ") + fix + " " + mode() + " " + known); }
-    private String mode() { return signs ? "libras" : "pinca"; }
-    String name() { return !on ? "Tocar com gestos" : signs ? "Gestos: Libras" : "Gestos: pinça"; }
+    static final String PINCH = "pinca";
+    private String mode() { return signs ? "libras" : arm ? "braco" : PINCH; }
+    void use(String mode) { signs = mode.equals("libras"); arm = mode.equals("braco"); }
+    /** Como aparece no cartão e nas Opções. */
+    String label() { return signs ? "Libras" : arm ? "Braço, em teste" : "Pinça"; }
+    String name() { return !on ? "Tocar com gestos" : signs ? "Gestos: Libras" : arm ? "Gestos: braço" : "Gestos: pinça"; }
     synchronized int[] known() {
         int[] out = new int[Integer.bitCount(known)];
         for (int l = 0, i = 0; l < Libras.KEYS.length; l++) if ((known >> l & 1) != 0) out[i++] = l;
         return out;
     }
-    /** Libras sem letras que bastem: primeiro a escolinha. */
-    boolean green() { return signs && known().length < Libras.ENOUGH; }
+    /** Libras sem letras que bastem, ou o braço sem os dedos mostrados: primeiro a tela da câmera. */
+    boolean green() { return arm && taught.isEmpty() || signs && known().length < Libras.ENOUGH; }
     private static double clock() { return System.nanoTime() / 1e6; }
 
     private void ask(Object... kv) {
@@ -147,14 +153,15 @@ final class Hand {
     }
     /** A tela de ligar e experimentar. */
     synchronized void adjust(int lanes) { adjusting = true; air = null; turn++; rest(() -> page(lanes)); }
-    private synchronized void page(int lanes) { if (adjusting) ask("k", "abrir", "lanes", lanes, "fix", fix, "offset", Integer.parseInt(host.load("offset", "0")), "on", on, "mode", mode(), "known", new JSONArray(list(known()))); }
+    private synchronized void page(int lanes) { if (adjusting) ask("k", "abrir", "lanes", lanes, "fix", fix, "offset", Integer.parseInt(host.load("offset", "0")), "on", on, "mode", mode(), "known", new JSONArray(list(known())), "arm", taught()); }
+    private Object taught() { try { return taught.isEmpty() ? JSONObject.NULL : new JSONObject(taught); } catch (JSONException e) { return JSONObject.NULL; } }
     private static java.util.List<Integer> list(int[] a) { java.util.List<Integer> l = new java.util.ArrayList<>(); for (int x : a) l.add(x); return l; }
     /** Prepara a partida: quando air aparece, a câmera está lendo. Se não der, sai why. */
-    synchronized void play(int lanes, boolean signs) {
+    synchronized void play(int lanes, String mode) {
         air = null; why = null; at = next = 0; text = "Ligando a câmera...";
         final int n = ++turn;
-        if (!signs && !broken) { fold(); later(() -> open(n, lanes)); return; }
-        rest(() -> { synchronized (this) { if (n == turn) ask("k", "tocar", "n", n, "lanes", lanes, "fix", fix, "mode", signs ? "libras" : "pinca"); } });
+        if (mode.equals(PINCH) && !broken) { fold(); later(() -> open(n, lanes)); return; }
+        rest(() -> { synchronized (this) { if (n == turn) ask("k", "tocar", "n", n, "lanes", lanes, "fix", fix, "mode", mode, "arm", taught()); } });
     }
     /** O sinal que vem aí, em pistas. */
     synchronized void next(int mask) { if (mask != next && air != null) ask("k", "vez", "mask", next = mask); }
@@ -193,7 +200,8 @@ final class Hand {
                 switch (m.getString("k")) {
                     case "pronto": loaded = true; if (first != null) wire.run(first); first = null; break;
                     case "salvar": if (adjusting) on = m.getBoolean("on"); fix = m.getInt("fix"); save(); break;
-                    case "modo": signs = m.getString("mode").equals("libras"); save(); break;
+                    case "modo": use(m.getString("mode")); save(); break;
+                    case "braco": host.save(ARM, taught = m.getJSONObject("v").toString()); break;
                     case "aprendeu":
                         JSONArray l = m.getJSONArray("known");
                         known = 0;

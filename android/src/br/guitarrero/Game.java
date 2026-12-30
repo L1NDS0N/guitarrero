@@ -474,7 +474,7 @@ final class Game implements Rules.Events {
         if (key.equals("pins")) fit(lanes);
     }
     /** Pinça ou Libras: abre a tela da câmera, que já ensina. */
-    void byCamera(boolean signs) { hand.signs = signs; hand.adjust(lanes); }
+    void byCamera(boolean signs) { hand.use(signs ? "libras" : Hand.PINCH); hand.adjust(lanes); }
     void house() { for (Library.Song s : lib.songs) if (s.root == null) { first(s); return; } }
     void own(Studio.Item x) { if (stale) reload(); for (Library.Song s : lib.songs) if (s.id.equals(x.id)) { first(s); return; } }
     private void first(Library.Song s) {
@@ -677,7 +677,9 @@ final class Game implements Rules.Events {
     }
     /** Letras de Libras; na sala, a mão é sempre a pinça. */
     private boolean signs() { return hand.signs && !match && room == null; }
-    private int nowLanes() { return onDrill() ? 4 : set() ? mLanes : byHand && signs() ? Libras.KEYS.length : kit() ? Kit.LANES : lanes; }
+    private boolean onArm() { return hand.arm && !match && room == null; }
+    private String byWay() { return signs() ? "libras" : onArm() ? "braco" : Hand.PINCH; }      // na sala, a mão é sempre a pinça
+    private int nowLanes() { return onDrill() ? 4 : set() ? mLanes : byHand && signs() ? Libras.KEYS.length : byHand && onArm() ? Math.min(4, lanes) : kit() ? Kit.LANES : lanes; }
     private int[] padMap(int n) { return !onDrill() && kit() ? Kit.PAD : PAD[Board.idx(n)]; }
 
     /* esteira de bateria (Kit): só para quem toca bateria sozinho */
@@ -743,11 +745,11 @@ final class Game implements Rules.Events {
         if (s.notes[d] == 0 && !voice) return;              // dificuldade vazia: nada a tocar
         final boolean room = match;
         byHand = !voice && (match ? handed() && hand.air != null : hand.on && !auto && trial == null && attempt == null);
-        if (byHand && signs() && hand.green()) { hand.adjust(lanes); return; }
+        if (byHand && !room && hand.green()) { hand.adjust(lanes); return; }
         final int n = nowLanes();
         progress = 0; error = null; ready = null; resuming = false; loadAt = frameT;
         screen = Screen.LOADING;
-        if (byHand) hand.play(n, signs());
+        if (byHand) hand.play(n, byWay());
         if (voice) canto.listen(auto);
         rack.use(s.part.isEmpty() ? "guitarra" : s.part);                                         // uma conquista de agora há pouco pode ter trazido um pedal
         snd.ambience(false);
@@ -964,7 +966,7 @@ final class Game implements Rules.Events {
     /** Com a mão, espera a câmera; quase sempre ela já está ligada, e passa num instante. */
     private void aim(boolean back, Runnable go) {
         if (!byHand && !singing) { go.run(); return; }
-        if (singing) canto.listen(auto); else hand.play(lanes, signs());
+        if (singing) canto.listen(auto); else hand.play(nowLanes(), byWay());
         progress = 1; error = null; resuming = back; loadAt = frameT;
         synchronized (this) { ready = go; }
         screen = Screen.LOADING;
@@ -1049,7 +1051,7 @@ final class Game implements Rules.Events {
     void turn(Library.Song s, String k) { host.save("part/" + s.id, k); s.turn(k); }
     private String sungKey(Library.Song s) { return "best2/" + s.id + "/" + diff + "/voz"; }
     long sung(Library.Song s) { return Long.parseLong(host.load(sungKey(s), "0 0").split(" ")[0]); }
-    private String bestKey(Library.Song s) { return singing ? sungKey(s) : kit(s) ? "best2/" + s.map() + "/" + diff + "/" + Kit.LANES + "/pecas" : "best2/" + s.map() + "/" + diff + "/" + lanes + (!byHand ? "" : signs() ? "/libras" : "/mao"); }
+    private String bestKey(Library.Song s) { return singing ? sungKey(s) : kit(s) ? "best2/" + s.map() + "/" + diff + "/" + Kit.LANES + "/pecas" : "best2/" + s.map() + "/" + diff + "/" + (byHand && onArm() ? Math.min(4, lanes) + "/braco" : lanes + (!byHand ? "" : signs() ? "/libras" : "/mao")); }
     /** Pontos e estrelas. Do recorde da regra antiga (multiplicador até 4x) valem só as estrelas: os pontos não se comparam. */
     private String[] best(Library.Song s) {
         String now = host.load(bestKey(s), "");
@@ -1728,7 +1730,7 @@ final class Game implements Rules.Events {
         }
         if (x != null) l.add(new Steps.Card("mais", "Outro", "Instrumentos", "radio", false, false, () -> parts.open(s)));
         if (canto != null && canto.can(s)) l.add(new Steps.Card("voz", "Cantar", "No microfone", "cantora", false, false, canto::open));
-        if (hand.able) l.add(new Steps.Card("gestos", "Com gestos", !hand.on ? "Pela câmera" : hand.signs ? "Libras" : "Pinça", "et", hand.on, false, () -> hand.adjust(lanes)));      // desligar e trocar de jeito é lá dentro
+        if (hand.able) l.add(new Steps.Card("gestos", "Com gestos", !hand.on ? "Pela câmera" : hand.label(), "et", hand.on, false, () -> hand.adjust(lanes)));      // desligar e trocar de jeito é lá dentro
         return l;
     }
     private static String face(String part) { return part.equals("baixo") ? "baixista" : part.equals("bateria") ? "zabumbeira" : part.equals("teclado") ? "sanfoneiro" : part.equals("voz") ? "cantora" : "guitarrista"; }
@@ -1997,7 +1999,7 @@ final class Game implements Rules.Events {
         if (aiming && hand.why != null) {
             lines(hand.why, y + 66, 380);
             button("Voltar", x, y + 110, 84, 38, false, false, this::back);
-            button("Tentar de novo", x + 90, y + 110, resuming ? 270 : 124, 38, resuming, false, () -> hand.play(lanes, signs()));
+            button("Tentar de novo", x + 90, y + 110, resuming ? 270 : 124, 38, resuming, false, () -> hand.play(nowLanes(), byWay()));
             if (!resuming) button("Tocar sem gestos", x + 220, y + 110, 140, 38, true, true, () -> byHand = false);
             return;
         }
@@ -2740,7 +2742,7 @@ final class Game implements Rules.Events {
             if (p.length() > 1 && !open.isEmpty()) button("Receber " + (open.size() == 1 ? "a música" : open.size() + " músicas") + ", " + Block.mb(sum), x + px, y + 280 + low, w - px - mw, 48, true, true, block::receive);
             else if (p.length() > 1) button(aiming ? "Ligando a câmera..." : ok ? "Esperar" : "Pronto", x + px, y + 280 + low, w - px - mw, 48, true, true, () -> {
                 if (aiming) return;
-                if (!ok && handed() && hand.air == null) { aiming = true; notice = ""; hand.play(nowLanes(), false); } else net.send(Online.msg("ready", "on", !ok));
+                if (!ok && handed() && hand.air == null) { aiming = true; notice = ""; hand.play(nowLanes(), Hand.PINCH); } else net.send(Online.msg("ready", "on", !ok));
             });
             stands.button(x + w - stand, y - ex + 10, stand);
             if (!crowd) button((up ? "Tela: " : "Outra tela: ") + Rival.NAMES[view].toLowerCase(), x, y - ex + 10, up ? 118 : 150, 30, false, false, () -> view((view + 1) % Rival.NAMES.length));

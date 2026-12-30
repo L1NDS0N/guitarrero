@@ -663,6 +663,11 @@ function nextSong() {
 function drawNext(won) {
   const s = nextSong(), on = $('#fim-proxima'), again = $('#fim-solo .recomecar'), lead = won && s ? on : again;
   on.hidden = !s; on.setAttribute('aria-label', s ? `Tocar a próxima: ${s.title}` : '');
+  // Fora da campanha, o botão mostra qual é: o nome e, se o arquivo traz, a capa
+  const img = $('#fim-proxima img'), shown = tour ? null : s;
+  on.classList.toggle('previa', !!shown); $('#fim-proxima strong').textContent = shown?.title ?? '';
+  img.hidden = true; img.onload = () => { img.hidden = false; }; img.removeAttribute('src');
+  if (shown?.own) studio.picture(shown.id).then(url => { if (url && screen === 'fim' && !tour && nextSong() === shown) img.src = url; });
   for (const b of [on, again]) { b.classList.toggle('principal', b === lead); b.toggleAttribute('data-foco', b === lead); }
   $('#fim-solo .sair').textContent = tour ? 'Campanha' : 'Escolher outra';
 }

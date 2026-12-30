@@ -927,7 +927,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #canto button:is(:hover, :active) i { filter: brightness(1.2); }
 #canto button:focus-visible { outline: 0; } #canto button:focus-visible i { outline: 3px solid var(--brasa); outline-offset: 2px; }
 #canto i { width: 100%; background-color: var(--fuligem); border-radius: 8%; box-shadow: 3px 4px 0 rgba(0, 0, 0, .5); }
-@media (min-aspect-ratio: 1/1) { #canto:has(> #abrir-historia):has(> .precisa-rede:not([hidden])) { column-gap: calc(var(--u) * 14); } #canto:has(> #abrir-historia):has(> .precisa-rede:not([hidden])) button { flex-basis: calc(var(--u) * 72); } }      /* com os da internet são cinco: três e dois */
+@media (min-aspect-ratio: 1/1) { #canto:has(> #abrir-historia):has(> .precisa-rede:not([hidden])) { column-gap: calc(var(--u) * 9); } #canto:has(> #abrir-historia):has(> .precisa-rede:not([hidden])) button { flex-basis: calc(var(--u) * 70); } }      /* com os da internet são cinco: três e dois */
 #canto b { font-weight: 400; } #canto small { font-size: calc(var(--u) * 12); }
 @media (max-aspect-ratio: 1/1) {                               /* em pé: uma coluna só, que rola se não couber */
   #inicio { --u: min(100vw / 330, 1.6px); width: 100vw; height: 100dvh; overflow: hidden auto; grid-template: none; grid-auto-rows: max-content; align-content: safe center; gap: calc(var(--u) * 10); padding-top: max(calc(var(--u) * 10), env(safe-area-inset-top)); }

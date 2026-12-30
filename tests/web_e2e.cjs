@@ -357,7 +357,7 @@ const cases = {
     const where = (q, w, fy = 0.5) => q.evaluate(([w, fy]) => { const [x, y, a, b] = guitarrero.crowd.box(w), k = guitarrero.screen === 'menu' ? Math.max(innerWidth / 640, innerHeight / 360) : innerHeight / 360; return [(x + (fy > 0.5 ? 26 : a / 2) - 320) * k + innerWidth / 2, (y + b * fy - 180) * k + innerHeight / 2]; }, [w, fy]);
     const said = (q, name) => q.waitForFunction(n => { const e = document.querySelector('#quem'); return n ? !e.hidden && e.textContent === n : e.hidden; }, name, { timeout: 15000 });
     await p.waitForFunction(() => guitarrero.crowd.box(0));
-    await p.mouse.move(...await where(p, 5, 0.3)); await said(p, 'Cantora');        // o que não está atrás do papel nem dos atalhos
+    await p.mouse.move(...await where(p, 1, 0.1)); await said(p, 'Baixista');        // o que não está atrás do papel nem dos atalhos
     assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'abrir-musicas', 'o mouse no quintal tirou o foco do menu');
     await p.hover('#abrir-ranking'); await said(p, '');
     await p.keyboard.press('ArrowRight'); assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'seguir'); await p.focus('#abrir-quintal'); await p.keyboard.press('Enter');

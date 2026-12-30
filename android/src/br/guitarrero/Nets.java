@@ -16,6 +16,9 @@ final class Nets {
     static String[] sites = {"https://play-guitarrero.vercel.app/assets/", "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/assets/"};
     private static final java.util.Set<String> wrong = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());      // soma e endereço que serviram outra versão do arquivo
     private Nets() { }
+    /** Todos os endereços já serviram outra coisa: perguntar de novo agora só faz esperar. É o caso da Wi-Fi que responde com a página de login dela. */
+    private static boolean spent(String sum, String path) { for (String s : sites) if (!wrong.contains(sum + s + path)) return false; return true; }
+    private static String path(String what) { return what.indexOf('.') < 0 ? "ouvido/" + what + ".net" : what; }
     /** O site e a main andam: quem ficou com um aplicativo de antes ainda acha tudo no commit em que ele foi feito. */
     static void pin(String commit) {
         if (!commit.matches("[0-9a-f]{40}")) return;
@@ -34,12 +37,13 @@ final class Nets {
 
     /** O arquivo, do aparelho ou da internet: "voz" é ouvido/voz.net; com ponto, o nome é o próprio endereço. Quem lê até o fim o deixa guardado; se a soma não bate, a leitura falha. */
     static InputStream open(File dir, String what, long size, String sum) throws IOException {
-        String path = what.indexOf('.') < 0 ? "ouvido/" + what + ".net" : what, name = name(what);
+        String path = path(what), name = name(what);
         File have = at(dir, what, sum);
         if (kept(dir, what, size, sum)) return new FileInputStream(have);
         dir.mkdirs();
         File[] old = dir.listFiles();                       // de uma versão anterior, ou pela metade
         if (old != null) for (File f : old) if (f.getName().startsWith(name + ".")) f.delete();
+        if (spent(sum, path)) wrong.removeIf(k -> k.startsWith(sum));       // a leitura de antes esgotou os endereços; esta é outra vez
         IOException why = null;
         for (int i = 0; i < 3 * sites.length; i++) try {     // três voltas: site ocupado (503) costuma voltar logo
             if (i > 0 && i % sites.length == 0) Thread.sleep(1000L * i / sites.length);
@@ -51,18 +55,21 @@ final class Nets {
             if (h.getResponseCode() != 200) { h.disconnect(); throw new IOException("HTTP " + h.getResponseCode()); }
             if (h.getContentLength() >= 0 && h.getContentLength() != size) { h.disconnect(); wrong.add(sum + url); throw new Other(); }
             return new Kept(h, have, size, sum, url);
-        } catch (IOException e) { why = e; } catch (InterruptedException e) { break; }
+        } catch (IOException e) { why = e; if (spent(sum, path)) break; } catch (InterruptedException e) { break; }
         wrong.removeIf(k -> k.startsWith(sum));             // nenhum serviu: da próxima vez, pergunta a todos de novo
         throw why == null ? new IOException("sem endereço") : why;
     }
 
     /** O arquivo inteiro. Endereço com outra versão, do mesmo tamanho, só se descobre no fim: aí vale o seguinte. */
     static byte[] all(File dir, String what, int size, String sum) throws IOException {
-        for (int left = sites.length; ; left--) try (InputStream in = open(dir, what, size, sum)) {
-            byte[] b = new byte[size];
-            for (int at = 0, n; at < size; at += n) if ((n = in.read(b, at, size - at)) < 0) throw new IOException("veio pela metade");
-            return b;
-        } catch (Other e) { if (left <= 1) { wrong.removeIf(k -> k.startsWith(sum)); throw e; } }
+        while (true) {
+            InputStream from = open(dir, what, size, sum);      // fora do try: se nem abre, já perguntou a todos
+            try (InputStream in = from) {
+                byte[] b = new byte[size];
+                for (int at = 0, n; at < size; at += n) if ((n = in.read(b, at, size - at)) < 0) throw new IOException("veio pela metade");
+                return b;
+            } catch (Other e) { if (spent(sum, path(what))) throw e; }
+        }
     }
     /** O endereço tem outra versão do arquivo. */
     private static final class Other extends IOException { Other() { super("a soma não bate"); } }

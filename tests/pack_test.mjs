@@ -43,6 +43,12 @@ assert(bytes <= 32768 && bytes > 24000, `cheio: ${bytes}`);
 assert(Object.keys(kept.sum).filter(k => k[0] === 'd').length === DAYS && kept.sum['d/20260899'] && kept.sum.tocou);
 assert(kept.best[`${id(0)}/3/5`] && !Object.keys(kept.best).some(k => k.startsWith('meu-')));
 cases.push([JSON.stringify(full), '{"v":1}', text(full)]);
+// Campanha com mais vitórias do que cabem (#167): saem as últimas, nunca a história
+{
+  const car = Object.fromEntries([...Array(150).keys()].map(i => [`meu-m9${100 + i}abcdef`, 3])), p = { v: 1, car: { ...car, causo: 7 } }, l = clean(p).car;
+  assert(l.causo === 7 && Object.keys(l).length > 50 && Object.keys(l).length < 151);
+  cases.push([JSON.stringify(p), '{"v":1}', text(p)]);
+}
 // Recorde maior com menos estrelas (regra antiga só tem estrelas) e ajuste mais novo, campo a campo
 assert.deepStrictEqual(merge({ v: 1, best: { 'baiao/0/5': [0, 5, 0] }, set: { diff: [2, 10], bar: [true, 5] } }, { v: 1, best: { 'baiao/0/5': [900, 4, 80] }, set: { diff: [1, 5], bar: [false, 9] } }),
   { v: 1, set: { bar: [false, 9], diff: [2, 10] }, best: { 'baiao/0/5': [900, 5, 80] } });

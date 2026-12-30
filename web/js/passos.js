@@ -119,7 +119,9 @@ export class Passos {
       const n = stars(s), d = el('small', '', '★'.repeat(n)), b = button('', () => { this.#home.take(s); this.go(SHEET); });
       if (n) d.setAttribute('aria-label', `${n} estrelas`);
       b.dataset.id = s.id; b.append(el('i'), el('span', '', s.title), el('em', '', s.artist), d);
-      b.onfocus = () => { if (this.#home.sel() !== s) this.#home.take(s); };
+      let held = false;                                     // com o mouse ou o dedo quem escolhe é o clique: se a fileira andasse antes, ele cairia fora da capa
+      b.onpointerdown = () => { held = true; setTimeout(() => { held = false; }); };
+      b.onfocus = () => { if (!held && this.#home.sel() !== s) this.#home.take(s); };
       const li = el('li', '', b);
       this.#seen.observe(li);
       return li;

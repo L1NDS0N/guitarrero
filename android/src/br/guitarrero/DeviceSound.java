@@ -10,7 +10,10 @@ import android.os.SystemClock;
 import android.util.Log;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** MediaPlayer para a música, que é o relógio da partida, ou DeviceMix quando ela tem a faixa do instrumento, e SoundPool para os efeitos. */
@@ -53,8 +56,10 @@ final class DeviceSound implements Sound {
         this.ctx = ctx;
         AudioAttributes game = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
         pool = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(game).build();
-        for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem"})
-            try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
+        List<String> all = new ArrayList<>(Arrays.asList("taca", "azul", "ambience", "gameover", "snap", "wrong", "fim", "cem", "uivo", "alavanca", "volta"));
+        for (String n : Cries.SCREAMS) { all.add(n); for (String v : Cries.VOICES) all.add(n + "-" + v); }
+        pool.setOnLoadCompleteListener((p, id, bad) -> { if (bad != 0) Log.e("Guitarrero", "ERRO som que não abriu: " + id); });
+        for (String n : all) try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
     }
 
     @Override public synchronized void load(String asset, File file, int silence, Lift own) throws IOException {
@@ -95,7 +100,7 @@ final class DeviceSound implements Sound {
         since = SystemClock.elapsedRealtime();
         clock.start(waiting ? ms : ms - late, since);
     }
-    @Override public synchronized void stop() { wide(false); cries.hush(); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
+    @Override public synchronized void stop() { wide(false); cries.hush(); lever(3, 0); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
     private java.util.List<org.json.JSONArray> chains = java.util.Collections.emptyList();
     private DeviceRig rig;
     @Override public synchronized void pedals(java.util.List<org.json.JSONArray> l) { chains = l; if (mix != null) mix.pedals(l); }
@@ -135,8 +140,17 @@ final class DeviceSound implements Sound {
         long t = SystemClock.elapsedRealtime();
         if (name.equals("miss")) cries.miss(t, rate, vol > 0);
         else if (name.equals("snap")) cries.snap(t);
-        else if (name.equals("fim") || name.equals("cem")) cries.end(t, name, vol);
+        else if (name.equals("uivo")) cries.howl(t, rate, vol);
+        else if (name.equals("fim") || name.equals("cem") || name.equals("azul")) cries.end(t, name, vol);
         else pool.play(fx.get(name), vol, vol, 1, 0, rate);
+    }
+
+    private int bar, back;                                  // a alavanca que está soando, e a volta dela, que ninguém interrompe a não ser stop
+    @Override public synchronized void lever(int way, int semis) {
+        if (bar != 0) pool.stop(bar);
+        if (way == 3 && back != 0) pool.stop(back);
+        int id = way == 3 ? 0 : pool.play(fx.get(way == 1 ? "alavanca" : "volta"), 0.3f, 0.3f, 1, 0, (float) Math.pow(2, semis / 12.0));
+        bar = way == 1 ? id : 0; if (way > 1) back = id;
     }
 
     /** A reverberação do aparelho entra por cima da música, que segue inteira e no tempo. Nem todo aparelho tem. */

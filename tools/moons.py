@@ -1,6 +1,6 @@
 """As luas do manche (#22), com o relevo e a luz de pins.py: python3 tools/moons.py -> web/assets/luas.webp
 
-Quatro quadros de 256x256: meia-lua e lua cheia deitadas na esteira, e as duas de frente, para a hora do giro. O dono escolheu a prata cravejada;
+Dez quadros de 256x256: a meia-lua à esquerda, em cima, à direita e embaixo, e a lua cheia, deitadas na esteira; e as cinco de frente, para a hora do giro. O dono escolheu a prata cravejada;
 as outras duas da proposta (docs/propostas/) saem com: python3 tools/moons.py proposta
 """
 import sys
@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import pins
 from common import ROOT
-from pins import BRASS, CREAM, ENAMEL, FIBER, IRON, R, T, WOODEN, X, Y, smooth
+from pins import BRASS, CREAM, ENAMEL, FIBER, IRON, R, WOODEN, smooth
 from sculpt import noise
 
 LEATHER, NIGHT = 6, (26, 24, 74)
@@ -21,8 +21,14 @@ STYLES = [("couro", "Couro e tachas"), ("prata", "Prata cravejada"), ("latao", "
 F = ROOT / "web/assets"
 
 
-def moon(style, full):
+def moon(style, full, side=0):
+    """side: quantos quartos de volta, como o relógio, a partir da meia-lua à esquerda."""
     h, m = pins.base()
+    X, Y, T = pins.X, pins.Y, pins.T
+    for _ in range(side):
+        X, Y = -Y, X
+    if side:
+        T = np.arctan2(Y, X)
     plate = R < .80
     h = np.where(plate, .07, h)
     m[plate] = ENAMEL
@@ -76,9 +82,9 @@ def moon(style, full):
 
 
 def make(job):
-    style, full, up = job
+    style, full, up, *side = job
     pins.ALB = {**pins.ALB, LEATHER: (150, 74, 34), IRON: (206, 214, 232) if style == "prata" else (120, 112, 112)}
-    pins.pin = lambda k: moon(style, full)
+    pins.pin = lambda k: moon(style, full, *side)
     return pins.shade("lua", NIGHT, up=up)
 
 
@@ -113,10 +119,10 @@ def sheet(art, k):
 
 
 def game():
-    """A folha que o jogo usa. A meia-lua deitada tem 192 de altura e fica no alto do quadro."""
-    o = Image.new("RGBA", (1024, 256))
+    """A folha que o jogo usa. As deitadas têm 192 de altura e ficam no alto do quadro."""
+    o = Image.new("RGBA", (2560, 256))
     with ProcessPoolExecutor(4) as ex:
-        for i, im in enumerate(ex.map(make, [("prata", f, u) for u in (False, True) for f in (False, True)])):
+        for i, im in enumerate(ex.map(make, [("prata", f, u, k) for u in (False, True) for f, k in [(False, 0), (False, 1), (False, 2), (False, 3), (True, 0)]])):
             o.paste(im, (i * 256, 0))
     o.save(F / "luas.webp", quality=88, alpha_quality=90, method=6)
 

@@ -65,6 +65,7 @@ public final class Check {
         boolean low; public void lower(boolean l) { low = l; }
         public void fx(String n, float r, float v) { fx.add(n); }
         public void ambience(boolean a) { }
+        final List<Integer> bar = new ArrayList<>(); public void lever(int way, int semis) { bar.add(way); }
         List<org.json.JSONArray> chains = new ArrayList<>(), demo; public void pedals(List<org.json.JSONArray> l) { chains = l; } public void hear(List<org.json.JSONArray> l, String p) { demo = l; timbre = p; }
         String timbre;
         boolean held; double leaned, bend; public void sway(boolean h, double b) { held = h; bend = b; } public void lean(double b) { leaned = b; }
@@ -265,7 +266,7 @@ public final class Check {
     /** Opções pelo menu; um ajuste, tocando no assunto e no valor dele; e sair em Voltar. */
     /** Toque numa tábua do Início, de cima para baixo. */
     static void plank(Phone p, int i) { float[] at = p.g.home.planks.get(i); press(p, at[0], at[1]); }
-    /** Toque num atalho do Início: Torneios, Jogadores e Quintal, os que houver. */
+    /** Toque num atalho do Início: Campanha, Torneios, Jogadores e Quintal, os que houver. */
     static void square(Phone p, int i) { float[] at = p.g.home.squares.get(i); press(p, at[0], at[1]); }
     /** Toque num botão pelo que está escrito nele. */
     static void on(Phone p, String text) {
@@ -359,9 +360,13 @@ public final class Check {
             public int play(String n, float r, float v) { out.add(n); if (n.startsWith("miss")) vol[0] += v; return out.size(); }
             public void stop(int id) { cut.add(id); }
         });
-        c.miss(0, 1, true); c.miss(200, 1, true); must(out.equals(Arrays.asList("wrong", "miss")), "intervalo " + out);
+        c.miss(0, 1, true); c.miss(200, 1, true); must(out.size() == 2 && out.get(0).equals("wrong") && out.get(1).startsWith("miss"), "intervalo " + out);
         c.miss(500, 1, true); must(c.cries(560) == 2 && cut.isEmpty(), "dois gritos ao mesmo tempo");
         c.miss(960, 1, true); must(c.cries(970) == 3 && vol[0] <= 1.001f, "três gritos, volume " + vol[0]);
+        Cries d0 = new Cries(null);
+        Random rnd = new Random(4); String was0 = ""; int plain = 0; Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 2000; i++) { String s = d0.scream(rnd.nextDouble(), rnd.nextDouble(), rnd.nextDouble()); must(!s.split("-")[0].equals(was0.split("-")[0]), "o mesmo grito duas vezes: " + s); seen.add(was0 = s); if (!s.contains("-")) plain++; must(new File(assets, "sfx/" + s + ".ogg").isFile(), "falta o som " + s); }
+        must(seen.size() == 24 && plain > 900 && plain < 1100, "gritos: " + seen.size() + ", sem filtro " + plain);
         Cries d = new Cries(new Cries.Out() { public int play(String n, float r, float v) { return 1; } public void stop(int id) { } });
         for (int t = 0; t < 9000; t += 450) { d.miss(t, 0.9f, true); must(d.cries(t) <= 3, "gritos demais"); }
         int was = out.size(); c.miss(5000, 1, false); must(out.size() == was + 1 && out.get(was).equals("wrong"), "sem grito, só a nota errada");
@@ -396,7 +401,7 @@ public final class Check {
                 for (int k = 0; k < at.length; k++) at[k] = b.getInt(k);
                 for (int k = 0; k < r.length(); k++) bar[r.getInt(k)] = true;
                 JSONObject t = o.getJSONObject("touch");
-                if (t.getBoolean("moons")) Moons.orbit(notes, at, bar, o.getInt("lanes"), moves);
+                if (t.getBoolean("moons")) Moons.orbit(notes, at, bar, o.getInt("lanes"), o.getInt("diff"), o.isNull("climax") ? null : MoonsCheck.spans(o.getJSONArray("climax")));
                 if (t.getBoolean("slide")) Thumbs.glides(notes, o.getInt("lanes"), moves);
                 if (t.getBoolean("tie")) Thumbs.ties(notes, o.getInt("lanes"), moves);
                 for (Rules.Note k : notes) if (k.moon > 0) spun++;
@@ -860,15 +865,17 @@ public final class Check {
         }
         int next = 0; boolean done = false;
         Rules r = p.g.rules;
-        List<int[]> up = new ArrayList<>();
+        List<int[]> up = new ArrayList<>(), spin = new ArrayList<>();      // spin: a lua na mão, {pista, volta, quando começou}
         while (p.g.screen == Game.Screen.PLAY) {
             while (next < r.notes.length && r.notes[next].ms <= p.snd.pos) {
                 Rules.Note n = r.notes[next];
                 if (n.tie == Thumbs.PULL) up.add(new int[] {Thumbs.source(n), (int) p.snd.pos});      // solta só a primeira; a outra mão já está segurando
                 else if (n.from != null && n.tie == 0) { float[] q = b.pads[Thumbs.lane(n)]; p.g.touch(Thumbs.lane(n.from) + 1, q[0], q[1], 1); }      // slide: o mesmo dedo vai até o vizinho
-                else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); if (n.to == null || n.to.tie != Thumbs.PULL || l != Thumbs.source(n.to)) up.add(new int[] {l, n.to != null ? n.to.ms + Math.max(80, n.to.sus - 80) : (int) p.snd.pos + Math.max(40, n.sus - 80)}); }
+                else for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0) { p.g.touch(l + 1, b.pads[l][0] + 5, b.pads[l][1] - 6, 0); if (n.to == null || n.to.tie != Thumbs.PULL || l != Thumbs.source(n.to)) up.add(new int[] {l, n.to != null ? n.to.ms + Math.max(80, n.to.sus - 80) : (int) p.snd.pos + Math.max(n.moon > 0 ? 440 : 40, n.sus - 80)}); if (n.moon > 0) spin.add(new int[] {l, n.turn[Thumbs.side(l, lanes)], (int) p.snd.pos, n.moon == Moons.FULL ? 330 : 150}); }
                 next++;
             }
+            for (int[] m : spin) { double k = Math.min(1, (p.snd.pos - m[2]) / 360), a = (Moons.start(m[1]) - 1) * Math.PI / 2 + Math.toRadians(m[3] * k) * Moons.way(m[1]); p.g.touch(m[0] + 1, b.pads[m[0]][0] + (float) Math.cos(a) * 38, b.pads[m[0]][1] + (float) Math.sin(a) * 38, 1); }
+            spin.removeIf(m -> p.snd.pos > m[2] + 360);
             for (int i = up.size() - 1; i >= 0; i--) if (up.get(i)[1] <= p.snd.pos) { p.g.touch(up.get(i)[0] + 1, 0, 0, 2); up.remove(i); }
             p.step(shot == null ? 33 : 16);
             if (shot != null && !done && p.snd.pos > 17000) { p.shot(shot); done = true; if (shot.startsWith("so")) return; }
@@ -900,7 +907,7 @@ public final class Check {
     }
 
     static void drags() throws Exception {
-        Phone p = new Phone(800, new HashMap<>(Map.of("thumbs", "1")), null, true);
+        Phone p = new Phone(800, new HashMap<>(Map.of("thumbs", "1", "moon", "0")), null, true);
         p.step(16);
         p.g.open("coco-do-lobisomem", 3, 5, 1);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
@@ -915,7 +922,7 @@ public final class Check {
         p.g.chart.notes.put(3, few);
         p.g.restart();
         Rules r = p.g.rules;
-        for (Rules.Note n : r.notes) { n.moon = 0; n.to = n.from = null; n.tie = 0; }      // só as setas; as luas e os slides têm os seus testes
+        for (Rules.Note n : r.notes) { n.to = n.from = null; n.tie = 0; }      // só as setas; as luas e os slides têm os seus testes
         Board b = new Board(null);
         b.size(800, 360, 5);
         int pulls = 0, ways = 0; boolean seen = false;
@@ -1047,6 +1054,7 @@ public final class Check {
         Board b = new Board(null);
         b.size(800, 360, 6);
         Rules r = p.g.rules;
+        for (Rules.Note n : r.notes) n.moon = 0;            // o toque aqui é seco, sem volta
         Random rnd = new Random(3);
         int next = 0;
         for (int i = 1; p.g.screen == Game.Screen.PLAY; i++) {
@@ -1104,7 +1112,7 @@ public final class Check {
         while (p.g.screen == Game.Screen.PLAY) p.step(33);                                       // ninguém toca
         must(p.g.rules.failed() && p.snd.fx.contains("miss") && p.snd.fx.contains("gameover"), "fim de jogo: " + p.snd.fx);
         for (int i = 0; i < 70; i++) p.step(16);                                                // passada a tranca, o "taca o pau"
-        must(p.snd.fx.lastIndexOf("go") > p.snd.fx.indexOf("gameover"), "taca o pau no fim de jogo: " + p.snd.fx);
+        must(p.snd.fx.lastIndexOf("taca") > p.snd.fx.indexOf("gameover"), "taca o pau no fim de jogo: " + p.snd.fx);
         p.step(16); p.shot("fim-de-jogo");
         said("over", p.g.headline); said("danger", p.g.saying());
         p.g.key(Game.Key.BACK); p.step(16);
@@ -1888,6 +1896,7 @@ public final class Check {
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
                 case "conta": CloudCheck.screens(); break;
                 case "partes": PartsCheck.all(); break;
+                case "campanha": CampanhaCheck.run(new File(new File(a[3]).getParentFile(), "campanha.json")); CampanhaCheck.screens(); break;
                 case "ranking": PartsCheck.rank(a[3]); break;
                 case "plateia": CrowdCheck.run(new File(new File(a[3]).getParentFile(), "plateia.json")); break;
                 case "outra": RivalCheck.run(new File(new File(a[3]).getParentFile(), "outra.json")); RivalCheck.lan(); break;

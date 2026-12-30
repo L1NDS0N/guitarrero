@@ -283,7 +283,7 @@ final class PalsCheck {
         }
         must(a.g.screen == Game.Screen.MENU, "sair do desafio: " + a.g.screen); both(two, () -> b.g.screen == Game.Screen.END, "quem fica vê o resultado"); b.g.key(Game.Key.BACK); b.step(16);
         // some da lista, sai do aplicativo, bloqueia
-        a.tap(a.g.width() - 54, 82); both(two, () -> fa.list != null && fa.list.size() == 1, "de volta à lista"); a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null && fa.who.optInt("games") >= 1, "vitórias contadas: " + fa.who);
+        Check.square(a, a.g.cups == null ? 0 : 1); both(two, () -> fa.list != null && fa.list.size() == 1, "de volta à lista"); a.tap(400 - 184, 6 + 47 + 80); both(two, () -> fa.who != null && fa.who.optInt("games") >= 1, "vitórias contadas: " + fa.who);
         b.g.pause(); a.g.key(Game.Key.BACK); a.step(16);
         a.until(() -> fa.list != null && fa.list.isEmpty(), 60, "quem sai do aplicativo sai da lista");
         both(two, () -> fb.id != null && fa.list.size() == 1, "e volta com ele");

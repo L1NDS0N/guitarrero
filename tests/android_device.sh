@@ -145,10 +145,13 @@ if espera '^ESTUDIO ' $limite; then
   [ $separa = 1 ] || { adb logcat -d -v raw -s Guitarrero:V | grep -a -E 'SOM com a faixa|sem a faixa|misturador' | sed 's/^/       /'; adb logcat -d -v raw -s Guitarrero:I | grep -aq 'SOM com a faixa' && ok "instrumento mais alto: a partida toca com a faixa somada" || no "a partida tocou sem a faixa"; }
 else no "estúdio não converteu em $limite s"; adb logcat -d -v time -s Guitarrero:V | grep -av 'FPS' | cut -c7-240 | tail -30; adb logcat -d -v time | grep -ai 'chromium\|cr_\|lowmemory' | cut -c7-240 | tail -20; foto estudio-parado; fi
 
-# Disco de PS1 com essa música: Minhas músicas (a quarta linha, com o servidor configurado), Disco de PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador
+tabua() { # tábua do Início, de cima para baixo (0 é Jogo Rápido), com as sete à vista: as medidas de Home.java
+  canto $(awk -v w="$W" -v h="$H" -v i="$1" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = (v > 860 ? 860 : v) - 20; print -v / 2 + 66 * (v - 28) / 604, 34.5 + 48.5 * i }')
+}
+# Disco de PS1 com essa música: Minhas Músicas (a quarta tábua), Disco de PS1, Montar. O .zip fica em Downloads (Android 10+) ou na pasta do jogo, e abre num computador
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
-canto -100 202; sleep 2; foto estudio; canto 81 28; sleep 2; foto disco; canto 152 308
+tabua 3; sleep 2; foto estudio; canto 81 28; sleep 2; foto disco; canto 152 308
 if espera '^DISCO 1 ' 120; then
   rm -rf build/disco; mkdir -p build/disco; foto disco-pronto
   adb pull /sdcard/Download/Guitarrero/Meu_Guitarrero.zip build/disco/ >/dev/null 2>&1 || adb pull /sdcard/Android/data/$P/files/discos/Meu_Guitarrero.zip build/disco/ >/dev/null 2>&1
@@ -198,9 +201,6 @@ read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+
 [ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
 toque() { # ponto do menu do PS1 (512x240) -> tela
   adb shell input tap $(awk -v w="$W" -v h="$H" -v x="$1" -v y="$2" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; print int(w / 2 + (x - 256) * .9375 * s), int(h / 2 + (y - 120) * 1.5 * s) }')
-}
-tabua() { # tábua do Início, de cima para baixo (0 é Jogo Rápido), com as sete à vista: as medidas de Home.java
-  canto $(awk -v w="$W" -v h="$H" -v i="$1" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = (v > 860 ? 860 : v) - 20; print -v / 2 + 66 * (v - 28) / 604, 34.5 + 48.5 * i }')
 }
 tabua 0; sleep 2; foto musicas                            # Jogo Rápido
 toque 370 222                                             # Tocar

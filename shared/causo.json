@@ -1,0 +1,132 @@
+{
+  "title": "A história",
+  "chapter": "Capítulo 1: A calçada",
+  "open": "História",
+  "watch": "Assistir",
+  "again": "Ver de novo",
+  "locked": "Vença uma música para abrir",
+  "first": "Assista à cena anterior primeiro",
+  "back": "Voltar",
+  "next": "Avançar",
+  "finish": "Fim da cena",
+  "before": "Fala anterior",
+  "skip": "Pular a cena",
+  "loading": "Montando o palco...",
+  "failed": "Os desenhos da cena não chegaram. Confira a internet.",
+  "retry": "Tentar de novo",
+  "text": "Seguir só com o texto",
+  "invite":"A turma tem uma história",
+  "about":"Quer ver a cena 1? Ela fica em História.",
+  "news": "Abriu uma cena da história",
+  "later": "Depois",
+  "narrator": "Pitoco",
+  "cast": {
+    "pitoco": "Pitoco, já velho", "zefinha": "Zefinha", "nenzinha": "Nenzinha", "seuze": "Seu Zé", "tiao": "Tião Trovoada", "biu": "Biu do Metal", "dorinha": "Dorinha do Coco",
+    "mundinho": "Seu Mundinho", "tonho": "Tonho Tilintim", "rosa": "Rosa do Ó", "vo": "Vó Bastiana", "alma": "A alma", "repente": "Repente, o papagaio", "doutor": "Doutor, o jumento"
+  },
+  "scenes": [
+    {
+      "id": "calcada", "name": "A calçada", "place": "rua", "light": [255, 255, 255],
+      "steps": [
+        {"verse": ["Meu nome é Pitoco, moço,", "neto de Vó Bastiana.", "O que eu conto neste livro", "coube numa só semana.", "Eu era deste tamanho,", "chupando gomo de cana."]},
+        {"verse": ["Foi lá em Pedra do Causo,", "cidade de pouca rua,", "onde a notícia se espalha", "antes de nascer a lua.", "Duas cadeiras na porta", "vigiam a vida tua."]},
+        {"on": {"zefinha": [-150], "nenzinha": [70]}, "who": "zefinha", "say": "Boa tarde, Nenzinha. Você sabe que eu não sou de falar da vida de ninguém."},
+        {"who": "nenzinha", "say": "Nem eu, Zefinha. Por quem a gente começa?"},
+        {"who": "zefinha", "say": "Por Tião Trovoada. Saiu para comprar pão e voltou com outra guitarra."},
+        {"who": "nenzinha", "say": "E o pão?"},
+        {"who": "zefinha", "say": "Fiado, em Seu Zé. Aquele vende de tudo e nunca diz de onde vem."},
+        {"on": {"zefinha": [-190], "nenzinha": [0], "seuze": [190]}, "who": "seuze", "say": "Boa tarde, minhas senhoras. Vem de longe. De bem longe."},
+        {"who": "nenzinha", "say": "Viu? Respondeu e não disse nada."},
+        {"on": {"zefinha": [-150], "nenzinha": [70]}, "who": "zefinha", "say": "E Padre Inocêncio, hein? De inocente, só o nome."},
+        {"who": "nenzinha", "say": "Quem manda nesta terra é Dorinha do Coco. Manda na banda, na feira e no delegado."},
+        {"note": "(Uma guitarra desafina no quintal de Vó Bastiana.)"},
+        {"who": "zefinha", "say": "Pronto, começou o barulho."},
+        {"who": "nenzinha", "say": "Barulho não, Zefinha. Aquilo é roque. Meu sobrinho me explicou."},
+        {"who": "zefinha", "say": "Pois vamos chegar mais perto, só para reclamar melhor."}
+      ]
+    },
+    {
+      "id": "ensaio", "name": "O ensaio", "place": "quintal", "light": [214, 190, 196],
+      "steps": [
+        {"verse": ["No terreiro lá de casa", "a banda fazia ensaio,", "com sanfona e com guitarra", "que roncava feito raio.", "Dorinha batia o pé,", "dizendo: \"Daqui não saio!\""]},
+        {"on": {"dorinha": [-110], "tiao": [110]}, "who": "dorinha", "say": "De novo, do começo. E sem inventar, Tião."},
+        {"who": "tiao", "say": "Eu não invento, Dorinha. Eu melhoro."},
+        {"who": "dorinha", "say": "Você melhorou a música por sete minutos. O refrão dormiu esperando."},
+        {"on": {"dorinha": [-200], "biu": [0], "tiao": [200]}, "who": "biu", "say": "Pois o baixo está pronto. De dia eu corro atrás de boi, de noite eu corro atrás de grave."},
+        {"on": {"mundinho": [-110], "rosa": [110]}, "who": "mundinho", "say": "Esta sanfona já tocou em casamento, batizado e velório. No velório, pediram bis."},
+        {"who": "rosa", "say": "Eu cantei na capital, em teatro de cadeira macia. Mas faltava isto aqui."},
+        {"who": "mundinho", "say": "Faltava o quê, Rosa?"},
+        {"who": "rosa", "say": "Cachorro latindo no tom certo."},
+        {"on": {"dorinha": [-110], "tonho": [110]}, "who": "tonho", "say": "Pessoal, tem uma luz andando atrás da cerca. Quer dizer, eu não vi nada."},
+        {"who": "dorinha", "say": "Viu ou não viu, Tonho Tilintim?"},
+        {"who": "tonho", "say": "Vi, mas juro que não vi."},
+        {"who": "dorinha", "say": "Então toque. Assombração também gosta de música no tempo."},
+        {"on": {"vo": [0]}, "who": "vo", "say": "Toquem, meus filhos. Eu durmo melhor com zoada do que com silêncio."}
+      ]
+    },
+    {
+      "id": "sonho", "name": "O sonho", "place": "quarto", "light": [176, 190, 214],
+      "steps": [
+        {"verse": ["Vó dormiu com a zoada", "e o sono veio ligeiro.", "Quando bateu meia-noite,", "cantou o galo primeiro.", "Foi quando uma alma penada", "sentou no seu travesseiro."]},
+        {"on": {"alma": [120], "vo": [-120]}, "who": "alma", "say": "Bastiana... Ô, Bastiana..."},
+        {"who": "vo", "say": "Se for cobrança, volte amanhã. Se for alma, limpe os pés."},
+        {"who": "alma", "say": "Sou alma, sim senhora. E não tenho pés."},
+        {"who": "vo", "say": "Então vá entrando. Aceita um café?"},
+        {"who": "alma", "say": "Eu queria era descansar. Enterrei uma botija cheia de ouro, e só tenho sossego quando alguém a tirar do chão."},
+        {"who": "vo", "say": "E por que logo eu?"},
+        {"who": "alma", "say": "Porque ninguém mais me ofereceu café. Mas tem três regras: cavar de noite, cavar sem ambição e não contar a ninguém."},
+        {"who": "vo", "say": "De noite eu cavo. Ambição, só a de uma rede nova."},
+        {"who": "alma", "say": "E a terceira, Bastiana? Quem conta, só acha carvão."},
+        {"who": "vo", "say": "Fique sossegada. Minha boca é um túmulo."},
+        {"who": "alma", "say": "Túmulo eu conheço, dona Bastiana. Vaza."},
+        {"who": "vo", "say": "Pois diga logo: onde está essa botija?"},
+        {"who": "alma", "say": "Está bem debaixo do..."},
+        {"on": {"vo": [0]}, "note": "(O galo canta de novo, e a alma some.)"},
+        {"who": "vo", "say": "Debaixo do quê? Ô, alma! Volte aqui!"}
+      ]
+    },
+    {
+      "id": "segredo", "name": "O segredo", "place": "manha", "light": [246, 250, 255],
+      "steps": [
+        {"verse": ["Segredo é feito menino:", "não sabe ficar parado.", "Vó aguentou até as nove", "de bico muito fechado.", "Às dez, chamou Seu Mundinho", "no canto mais reservado."]},
+        {"on": {"vo": [-130], "mundinho": [70]}, "who": "vo", "say": "Mundinho, chegue cá. O senhor sabe guardar segredo?"},
+        {"who": "mundinho", "say": "Dona Bastiana, eu guardo segredo até de mim."},
+        {"who": "vo", "say": "Sonhei com uma alma. Ela me deu uma botija cheia de ouro."},
+        {"who": "mundinho", "say": "Botija? Que botija? Quem falou em botija? Eu não sei de botija nenhuma!"},
+        {"who": "vo", "say": "Eu só disse uma vez, homem."},
+        {"who": "mundinho", "say": "E já foi muito."},
+        {"who": "vo", "say": "Não conte a ninguém, senão o ouro vira carvão."},
+        {"who": "mundinho", "say": "Pode confiar. Aqui só estamos nós dois."},
+        {"on": {"vo": [-200], "mundinho": [0], "repente": [200]}, "who": "repente", "say": "Nós dois! Nós dois! Currupaco!"},
+        {"who": "vo", "say": "Esse papagaio escutou?"},
+        {"who": "mundinho", "say": "Papagaio não entende, dona Bastiana. Só repete."},
+        {"who": "repente", "say": "Botija de ouro! Não conte a ninguém! Botija de ouro!"},
+        {"on": {"vo": [-130], "mundinho": [70]}, "note": "(Repente sai voando por cima da cerca.)"},
+        {"who": "vo", "say": "Ai, minha Nossa Senhora. Ele foi para o lado da calçada."}
+      ]
+    },
+    {
+      "id": "cidade", "name": "A cidade toda sabe", "place": "noitinha", "light": [206, 190, 206],
+      "steps": [
+        {"verse": ["Em uma hora contada,", "não restou um inocente.", "O ouro virou conversa", "na boca de toda gente,", "e não sobrou uma pá", "na prateleira da frente."]},
+        {"on": {"zefinha": [-150], "nenzinha": [70]}, "who": "zefinha", "say": "Nenzinha, eu não contei a ninguém."},
+        {"who": "nenzinha", "say": "Nem eu. Só ao padre, à feira e à fila do pão."},
+        {"on": {"tiao": [-110, "pa"], "dorinha": [110, "pa"]}, "who": "tiao", "say": "Boa noite, Dorinha. Saí só para tomar um ar."},
+        {"who": "dorinha", "say": "Com uma pá nas costas, Tião?"},
+        {"who": "tiao", "say": "E essa sua?"},
+        {"who": "dorinha", "say": "Vou plantar coentro. Coentro é tímido, só pega de noite."},
+        {"on": {"biu": [-110, "pa"], "tonho": [110, "pa"]}, "who": "biu", "say": "Eu estou procurando um boi que se perdeu."},
+        {"who": "tonho", "say": "Debaixo da terra, Biu? Pois eu não tenho pá nenhuma. E, se tiver, não é minha."},
+        {"on": {"seuze": [-110], "doutor": [120]}, "who": "seuze", "say": "Vendi onze pás hoje. Nunca vi um povo gostar tanto de jardim."},
+        {"who": "doutor", "say": "Ihn-ó! Ihn-ó!"},
+        {"note": "(Em língua de jumento: vão dormir, que é melhor.)"},
+        {"on": {"zefinha": [-200], "nenzinha": [-20]}, "who": "nenzinha", "say": "Zefinha, que luz é aquela no fim da rua?"},
+        {"who": "zefinha", "say": "Carro de fora, com placa do Sul."},
+        {"who": "nenzinha", "say": "Será que também veio atrás da botija?"},
+        {"who": "zefinha", "say": "Pior, Nenzinha. Ele trouxe uma câmera."},
+        {"verse": ["Aqui se fecha a primeira", "folha deste meu caderno.", "O homem que vem do Sul", "vem de gravata e de terno.", "Procura seca e tristeza:", "vai topar com nosso inverno."]},
+        {"note": "(No sertão, inverno é tempo de chuva e de fartura.)"}
+      ]
+    }
+  ]
+}

@@ -30,7 +30,7 @@ const server = http.createServer((q, r) => {
 
 function data() {                                           // notas válidas e cópia igual à fonte
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json')));
-  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', 'pedais.json', 'oficina.json', 'quintal.json', 'treino.json', ...cat.songs.map(s => s.chart)])
+  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', 'pedais.json', 'oficina.json', 'quintal.json', 'treino.json', 'causo.json', 'causo-bonecos.json', 'causo-arquivos.json', ...cat.songs.map(s => s.chart)])
     assert.deepStrictEqual(fs.readFileSync(path.join(ROOT, 'shared', f)), fs.readFileSync(path.join(WEB, 'data', f)), `${f}: web/data diferente de shared`);
   for (const s of cat.songs) {
     const ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', s.chart)));
@@ -65,7 +65,7 @@ const said = (kinds, s) => {                                // a frase saiu de u
 };
 let browser, base, srv;
 const HELLO = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/apresenta.json')));
-const SEEN = { diff: 1, lanes: 5, intro: true, folk: true, tips: Object.keys(HELLO.tips) };         // o que fica guardado de quem já viu a apresentação e as dicas
+const SEEN = { diff: 1, lanes: 5, intro: true, folk: true, tips: [...Object.keys(HELLO.tips), 'cv.causo'] };         // o que fica guardado de quem já viu a apresentação e as dicas
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   mine.getStore()?.push(ctx);
@@ -256,7 +256,7 @@ const cases = {
   },
   async 'meu progresso'() {
     const song = 'coco-do-lobisomem', own = { score: 10, stars: 1, pct: 5 }, prized = (id, frag) => JSON.stringify({ prize: { v: 1, frag, got: [id], day: 0, met: [], wear: [] } }), prize = p => p.evaluate(() => { const { got, frag } = guitarrero.vida.prize; return [...got].sort().concat(frag); });
-    const a = await open('', { kept: { ...SEEN, speed: 2, offset: 120, tab: 'Minha aba', campanha: { songs: ['meu-abc1'], won: { 'meu-abc1': 3 } }, best: { [`${song}/1/5/2`]: { score: 9000, stars: 3, pct: 81 }, [`${song}/0/5`]: { score: 700, stars: 4, pct: 70 }, 'meu-abc1/1/5/2': own } }, before: p => p.addInitScript(o => { localStorage.vida ??= o; }, prized('estreia', 3)) });
+    const a = await open('', { kept: { ...SEEN, speed: 2, offset: 120, tab: 'Minha aba', causo: 3, campanha: { songs: ['meu-abc1'], won: { 'meu-abc1': 3 } }, best: { [`${song}/1/5/2`]: { score: 9000, stars: 3, pct: 81 }, [`${song}/0/5`]: { score: 700, stars: 4, pct: 70 }, 'meu-abc1/1/5/2': own } }, before: p => p.addInitScript(o => { localStorage.vida ??= o; }, prized('estreia', 3)) });
     const sent = []; a.on('request', r => { if (r.url().includes('/conta/')) sent.push({ url: r.url(), key: r.headers().authorization, body: r.postData() }); });
     assert.strictEqual((await kept(a)).conta, null, 'só liga quem quer');
     await vault(a); await shot(a, 'conta-fora'); await a.click('#nuvem-ligar'); await told(a, /Pronto/); await shot(a, 'conta-dentro');
@@ -273,7 +273,7 @@ const cases = {
     const two = (await kept(b)).opt;
     assert.deepStrictEqual([two.name, two.speed, two.offset, two.best[`${song}/1/5/2`], two.best[`${song}/3/5/2`].score, two.best[`${song}/0/5`].stars], [one.opt.name, 2, -30, { score: 9000, stars: 5, pct: 81 }, 50, 4]);
     assert(!('meu-abc1/1/5/2' in two.best), 'recorde de música que este aparelho não tem espera na conta');
-    assert.deepStrictEqual(two.campanha, { songs: [], won: { 'meu-abc1': 3 } }, 'o que foi vencido na campanha vai na conta; a lista é de cada aparelho');
+    assert.deepStrictEqual(two.campanha, { songs: [], won: { 'meu-abc1': 3 } }, 'o que foi vencido na campanha vai na conta; a lista é de cada aparelho'); assert.strictEqual(two.causo, 3, 'e a história vai junto dela, sem uma apagar a outra');
     assert.deepStrictEqual(await prize(b), ['cem', 'estreia', 7], 'conquista da conta chega, e os fragmentos são de cada aparelho');
     await quiet(b);
     // Os dois mudam sem se ver: ajuste diferente em cada um, e nada se perde
@@ -1898,6 +1898,44 @@ const cases = {
     const q = await open(''); await q.click('#itens .abrir-treino'); assert(await q.locator('[data-aula=star]').count() === 1 && await q.locator('[data-aula=hammer]').count() === 0, 'no computador, só o que há no computador'); await shot(q, 'treino-computador'); await q.keyboard.press('Escape'); assert.strictEqual(await q.evaluate(() => guitarrero.screen), 'menu');
     return [p, 'setinhas, lua inteira e ondular em pé; a chave no cartão; no computador, só o que serve lá'];
   },
+  async 'história'() {                                      // o capítulo 1 (#168): a vitória abre a cena, toque, teclado e controle, em pé, e sem os desenhos
+    const short = JSON.parse(fs.readFileSync(path.join(SONGS, 'catalog.json')));
+    short.songs.find(s => s.id === 'coco-do-lobisomem').length_ms = 5000;      // a música acaba logo
+    const p = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, before: q => q.route('**/data/catalog.json', r => r.fulfill({ json: short })) });
+    const now = q => q.evaluate(() => guitarrero.screen), at = q => q.evaluate(() => guitarrero.historia.causo?.at), kept = q => q.evaluate(() => JSON.parse(localStorage.guitarrero).causo ?? 0), ready = q => q.waitForFunction(() => guitarrero.historia.ready);
+    const go = async (q, k, n) => { await q.evaluate(([k, n]) => { const h = guitarrero.historia; h.play(k); while (h.causo.at < n) h.causo.next(); }, [k, n]); await ready(q); await q.waitForTimeout(900); };
+    assert(!p.urls.some(u => u.includes('assets/causo')), 'os desenhos só vêm quando a história abre'); assert.deepStrictEqual(await tidy(p, '#canto'), [], 'canto do menu'); await shot(p, 'historia-menu');
+    await p.tap('#abrir-historia'); assert.strictEqual(await now(p), 'historia'); assert.deepStrictEqual(await tidy(p, '#historia'), [], 'lista'); await shot(p, 'historia-lista');
+    assert.strictEqual(await p.locator('.cenas button:not(:disabled)').count(), 1, 'só a primeira cena'); await p.tap('[data-cena=calcada]'); await ready(p);
+    await p.waitForTimeout(1500); await shot(p, 'historia-verso'); assert.deepStrictEqual(await tidy(p, '#cena'), [], 'verso');
+    await go(p, 0, 0); await p.tap('#cena .principal'); assert(await p.evaluate(() => !guitarrero.historia.causo.typing) && await at(p) === 0, 'o primeiro toque completa a fala'); await p.tap('#cena .principal'); assert.strictEqual(await at(p), 1);
+    await p.tap('#cena .antes'); assert.strictEqual(await at(p), 0); await p.tap('#cena .pula'); assert.strictEqual(await now(p), 'historia'); assert.strictEqual(await kept(p), 1, 'a cena vista fica guardada');
+    assert.match(await p.textContent('[data-cena=ensaio]'), /Vença uma música/); await p.tap('#historia .volta'); assert.strictEqual(await now(p), 'menu');
+    await begin(p, 'Coco do Lobisomem', 'Fácil', 4); await p.waitForSelector('#fim .folheto', { timeout: 30000 }); assert.match(await p.textContent('#fim .folheto'), /Abriu uma cena/); await shot(p, 'historia-convite');
+    await p.tap('#fim .folheto >> text=Assistir'); assert.strictEqual(await now(p), 'cena'); await p.tap('#cena .pula'); assert.strictEqual(await now(p), 'fim', 'da cena, volta ao resultado'); assert.strictEqual(await kept(p), 3);
+    for (const [k, n] of [[0, 7], [1, 4], [2, 3], [3, 9], [4, 8]]) { await go(p, k, n); await shot(p, `historia-cena-${k + 1}`); assert.deepStrictEqual(await tidy(p, '#cena'), [], `cena ${k + 1}`); }
+    const u = await open('', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, kept: { ...SEEN, up: true, causo: 8 } });
+    await shot(u, 'historia-em-pe-menu'); await u.tap('#abrir-historia'); await shot(u, 'historia-em-pe-lista'); assert.deepStrictEqual(await tidy(u, '#historia'), [], 'lista em pé');
+    for (const [k, n] of [[0, 0], [1, 4], [4, 9]]) { await go(u, k, n); await shot(u, `historia-em-pe-${k + 1}`); assert.deepStrictEqual(await tidy(u, '#cena'), [], `em pé, cena ${k + 1}`); }
+    const c = await open('', { kept: { ...SEEN, causo: 2 }, before: q => q.addInitScript(() => { window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]; }) });
+    const pad = async i => { for (const on of [true, false]) { await c.evaluate(([i, on]) => { pad.buttons[i].pressed = on; }, [i, on]); await c.waitForTimeout(250); } };
+    await c.click('#abrir-historia'); await shot(c, 'historia-computador'); assert.deepStrictEqual(await tidy(c, '#historia'), [], 'lista no computador'); assert(await c.evaluate(() => { const l = document.querySelector('.cenas'); return l.scrollWidth <= l.clientWidth + 1; }), 'as cinco cenas cabem lado a lado'); await c.keyboard.press('Enter'); assert.strictEqual(await now(c), 'cena', 'o foco já está na cena nova'); await ready(c);
+    await c.keyboard.press('ArrowRight'); await c.keyboard.press('ArrowRight'); assert.strictEqual(await at(c), 1); await c.keyboard.press('ArrowLeft'); assert.strictEqual(await at(c), 0);
+    await c.focus('#cena .principal'); for (let i = 0; i < 6; i++) await c.keyboard.down('Enter'); await c.keyboard.up('Enter'); assert.strictEqual(await at(c), 1, 'segurar Enter no botão avança uma fala só');
+    await c.evaluate(() => { const h = guitarrero.historia; while (h.causo.at < h.causo.scene.steps.length - 1) h.causo.next(); h.causo.next(); }); await c.waitForTimeout(100); for (let i = 0; i < 6; i++) await c.keyboard.down('Enter'); await c.keyboard.up('Enter'); assert.strictEqual(await now(c), 'historia', 'no fim, a tecla presa não abre outra cena');
+    await pad(15); await pad(0); assert.strictEqual(await now(c), 'cena'); await ready(c); await pad(0); await pad(0); assert.strictEqual(await at(c), 1); await pad(14); assert.strictEqual(await at(c), 0); await pad(1); await pad(1); assert.strictEqual(await now(c), 'menu');
+    // quem nunca abriu a história: a primeira vitória chama para a cena 1; dispensado, o convite não volta
+    const newcomer = () => open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, kept: { ...SEEN, tips: Object.keys(HELLO.tips) }, before: q => q.route('**/data/catalog.json', r => r.fulfill({ json: short })) }), n = await newcomer();
+    await begin(n, 'Coco do Lobisomem', 'Fácil', 4); await n.waitForSelector('#fim .folheto', { timeout: 30000 }); assert.match(await n.textContent('#fim .folheto'), /A turma tem uma história/); await shot(n, 'historia-chamado');
+    await n.tap('#fim .folheto >> text=Depois'); assert.strictEqual(await n.locator('#fim .folheto').count(), 0, 'o convite sai com um toque'); assert.strictEqual(await now(n), 'fim'); assert.strictEqual(await kept(n), 0);
+    await n.tap('#fim-solo .recomecar'); await n.waitForFunction(() => guitarrero.screen === 'jogo'); await n.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 30000 }); await n.waitForTimeout(400); assert.strictEqual(await n.locator('#fim .folheto:has-text("A turma tem uma história")').count(), 0, 'e não volta na vitória seguinte');
+    const y = await newcomer(); await begin(y, 'Coco do Lobisomem', 'Fácil', 4); await y.waitForSelector('#fim .folheto', { timeout: 30000 });
+    await y.tap('#fim .folheto >> text=Assistir'); assert.strictEqual(await now(y), 'cena'); await y.tap('#cena .pula'); assert.strictEqual(await now(y), 'fim'); assert.strictEqual(await kept(y), 1, 'a cena 1 vista');
+    const f = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, before: q => q.route('**/assets/causo/bonecos-*.webp', r => r.abort()) });
+    await f.evaluate(() => guitarrero.historia.play(0)); await f.waitForSelector('#cena .longo'); await shot(f, 'historia-sem-desenho'); assert.deepStrictEqual(await tidy(f, '#cena'), [], 'sem desenho');
+    await f.tap('#cena .longo'); await f.tap('#cena .principal'); await f.tap('#cena .principal'); assert.strictEqual(await at(f), 1, 'a história segue só com o texto'); await shot(f, 'historia-so-texto');
+    return [p, 'cinco cenas; a primeira vitória convida uma vez, e a vitória abre a seguinte; toque, teclado, controle, em pé e sem os desenhos'];
+  },
   async 'quem já joga'() {                                 // de antes da apresentação: com recorde, nada interrompe; as dicas vêm uma por visita
     const best = { 'coco-do-lobisomem/1/5/2': { score: 900, stars: 3, pct: 80 } }, p = await open('', { kept: { diff: 1, best } });
     assert.strictEqual(await p.evaluate(() => guitarrero.intro.page), ''); assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).intro), true);
@@ -2850,7 +2888,7 @@ const cases = {
     }, Object.fromEntries([...fs.readdirSync(path.join(ROOT, 'web/assets/gritos')).map(f => [`gritos/${f}`, f.slice(0, -4)]), ...['snap', 'wrong', 'azul', 'taca', 'gameover'].map(n => [`${n}.mp3`, n])].map(([f, n]) => [fs.statSync(path.join(ROOT, 'web/assets', f)).size, n]))) });
     await begin(p, 'Coco do Lobisomem', 'Expert', 4);
     const kinds = () => p.evaluate(() => ({ snap: shots.filter(s => s.of === 'snap').length, wrong: shots.filter(s => s.of === 'wrong').length, cry: shots.filter(s => /^miss/.test(s.of)), t: guitarrero.play.combo }));
-    await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda
+    await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.rock = 1000, guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda; com a fogueira cheia, uma travada da máquina não acaba a partida
     await p.waitForFunction(() => guitarrero.play.combo === 0 && guitarrero.play.misses);
     let k = await kinds(); assert(k.snap === 0 && k.wrong > 0 && k.cry.length > 0, JSON.stringify(k));
     await p.evaluate(() => { guitarrero.play.auto = true; });
@@ -3942,7 +3980,7 @@ const online = {
 };
 
 // PARTE=2/4 roda um quarto dos casos, para o CI dividi-los em máquinas (tests/web_partes.cjs). 'contas' são os roteiros sem navegador, logo abaixo
-const SOLO = ['menu', 'perfis gráficos', 'filtros de voz', 'mao'];      // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+const SOLO = ['menu', 'perfis gráficos', 'filtros de voz', 'voz', 'mao'];      // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
 const all = ['contas', ...Object.keys(cases)], slice = process.env.PARTE && !ANDROID ? split(all, SOLO, process.env.PARTE) : null, spent = {};
 const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === process.env.CASO);
 

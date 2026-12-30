@@ -8,8 +8,8 @@ html, body { height: 100%; margin: 0; }
 body { background: var(--noite); color: var(--cal); font: 18px/1.35 "Germania One", Georgia, serif; overflow: hidden; }
 [hidden] { display: none !important; }
 #quintal, #jogo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; touch-action: none; }
-body:not([data-tela="jogo"], [data-tela="intro"], [data-tela="quintal"], [data-tela="assistindo"], [data-tela="aula"]) :is(#quintal, #jogo) { object-fit: cover; }
-body:is([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"]) { user-select: none; -webkit-user-select: none; }
+body:not([data-tela="jogo"], [data-tela="intro"], [data-tela="quintal"], [data-tela="assistindo"], [data-tela="aula"], [data-tela="cena"]) :is(#quintal, #jogo) { object-fit: cover; }
+body:is([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"], [data-tela="cena"]) { user-select: none; -webkit-user-select: none; }
 #abertura { position: fixed; inset: auto 0 45%; margin: 0; text-align: center; font-size: 1.4rem; }
 
 .papel { color: var(--tinta); background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; border: solid var(--urucum); border-width: 18px 11px;
@@ -625,7 +625,7 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 }
 /* Tela em pé, para quem escolheu em Opções: 440 de largura (art.js), e as medidas são as dela */
 @media (max-aspect-ratio: 1/1) {
-  [data-em-pe]:is([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"]) { --u: min(100vw / 440, 100dvh / 560); }
+  [data-em-pe]:is([data-tela="jogo"], [data-tela="intro"], [data-tela="aula"], [data-tela="cena"]) { --u: min(100vw / 440, 100dvh / 560); }
   [data-em-pe] .vire:not([hidden]) { display: none; }
   [data-em-pe] #botao-pausa { top: calc(var(--u) * 30); }
   [data-em-pe] #falar { top: calc(var(--u) * 188); right: calc(var(--u) * 6); }
@@ -900,6 +900,52 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 }
 @media (min-aspect-ratio: 3/2) { .folheto .outra { width: 100%; font-size: calc(var(--u) * 16); grid-area: auto !important; } #fim { --folha: 600px; } }
 .folheto .outra { grid-column: 1 / -1; min-height: 44px; }
+
+/* História da carreira (#168). Os botões seguem a #192: claro, vermelho só no principal, 42 medidas de altura no mínimo */
+#cena, #historia { --claro: #f6e2b0; --verm: #be2a16; position: fixed; inset: 0; }
+#cena button, #historia .volta { min-height: max(48px, calc(var(--u) * 42)); padding: 0 calc(var(--u) * 12); border: calc(var(--u) * 2) solid var(--tinta); border-radius: calc(var(--u) * 6); background: var(--claro); color: var(--tinta); font-family: "Germania One"; font-size: calc(var(--u) * 16); line-height: 1.05; box-shadow: 0 calc(var(--u) * 3) 0 rgba(0, 0, 0, .55); }
+#cena button:hover, #historia .volta:hover { background: #fff0c8; }
+#cena .principal { flex: none; min-width: calc(var(--u) * 104); background: var(--verm); color: var(--cal); font-family: Sancreek; font-size: calc(var(--u) * 18); }
+#cena .principal:hover { background: #d63a24; } #cena button:active { background: var(--verm); color: var(--cal); } #cena .principal:active { background: #7e160a; }
+#cena .papel { border-width: calc(var(--u) * 9) calc(var(--u) * 7); border-image-width: calc(var(--u) * 9) calc(var(--u) * 7); box-shadow: calc(var(--u) * 4) calc(var(--u) * 5) 0 rgba(0, 0, 0, .5); }
+#cena > .papel:not(.folheto-verso) { position: absolute; left: 50%; translate: -50%; bottom: max(calc(50dvh - var(--u) * 177), env(safe-area-inset-bottom)); width: min(calc(var(--u) * 624), 100vw - 12px); height: calc(var(--u) * 88); display: flex; align-items: center; gap: calc(var(--u) * 10); padding: 0 calc(var(--u) * 5); }
+.palavras { flex: 1; min-width: 0; }
+.palavras b { display: block; font: 400 calc(var(--u) * 15)/1.1 Sancreek; color: #96221a; }
+.palavras p { margin: 0; font-size: calc(var(--u) * 17); line-height: 1.12; text-wrap: pretty; }
+#cena .som .palavras p { font-style: italic; text-align: center; color: #14376e; }
+#cena .antes { flex: none; width: max(48px, calc(var(--u) * 42)); padding: 0; font-size: calc(var(--u) * 26); } #cena .antes.longo { width: auto; padding: 0 calc(var(--u) * 10); font-size: calc(var(--u) * 15); }
+#cena .pula { position: absolute; top: calc(50dvh - var(--u) * 172); right: max(calc(50vw - var(--u) * 312), 6px, env(safe-area-inset-right)); }
+.folheto-verso { position: absolute; left: calc(50% - var(--u) * 88); top: calc(50dvh - var(--u) * 168); height: calc(var(--u) * 238); width: calc(var(--u) * 300); display: grid; align-content: center; padding: 0 calc(var(--u) * 16); font-size: calc(var(--u) * 21); line-height: 1.42; white-space: pre-line; }
+#cena .por-vir { visibility: hidden; font-style: inherit; }
+.so-leitor { position: absolute; white-space: nowrap; text-overflow: ellipsis; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+#historia:not([hidden]) { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr; align-items: center; gap: calc(var(--u) * 10); padding: calc(var(--u) * 10) max(calc(var(--u) * 14), env(safe-area-inset-right)) calc(var(--u) * 14) max(calc(var(--u) * 14), env(safe-area-inset-left)); background: rgba(13, 10, 22, .88); }
+#historia h2 { margin: 0; grid-column: 2; text-align: center; font: 400 calc(var(--u) * 25)/1.1 Sancreek; color: var(--cal); }
+#historia::before { content: ""; grid-column: 3; grid-row: 1; width: calc(var(--u) * 80); }      /* o título no meio, com o Voltar de um lado só */
+#historia .volta { grid-column: 1; grid-row: 1; width: calc(var(--u) * 80); }
+.cenas { grid-column: 1 / -1; list-style: none; margin: 0 auto; padding: calc(var(--u) * 6); width: 100%; max-width: calc(var(--u) * 780); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(var(--u) * 9); overflow: auto hidden; }
+.cenas button { position: relative; width: 100%; height: calc(var(--u) * 196); padding: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; text-align: center; border: calc(var(--u) * 2) solid var(--tinta); border-radius: calc(var(--u) * 6); background: #1a1420 var(--foto) 50% 0 / auto 78% no-repeat; color: var(--cal); font-size: calc(var(--u) * 14); line-height: 1.12; }
+.cenas button:hover { background: #2a2030 var(--foto) 50% 0 / auto 78% no-repeat; }
+.cenas strong { font: 400 calc(var(--u) * 16)/1.1 Sancreek; padding: calc(var(--u) * 5) calc(var(--u) * 4) calc(var(--u) * 2); background: linear-gradient(#0d0a1600, #0d0a16 45%); padding-top: calc(var(--u) * 22); }
+.cenas span { background: #0d0a16; padding: calc(var(--u) * 2) calc(var(--u) * 5) calc(var(--u) * 7); min-height: calc(var(--u) * 40); display: grid; place-content: center; }
+.cenas .nova { border-color: #ffb070; box-shadow: 0 0 calc(var(--u) * 16) #ff8a3c; } .cenas .nova span { background: var(--verm); }
+.cenas button:disabled { opacity: 1; } .cenas button:disabled strong, .cenas button:disabled span { color: #d8c49a; } .cenas button:disabled::before { content: ""; position: absolute; inset: 0; background: rgba(8, 6, 18, .62); } .cenas button:disabled > * { position: relative; }
+@media (max-aspect-ratio: 1/1) {
+  #historia::before { display: none; } #historia h2 { grid-column: 2 / 4; }
+  #historia { --u: min(100vw / 360, 1.6px); } .cenas { grid-template-columns: 1fr; overflow: hidden auto; max-height: 100%; }
+  .cenas button { height: calc(var(--u) * 92); background-size: 100% auto; background-position: 50% 40%; } .cenas button:hover { background-size: 100% auto; background-position: 50% 40%; } #historia h2 { font-size: calc(var(--u) * 20); } .cenas span { min-height: calc(var(--u) * 26); }
+  [data-em-pe] #cena > .papel:not(.folheto-verso) { bottom: calc(var(--u) * 12); width: calc(var(--u) * 420); height: calc(var(--u) * 212); flex-wrap: wrap; align-content: space-between; justify-content: space-between; padding: calc(var(--u) * 6); }
+  [data-em-pe] .palavras { flex: 1 0 100%; order: -1; } [data-em-pe] .palavras p { font-size: calc(var(--u) * 21); } [data-em-pe] .palavras b { font-size: calc(var(--u) * 19); }
+  [data-em-pe] #cena .principal { margin-left: auto; min-width: calc(var(--u) * 150); }
+  [data-em-pe] #cena .pula { top: max(12px, env(safe-area-inset-top)); right: calc(var(--u) * 10); }
+  [data-em-pe] .folheto-verso { left: calc(50% - var(--u) * 60); top: max(calc(100dvh - var(--u) * 716), calc(var(--u) * 66)); width: calc(var(--u) * 270); height: calc(var(--u) * 250); font-size: calc(var(--u) * 18.5); }
+}
+#cena h2 { display: none; }
+#abrir-historia { order: 1; }                                  /* depois do Quintal, que segue a uma seta da lista */
+@media (max-aspect-ratio: 1/1) { #canto:not([hidden]) { max-width: calc(100vw - 76px); } #canto button { padding: 2px 9px; } }      /* em pé, os quatro numa linha só, sem cobrir o nome do jogo */
+@media (max-aspect-ratio: 440/782) {                           /* em pé e comprido: o cordel fica inteiro acima de Pitoco, e o nome da cena, no escuro */
+  [data-em-pe] .folheto-verso { left: calc(50% - var(--u) * 165); width: calc(var(--u) * 330); font-size: calc(var(--u) * 21); }
+  [data-em-pe] #cena h2:not([hidden]) { display: block; position: absolute; inset: calc((100dvh - var(--u) * 686) / 2 + var(--u) * 40) 8px auto; margin: 0; translate: 0 -50%; text-align: center; font: 400 calc(var(--u) * 28)/1.1 Sancreek; color: var(--cal); }
+}
 /* Campanha (campanhaview.js): a informação no papel, as músicas direto no escuro; na medida do jogo (360 de alto) e, em pé, uma coisa embaixo da outra */
 #campanha { --k: min(100dvh / 360, 100vw / 640, 2px); position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, calc(var(--k) * 520)) calc(var(--k) * 236); justify-content: center; gap: calc(var(--k) * 9) calc(var(--k) * 14); font-size: calc(var(--k) * 15); line-height: 1.2;
   padding: calc(var(--k) * 9) max(calc(var(--k) * 10), env(safe-area-inset-right)) calc(var(--k) * 9) max(calc(var(--k) * 10), env(safe-area-inset-left)); background: rgba(5, 4, 12, .5); }

@@ -2584,7 +2584,7 @@ const cases = {
     const seed = JSON.stringify({ life, last: all, prize: { ...had, frag: 23, day: now, met: [], wear: [] } });
     const p = await open('', { before: p => p.addInitScript(s => { localStorage.vida ??= s; }, seed) }), who = await p.textContent('#abrir-vida span');
     await shot(p, 'menu-rosto');
-    for (let i = 0; i < 6; i++) await p.keyboard.press('ArrowRight');
+    for (let i = 0; i < 7; i++) await p.keyboard.press('ArrowRight');
     assert.strictEqual(await p.evaluate(() => document.activeElement.id), 'abrir-vida');
     await p.keyboard.press('Enter');
     assert.strictEqual(await p.inputValue('#vida input'), who);

@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { Play } from '../web/js/game.js';
-import { pieces, hands } from '../web/js/kit.js';
+import { pieces, hands, fills, Strike } from '../web/js/kit.js';
 import { RES, easier, rows, timeAt } from '../web/js/transcribe.js';
 
 let seed = 41;
@@ -39,9 +39,18 @@ for (let m = 1; m < 32; m++) {                             // toda combinação 
   assert(n.mask && (n.mask & m) === n.mask && left < 2 && right < 2 && left + right + (n.mask & 1) < 3 && n.worth === count(m), `combinação ${m}`);
 }
 
+// as viradas e quando o efeito dos pedais soa (#205)
+const rolls = [3].map(d => fills(chart.notes[d].map((n, i) => ({ ms: n[0], mask: pieces(chart.notes, d)[i] }))))[0];
+assert.strictEqual(rolls.length, 4, `uma virada a cada oito compassos: ${rolls.length}`);
+assert.deepStrictEqual(fills([[0, 8], [100, 8], [200, 8], [350, 17]].map(([ms, mask]) => ({ ms, mask }))), [[0, 3]], 'a virada vai até a nota que a fecha');
+assert.deepStrictEqual(fills([[0, 8], [100, 4], [200, 8], [900, 8], [1000, 2]].map(([ms, mask]) => ({ ms, mask }))), [], 'tambor solto não é virada');
+{ const n = [0, 100, 200, 350].map((ms, i) => ({ ms, mask: i < 3 ? 8 : 17, st: 0 })), s = new Strike(n); s.step(0, n, 0); assert(!s.held);
+  n.forEach((v, i) => { v.st = 1; s.step(v.ms, n, i + 1); assert(s.held && s.bend === (i === 3 ? 1 : 0)); }); s.step(1700, n, 4); assert(s.held && s.bend); s.step(1800, n, 4); assert(!s.held && !s.bend);
+  n.forEach((v, i) => { v.st = i === 1 ? 2 : 1; }); const t = new Strike(n); t.step(350, n, 3); assert(t.held && !t.bend, 'virada com erro não ganha o eco'); t.step(700, n, 3); assert(!t.held); }
+
 const out = [];
 for (let d = 0; d < 4; d++) for (const touch of [null, { split: true, easy: true, moons: true }]) for (const mode of ['bom', 'ruim']) {
-  const p = new Play(chart, d, 5, { kit: true, touch }), steps = [], want = [], late = p.notes.map(() => mode === 'bom' ? rnd() * 100 - 50 : rnd() * 320 - 160), done = new Set();
+  const p = new Play(chart, d, 5, { kit: true, touch }), steps = [], want = [], fx = [], strike = new Strike(chart.notes[d].map((n, i) => ({ ms: n[0], mask: pieces(chart.notes, d)[i] }))), late = p.notes.map(() => mode === 'bom' ? rnd() * 100 - 50 : rnd() * 320 - 160), done = new Set();
   assert(p.notes.every(n => !n.sus && !n.pull && !n.moon && !n.to), 'bateria com seta, lua, slide ou nota longa');
   let held = 0, now = 0;
   for (let t = 1000; t < p.notes.at(-1).ms + 500; t += 10 + rnd() * 14) {
@@ -51,12 +60,13 @@ for (let d = 0; d < 4; d++) for (const touch of [null, { split: true, easy: true
     p.step(t, held, down); now = t;
     const star = rnd() < 0.01 ? 1 : 0;
     if (star) p.star();
+    strike.step(t, p.notes, p.hits); fx.push((strike.held ? 1 : 0) + 2 * strike.bend);
     steps.push([t, held, down, star]);
     if (steps.length % 40 === 0) want.push([p.hits, p.misses, p.combo, p.score, p.rock, p.sp, p.mult]);
   }
   assert(p.failed || p.hits + p.misses === p.notes.length, `sobrou nota até ${now}`);
   if (mode === 'bom') assert(p.hits === p.notes.length, `sem soltar: ${p.hits} de ${p.notes.length}`);
-  out.push({ diff: d, touch: !!touch, masks: p.notes.map(n => n.mask), steps, want });
+  out.push({ diff: d, touch: !!touch, masks: p.notes.map(n => n.mask), steps, want, fx });
 }
 const main = process.argv[1]?.endsWith('kit_test.mjs');
 if (main && process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ chart, runs: out }));

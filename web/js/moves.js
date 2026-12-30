@@ -146,10 +146,10 @@ export function moves(notes, pcm, fft, song) {
       if (time(q) > to + ROOM + 50 || z && time(z.q) - time(q) < LATE || q >= root.length * RES) { out.push([a.q, a.q, BEND, e.s]); continue; }
       const key = `${root[Math.floor(q / RES)]} ${q % RES} ${e.s}`, p = fresh.get(key) ?? { ...a.p, tall: a.tall + e.s, slid: true, added: true }, rest = a.q + a.len - q;      // a nota nova é a mesma em todas as voltas
       fresh.set(key, p);
-      spot.set(q, y = { q, p, tall: p.tall, len: rest >= RES ? rest : 0, both: false, solo: a.solo });
+      spot.set(q, y = { q, p, tall: p.tall, len: rest >= RES ? rest : 0, both: false, full: a.full, solo: a.solo });
     } else if (strike(z.q) > PICKED) continue;               // a nota de chegada foi palhetada: não é slide
     done.add(a.q);
-    for (const n of [a, y]) { n.both = false; n.p.slid = true; }
+    for (const n of [a, y]) { n.both = !!a.full; n.wide = 0; n.p.slid = true; }      // acorde que escorrega: as duas pontas são duplas (#250)
     a.len = Math.min(a.len, y.q - a.q - RES / 8);
     out.push([a.q, y.q, SLIDE, e.s]);
   }
@@ -164,7 +164,7 @@ export function moves(notes, pcm, fft, song) {
   const busy = new Set(out.flatMap(([a, b]) => [a, b]));
   notes.forEach((x, i) => {
     const w = notes[i - 1], m = soft.get(x.p), gap = w && time(x.q) - time(w.q), s = w && x.tall - w.tall;
-    if (w && m && !busy.has(x.q) && !busy.has(w.q) && gap >= JOIN[0] && gap <= JOIN[1] && s && Math.abs(s) <= SPAN && m.hit / m.n < PLUCK && m.up / m.n < LOUDER) { out.push([w.q, x.q, TIE, s]); w.both = x.both = false; busy.add(x.q); }
+    if (w && m && !x.wide && !w.wide && !busy.has(x.q) && !busy.has(w.q) && gap >= JOIN[0] && gap <= JOIN[1] && s && Math.abs(s) <= SPAN && m.hit / m.n < PLUCK && m.up / m.n < LOUDER) { out.push([w.q, x.q, TIE, s]); w.both = x.both = false; busy.add(x.q); }
   });
   return out.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
 }

@@ -18,7 +18,7 @@ assert(!known({ chain: [{ op: 'futuro' }] }) && !known({}) && !known({ chain: []
 /* o som: um acorde dedilhado três vezes */
 const chord = (seconds, notes) => Float64Array.from({ length: seconds * RATE }, (_, i) => { const t = i / RATE, u = t % 1; return notes.reduce((s, f) => { for (let h = 1; h < 7; h++) s += 0.1 / h * Math.sin(TAU * f * h * t); return s; }, 0) * Math.exp(-u * 1.5) * Math.min(1, u * 200); });
 const x = chord(3, [196, 247, 294]), sway = t => Math.sin(TAU * 4 * t);
-const play = (chains, s = x, bend = sway, from = 0.1, to = 2.8) => { const b = new Board(RATE, chains); return Float64Array.from(s, (v, i) => { const t = i / RATE; b.step(v, t >= from && t < to, bend(t)); return v + P * b.a + b.b; }); };
+const play = (chains, s = x, bend = sway, from = 0.1, to = 2.8, live = false) => { const b = new Board(RATE, chains, null, live); return Float64Array.from(s, (v, i) => { const t = i / RATE; b.step(v, t >= from && t < to, bend(t)); return v + P * b.a + b.b; }); };
 const power = (y, a, b) => { let s = 0; for (let i = Math.round(a * RATE); i < b * RATE; i++) s += y[i] ** 2; return s; }, dB = (a, b) => 10 * Math.log10(a / b), dry = play([]);
 for (let i = 0; i < x.length; i++) assert(Math.abs(dry[i] - x[i] * (1 + P)) < 1e-12, 'pedaleira vazia mexeu no som');
 
@@ -26,12 +26,12 @@ const chain = id => T.pedais.find(p => p.id === id).chain, combos = RIGS.flatMap
   const own = T.pedais.filter(p => (part === 'guitarra' ? !p.para : p.para?.includes(part))).map(p => p.id), all = shelf(T.pedais, part).map(p => p.id);
   return [...own.map(a => [a]), ...own.flatMap(a => all.filter(b => b !== a).flatMap(b => (own.includes(b) ? [[a, b]] : [[a, b], [b, a]]))), ...T.prontas.filter(c => (part === 'guitarra' ? !c.para : c.para?.includes(part))).map(c => c.chain)].map(c => [part, c]);
 });
-const voice = { guitarra: x, baixo: chord(3, [62]).map(v => v * 2), teclado: Float64Array.from({ length: 3 * RATE }, (_, i) => { const u = i / RATE % 1; let s = 0; for (const f of [196, 294]) for (let h = 1; h < 8; h++) s += 0.09 / h * Math.sin(TAU * f * h * i / RATE); return s * Math.min(1, u * 25, (1 - u) * 20); }) }, bare = Object.fromEntries(RIGS.map(k => [k, play([], voice[k])]));
+const voice = { guitarra: x, baixo: chord(3, [62]).map(v => v * 2), teclado: Float64Array.from({ length: 3 * RATE }, (_, i) => { const u = i / RATE % 1; let s = 0; for (const f of [196, 294]) for (let h = 1; h < 8; h++) s += 0.09 / h * Math.sin(TAU * f * h * i / RATE); return s * Math.min(1, u * 25, (1 - u) * 20); }), bateria: riff(RATE, 'bateria').slice(0, 3 * RATE) }, bare = Object.fromEntries(RIGS.map(k => [k, play([], voice[k])]));
 for (const p of [...T.pedais, ...T.prontas]) assert(!p.para || p.para.length && p.para.every(k => RIGS.includes(k)), `instrumento de ${p.name}`);
 for (const c of T.prontas) for (const k of c.para ?? RIGS) assert(c.chain.every(id => fits(T.pedais.find(p => p.id === id), k)), `${c.name} em ${k}`);
 let loudest = 0, worst = 0;
 for (const [part, c] of combos) for (const bend of [sway, () => 0]) {
-  const y = play(c.map(chain), voice[part], bend), dry = bare[part], off = dB(power(y, 0.6, 2.8), power(dry, 0.6, 2.8)), top = y.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const y = play(c.map(chain), voice[part], bend, 0.1, 2.8, part === 'bateria'), dry = bare[part], off = dB(power(y, 0.6, 2.8), power(dry, 0.6, 2.8)), top = y.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   assert(y.every(Number.isFinite) && Math.abs(off) < 4 && Math.abs(soft(top)) <= 1, `${part} ${c}: ${off.toFixed(1)} dB, pico ${top.toFixed(2)}`);
   // fora da nota longa, o som é o de sempre, na amostra
   for (let i = 0; i < x.length; i++) if (i < 0.099 * RATE || i > 2.95 * RATE) assert(Math.abs(y[i] - dry[i]) < 1e-9, `${c} ficou soando fora da nota longa`);
@@ -41,6 +41,13 @@ for (const [part, c] of combos) for (const bend of [sway, () => 0]) {
 for (const id of ids) {
   const y = play([chain(id)], x, sway, 0.5, 1.5), jump = (a, b) => { let m = 0; for (let i = Math.round(a * RATE); i < b * RATE; i++) m = Math.max(m, Math.abs(y[i] - 2 * y[i - 1] + y[i - 2])); return m; };
   assert(Math.max(jump(0.498, 0.52), jump(1.498, 1.52)) < 1.6 * Math.max(jump(0.6, 1.4), jump(0.3, 0.45)), `estalo em ${id}: ${jump(0.498, 0.52)} ${jump(1.498, 1.52)} ${jump(0.6, 1.4)}`);
+}
+
+// na bateria os pedais ouvem sempre: o eco que abre num acerto é o da pancada de antes, e não um pedaço velho guardado; e o acerto em si não some nem dispara
+{ const s = new Float64Array(2 * RATE); s[Math.round(0.9 * RATE)] = 0.5; const y = play([[{ op: 'delay', ms: 240, wet: 0.5, dry: 1 }]], s, () => 0, 1, 2, true), echo = Math.round(1.14 * RATE); assert(Math.abs(y[echo] - (1 + P) * s[echo]) > 0.05, 'o eco da pancada de antes não veio'); }
+for (const p of T.pedais.filter(q => q.para?.includes('bateria'))) {
+  const s = riff(RATE, 'bateria'), y = play([p.chain], s, t => (t > 5 ? 1 : 0), 0, 9, true), flat = play([], s), n = Math.round(0.05 * RATE);
+  for (let k = 1; k < 20; k++) { const at = k * 0.3, hit = power(flat, at, at + 0.05); if (hit / n > 1e-3) { const off = dB(power(y, at, at + 0.05), hit); assert(Math.abs(off) < 6, `${p.id}: a pancada em ${at.toFixed(1)} s mudou ${off.toFixed(1)} dB`); } }
 }
 
 /* cada efeito faz o que diz */
@@ -77,7 +84,7 @@ const felt = y => {
 let far = 0;
 for (const a of T.amps) {
   assert(known({ chain: [...a.pre, ...a.post] }) && a.look.length === 2 && a.name && a.kind && a.text, a.id);
-  for (const part of RIGS) {
+  for (const part of RIGS.slice(0, 3)) {                    // a bateria não tem amplificador
     const s = riff(44100, part), y = boxed(a.id, mid, s, 44100), off = felt(y) - felt(s); far = Math.max(far, Math.abs(off));
     assert(Math.abs(off) < 1.5 && y.every(v => Math.abs(v) < 1.3), `${a.id} em ${part}: ${off.toFixed(1)} dB`);
   }
@@ -122,6 +129,6 @@ const demo = riff(44100); let top = 0; for (const v of demo) top = Math.max(top,
 if (process.argv[2]) {
   const s = Array.from({ length: 12000 }, (_, i) => Math.fround(x[i + 23500])), bend = i => Math.sin(i / 700), held = i => i > 500 && i < 11000;
   const run = c => { const b = new Board(RATE, c.map(chain)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; };
-  fs.writeFileSync(process.argv[2], JSON.stringify({ rigs, boxes, amps: T.amps.flatMap(a => [mid, [9, 2, 7]].map(set => ({ id: a.id, set, out: (() => { const b = new Board(RATE, [chain('roda')], amp(T, a.id, set)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; })() }))), riff: Object.fromEntries(RIGS.map(k => [k, Array.from(riff(44100, k).filter((_, i) => i % 97 === 0))])), rate: RATE, x: s, cases: [...ids.map(a => [a]), ...T.prontas.map(c => c.chain)].map(c => ({ chain: c, out: run(c) })) }));
+  fs.writeFileSync(process.argv[2], JSON.stringify({ rigs, boxes, amps: T.amps.flatMap(a => [mid, [9, 2, 7]].map(set => ({ id: a.id, set, out: (() => { const b = new Board(RATE, [chain('roda')], amp(T, a.id, set)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; })() }))), riff: Object.fromEntries(RIGS.map(k => [k, Array.from(riff(44100, k).filter((_, i) => i % 97 === 0))])), rate: RATE, x: s, live: [...T.pedais.filter(p => p.para?.includes('bateria')).map(p => [p.id]), ['lata', 'grota']].map(c => { const b = new Board(RATE, c.map(chain), null, true), out = [], d = riff(RATE, 'bateria'); for (let i = 0; i < 24000; i++) { b.step(d[i], i % 7200 < 4000, i > 15000 ? 1 : 0); if (i % 7 === 0) out.push([b.a, b.b]); } return { chain: c, out }; }), cases: [...ids.map(a => [a]), ...T.prontas.map(c => c.chain)].map(c => ({ chain: c, out: run(c) })) }));
 }
 console.log(`  ok   pedaleira: ${ids.length} pedais só com dados, ${combos.length} combinações a menos de ${worst.toFixed(1)} dB do som sem efeito, pico ${loudest.toFixed(2)}, sem estalo; ${T.amps.length} amplificadores a menos de ${far.toFixed(1)} dB, e do grave para o agudo até ${jump.toFixed(1)} dB`);

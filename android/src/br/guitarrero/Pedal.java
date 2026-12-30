@@ -172,8 +172,8 @@ final class Pedal {
         /** Já é da pessoa? Pedal com bloco de um jogo mais novo, não. */
         boolean free(java.util.Collection<String> got) { return known(chain) && (by == null || got.contains(by)); }
     }
-    /** Os instrumentos de nota longa, que têm pedaleira. */
-    static final List<String> RIGS = java.util.Arrays.asList("guitarra", "baixo", "teclado");
+    /** Os instrumentos com pedaleira: os de nota longa, e a bateria, que a abre a cada acerto (Kit.Strike). */
+    static final List<String> RIGS = java.util.Arrays.asList("guitarra", "baixo", "teclado", "bateria");
     /** Para que instrumentos é; null: para todos. */
     private static List<String> only(JSONObject o) throws JSONException { JSONArray l = o.optJSONArray("para"); if (l == null) return null; List<String> s = new ArrayList<>(); for (int i = 0; i < l.length(); i++) s.add(l.getString(i)); return s; }
     static final class Combo { final List<String> only; final String name; final List<String> chain = new ArrayList<>(); Combo(JSONObject o) throws JSONException { only = only(o); name = o.getString("name"); JSONArray l = o.getJSONArray("chain"); for (int i = 0; i < l.length(); i++) chain.add(l.getString(i)); } }
@@ -268,9 +268,10 @@ final class Pedal {
 
     private static final double[][] TUNE = {{0, 1.4, 55}, {1.5, 0.3, 58}, {1.8, 0.3, 60}, {2.1, 1.7, 62}, {3.9, 0.3, 60}, {4.2, 1.6, 57}};      // segundo, duração, nota
     static final int RIFF = 6;                              // segundos, e recomeça
-    /** RIFF segundos do instrumento em som limpo: corda dedilhada na guitarra e no baixo, palheta de sanfona no teclado. */
+    /** RIFF segundos do instrumento em som limpo: corda dedilhada na guitarra e no baixo, palheta de sanfona no teclado, pele e prato na bateria. */
     static float[] riff(int rate, String part) {
         if (part.equals("teclado")) return reeds(rate);
+        if (part.equals("bateria")) return drums(rate);
         boolean bass = part.equals("baixo");
         float[] out = new float[RIFF * rate];
         for (double[] t : TUNE) for (int up : bass ? new int[] {-24} : new int[] {0, 7}) {
@@ -290,6 +291,25 @@ final class Pedal {
         return out;
     }
 
+    private static final double[][] BEAT = {{0, 0}, {1, 2}, {2, 1}, {3, 2}, {4, 0}, {5, 0}, {6, 1}, {7, 2}, {8, 0}, {9, 2}, {10, 1}, {11, 2}, {12, 0}, {13, 1}, {14, 0}, {15, 2}, {16, 3}, {16.5, 3}, {17, 1}, {17.5, 3}, {18, 3}, {18.5, 1}, {19, 3}, {19.5, 3}, {20, 4}};       // colcheia de 0,3 s, peça (as de Kit); a virada no fim
+    private static final double[][] SKIN = {{52, 60, 9, 0, 0.9}, {185, 60, 16, 0.5, 0.45}, {0, 1, 40, 0.3, 0}, {105, 30, 9, 0.05, 0.7}, {0, 1, 3, 0.4, 0}};       // de cada peça: hz da pele, o quanto cai na pancada, o quanto some por segundo, chiado e pele
+    private static float[] drums(int rate) {
+        float[] out = new float[RIFF * rate];
+        long seed = 11;
+        for (double[] b : BEAT) {
+            double[] s = SKIN[(int) b[1]];
+            int from = (int) Math.round(b[0] * 0.3 * rate);
+            double p = 0, was = 0;
+            for (int i = 0; i < rate && from + i < out.length; i++) {
+                double t = (double) i / rate;
+                seed = seed * 16807 % 2147483647;
+                double w = seed / 1073741823.5 - 1, high = (w - was) * 0.5; was = w;       // o prato e o chimbal não têm grave
+                p += (s[0] + s[1] * Math.exp(-t * 40)) / rate;
+                out[from + i] += 0.8 * Math.min(1, t * 1000) * Math.exp(-s[2] * t) * (s[4] * Math.sin(TAU * p) + s[3] * (s[4] != 0 ? w : high));
+            }
+        }
+        return out;
+    }
     private static float[] reeds(int rate) {
         float[] out = new float[RIFF * rate];
         for (double[] t : TUNE) for (int up = 0; up <= 7; up += 7) for (double off : new double[] {0.9985, 1.0015}) {       // duas palhetas quase iguais, como na sanfona
@@ -313,13 +333,17 @@ final class Pedal {
         private int n, u;
         private double w, bend, in, out, gain = 1;
         private Op[] amp;
-        private double vol, ain, aout, again = 1, fin, fout, top = 8;
+        private double vol, ain, aout, again = 1, fin, fout, top = 8, qin, qout, lid = 8;
         private int au;
         private final Hand still = new Hand();
 
-        Board(double rate, List<JSONArray> chains) throws JSONException { this(rate, chains, null); }
+        private final boolean live;
+        private final double level;
+        Board(double rate, List<JSONArray> chains) throws JSONException { this(rate, chains, null, false); }
         /** chains: a lista de blocos de cada pedal; box: o amplificador (Amp.build), ou null. */
-        Board(double rate, List<JSONArray> chains, JSONObject box) throws JSONException {
+        /** live: os pedais ouvem sempre, mesmo fechados, e o eco é do que acabou de soar. É assim na bateria (#205), em que o efeito abre e fecha a cada acerto. */
+        Board(double rate, List<JSONArray> chains, JSONObject box, boolean live) throws JSONException {
+            this.live = live; level = live ? TAMED : LEVEL;
             if (box != null) {
                 JSONArray l = box.getJSONArray("chain");
                 amp = new Op[l.length()]; vol = Math.pow(10, box.optDouble("vol", 0) / 20); still.turn = true;
@@ -352,7 +376,7 @@ final class Pedal {
         }
         private void stomp(double s, boolean held, double to) {
             double goal = held && !all.isEmpty() ? 1 : 0;
-            if (goal == 0 && w == 0) { a = s; b = 0; u = 0; return; }
+            if (goal == 0 && w == 0 && !(live && !all.isEmpty())) { a = s; b = 0; u = 0; return; }
             w += (goal - w) / (IN * rate); if (Math.abs(goal - w) < 1e-3) w = goal;
             bend += (to - bend) / (HAND * rate);
             c.bend = bend; c.turn = n == 0; n = (n + 1) % EVERY;
@@ -364,10 +388,14 @@ final class Pedal {
                 y = o.own ? z : z * o.wet.line(c) + y * o.mix.line(c);
             }
             // Pedal nenhum muda o volume: o que sai acompanha o que entrou. A nota começa com a medida depressa, enquanto o efeito ainda entra. No silêncio a medida para, e o eco não cresce
-            double k = Math.max(1 / (LEVEL * rate), 1.0 / (u + 1)), go = Math.max(8 / (LEVEL * rate), 1 / (u / 8.0 + 1)); u++;
+            double k = Math.max(1 / (level * rate), 1.0 / (u + 1)), go = Math.max(8 / (level * rate), 1 / (u / 8.0 + 1)); u++;
             in += (s * s - in) * k; out += (y * y - out) * k;
             if (in > 1e-6 && out > 1e-9) gain += (clamp(Math.sqrt(in / out), 0.05, 8) - gain) * go;
-            y *= gain;
+            if (live) {                                     // a caixa logo depois do bumbo: o mesmo limite do amplificador, em step, mas sem abaixar o eco
+                double f = 1 / (QUICK * rate); qin += (s * s - qin) * f; qout += (y * y - qout) * f;
+                double cap = qout > 1e-9 ? Math.max(1, SLACK * Math.sqrt(qin / qout)) : 8; lid = Math.min(cap, lid + (cap - lid) * f * 2);
+                y *= Math.min(gain, lid);
+            } else y *= gain;
             a = s + (y - s) * w; b = (y - s) * w;
         }
     }

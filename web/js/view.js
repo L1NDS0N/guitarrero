@@ -1,5 +1,5 @@
 // Esteira em perspectiva, notas e textos. O painel, a moldura e a cortina são de hud.js.
-import { UP, DOWN, HAMMER, PULL, bend, source, sideOf, toward } from './thumbs.js';
+import { UP, DOWN, HAMMER, PULL, bend, source, legs, sideOf, toward } from './thumbs.js';
 import { spr, skins, turn, strip, glow, detail, side, standing, tall, W, H } from './art.js';
 import { WAVES } from './pintor.js';
 import { drawWood, RAIL, duet } from './yard.js';
@@ -169,11 +169,11 @@ function ribbon(c, x, za, zb, col, a) {
   trap(c, x - 1.6, x + 1.2, za, zb, `rgba(255,255,255,${a * 0.42})`);
 }
 
-/** Slide: a fita larga que sai do pino, atravessa para o trilho vizinho e acaba num anel, sem pino novo. b: a chegada; X: pista -> meio dela; cols: as duas cores. */
+/** Slide: a fita larga que sai do pino, atravessa para o trilho vizinho e acaba num anel, sem pino novo. b: a chegada; X: pista -> meio dela; own: a cor de cada pista; e a saída e a chegada (legs). */
 const laneOf = n => 31 - Math.clz32(n.mask), mix = (p, q, k) => p.split(',').map((v, i) => Math.round(v * (1 - k) + q.split(',')[i] * k)).join();
 export const glideAt = (a, b, t) => bend((t - a.ms) / (b.ms - a.ms));
-function drawGlide(c, b, now, appr, X, zNear, zFar, cols, w, blue) {
-  const a = b.from, on = a.st === 1 && !b.cut, x0 = X(laneOf(a)), x1 = X(laneOf(b)), z = t => zAt((t - now) / appr), N = 20, pts = [];
+function drawGlide(c, b, now, appr, X, zNear, zFar, own, w, blue, [l0, l1]) {
+  const a = b.from, on = a.st === 1 && !b.cut, x0 = X(l0), x1 = X(l1), cols = [own(l0), own(l1)], z = t => zAt((t - now) / appr), N = 20, pts = [];
   const t0 = Math.max(a.ms, on ? now : now + (zNear - 1) / DEPTH * appr), t1 = Math.min(b.ms, now + appr), al = Math.min(1, (zFar - z(t0)) * 1.6);
   if (t1 > t0) for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N; pts.push([x0 + (x1 - x0) * glideAt(a, b, t), z(t)]); }
   const at = (x, d) => [W / 2 + x / d, yAt(d)], cut = b.cut || b.st === 2;
@@ -306,7 +306,7 @@ export function drawBoard(c, p, chart, now, speed) {
     if (o.st === 1 || o.st === 3 || i < p.first) continue;
     const own = l => p.spOn ? '90,210,255' : COLOR[pick[l]];
     if (o.tie && o.from.st !== 2) { drawTie(c, o, now, appr, X, zNear, zFar, own, lw, p.spOn); if (o.tie === PULL) continue; }
-    if (o.from && !o.tie && o.from.st !== 2) { drawGlide(c, o, now, appr, X, zNear, zFar, [own(laneOf(o.from)), own(laneOf(o))], lw, p.spOn); continue; }
+    if (o.from && !o.tie && o.from.st !== 2) { for (const leg of legs(o)) drawGlide(c, o, now, appr, X, zNear, zFar, own, lw, p.spOn, leg); continue; }
     if (z > zFar) continue;
     const move = !dead && moves?.notes === p.notes && moves.of(o);
     for (let l = 0; l < n; l++) if (o.mask >> l & 1) {

@@ -38,7 +38,13 @@
   {"id": "sapoboi", "name": "Sapo-Boi", "kind": "Wah grave", "text": "Coaxa no brejo, e o balanço abre o papo.", "by": "baixeiro", "para": ["baixo"], "look": ["areia", "arua", 2],
    "chain": [{"op": "drive", "gain": 4, "bias": 0.4, "tone": 4000, "wet": 0.6, "dry": 0.5}, {"op": "filter", "hz": [420, 1.7], "q": 4.5, "wet": 0.9, "dry": 0.25}]},
   {"id": "carro", "name": "Carro de Boi", "kind": "Distorção grave", "text": "Geme na ladeira, carregado, e se ouve de longe.", "by": "alicerce", "para": ["baixo"], "look": ["rupestre", "zebu", 3],
-   "chain": [{"op": "drive", "gain": [22, 0, 25], "bias": 0.6, "tone": 2400, "wet": 0.75, "dry": 0.6}]}
+   "chain": [{"op": "drive", "gain": [22, 0, 25], "bias": 0.6, "tone": 2400, "wet": 0.75, "dry": 0.6}]},
+  {"id": "salao", "name": "Salão de Forró", "kind": "Sala grande", "text": "A pancada bate na parede e volta; na virada, o salão cresce.", "by": "batuque", "para": ["bateria"], "look": ["linhas", "zebu", 2],
+   "chain": [{"op": "delay", "ms": 37, "back": [0.35, 0, 0.35], "wet": 0.45, "dry": 1}, {"op": "delay", "ms": 61, "back": [0.35, 0, 0.35], "wet": 0.4, "dry": 1}, {"op": "delay", "ms": 97, "back": [0.3, 0, 0.35], "wet": 0.35, "dry": 1}]},
+  {"id": "lata", "name": "Lata Velha", "kind": "Bateria de lata", "text": "Vira panela, balde e tampa de latão.", "by": "batedor", "para": ["bateria"], "look": ["ferro", "aranha", 1],
+   "chain": [{"op": "delay", "ms": 2.6, "back": [0.6, 0, 0.15], "wet": 0.7, "dry": 0.6}, {"op": "crush", "bits": 7, "hz": [11000, 0, -0.8], "wet": 0.6, "dry": 0.5}]},
+  {"id": "molhado", "name": "Couro Molhado", "kind": "Pele frouxa", "text": "Choveu no couro: a pancada afunda e demora a subir.", "by": "terreiro", "para": ["bateria"], "look": ["couro", "arua", 3],
+   "chain": [{"op": "octave", "down": [0.5, 0, 0.3], "dry": 0.7}, {"op": "filter", "hz": [1400, 0, 1, 0.8], "lfo": 3, "q": 2.5, "wet": 0.9, "dry": 0.3}]}
  ],
  "amps": [
   {"id": "radio", "name": "Rádio da Cozinha", "kind": "Caixinha", "text": "Só o médio, de perto, como na beira do fogão.", "by": null, "look": ["barro", "cigarra"], "vol": 0,
@@ -66,6 +72,8 @@
   {"name": "Missa do galo", "para": ["teclado"], "chain": ["corneta", "igreja"]},
   {"name": "Sanfona de feira", "para": ["teclado"], "chain": ["fole", "coro", "grota"]},
   {"name": "Brejo de noite", "para": ["baixo"], "chain": ["zabumba", "sapoboi"]},
-  {"name": "Ladeira abaixo", "para": ["baixo"], "chain": ["carro", "redemoinho"]}
+  {"name": "Ladeira abaixo", "para": ["baixo"], "chain": ["carro", "redemoinho"]},
+  {"name": "Terreiro molhado", "para": ["bateria"], "chain": ["molhado", "salao"]},
+  {"name": "Feira de lata", "para": ["bateria"], "chain": ["lata", "grota"]}
  ]
 }

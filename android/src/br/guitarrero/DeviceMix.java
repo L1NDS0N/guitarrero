@@ -117,7 +117,9 @@ final class DeviceMix {
     synchronized void volume(float v) { volume = v; if (track != null) track.setVolume(v); }
     void blue(boolean on) { blend.blue(on); }
     void missed(boolean on) { blend.missed(on); }
-    void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject amp) { blend.pedals(l, amp); }
+    void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject amp, boolean drums) { blend.pedals(l, amp, drums); }
+    void choir(int semi) { blend.choir(semi); }
+    boolean sung() { return own.sung; }
     void sway(boolean held, double bend) { blend.sway(held, bend); }
     void gesture(int kind, double len) { blend.gesture(kind, len); }
     void turn(double part, boolean won) { blend.turn(part, won); }

@@ -25,11 +25,14 @@ final class KitCheck {
             JSONArray m = o.getJSONArray("masks"), steps = o.getJSONArray("steps"), want = o.getJSONArray("want");
             must(m.length() == n.length, "notas da bateria");
             for (int i = 0; i < n.length; i++) must(n[i].mask == m.getInt(i) && n[i].sus == 0, "peças da nota " + i + " na dificuldade " + d + ": " + n[i].mask + " x " + m.getInt(i));
+            Kit.Strike strike = new Kit.Strike(Kit.notes(chart.getJSONArray("notes"), d));
             Rules p = new Rules(n, d, Kit.LANES, false, null, new Quiet());
             for (int i = 0; i < steps.length(); i++) {
                 JSONArray q = steps.getJSONArray(i);
                 p.step(q.getDouble(0), q.getInt(1), q.getInt(2));
                 if (q.getInt(3) == 1) p.star();
+                strike.step(q.getDouble(0), p.notes, p.hits);
+                must((strike.held ? 1 : 0) + 2 * strike.bend == o.getJSONArray("fx").getInt(i), "efeito da bateria, roteiro " + r + ", passo " + i);
                 if (i % 40 != 39) continue;
                 JSONArray w = want.getJSONArray(i / 40);
                 double[] got = {p.hits, p.misses, p.combo, p.score, p.rock, p.sp, p.mult()};
@@ -64,7 +67,7 @@ final class KitCheck {
             must(r.kit && r.lanes == 5 && p.g.board.pads.length == 6 && p.g.board.moons.list.isEmpty(), "a bateria abre na esteira dela");
             float[][] pads = p.g.board.pads;
             double[] up = new double[6];
-            int next = 0, shots = 0;
+            int next = 0, shots = 0, open = 0, rolls = 0;
             boolean other = false;
             double[] when = {4400, 17040, 20330, 48900};
             while (p.g.screen == Game.Screen.PLAY && r.first < r.notes.length) {
@@ -79,10 +82,12 @@ final class KitCheck {
                 }
                 for (int id = 0; id < 2; id++) if (up[id] > 0 && up[id] <= p.snd.pos) { p.g.touch(id, 0, 0, 2); up[id] = 0; }
                 p.step(16);
+                if (p.snd.held) open++; if (p.snd.bend == 1) rolls++;
                 if (r.now > 47000 && !r.spOn && shots == 3) p.g.key(Game.Key.STAR);
                 if (shots < when.length && r.now > when[shots]) p.shot("bateria-" + vw + "-" + shots++);
             }
             must(r.hits == r.notes.length && r.misses == 0, "bateria com dois polegares: " + r.hits + " de " + r.notes.length + ", " + r.misses + " erros");
+            must(open > 100 && rolls > 100, "os pedais abrem a cada acerto, e a virada os segura: " + open + " " + rolls);
             p.until(() -> p.g.screen == Game.Screen.END, 16, "acabar");
             p.step(16);
             must(prefs.containsKey("best2/x~0.bateria/2/5/pecas") && !prefs.containsKey("best2/x~0.bateria/2/4") && !prefs.containsKey("best2/x~0.bateria/2/5"), "recorde à parte: " + prefs.keySet());

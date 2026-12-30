@@ -1,5 +1,5 @@
 // Regras da partida, iguais às do PS1 (src/play.c). Sem DOM: roda também no Node, nos testes.
-import { AIM, thumbs, glides, ties, source, sideOf, spin, HAMMER, PULL } from './thumbs.js';
+import { AIM, thumbs, glides, ties, source, legs, sideOf, spin, HAMMER, PULL } from './thumbs.js';
 import * as ev from './tape.js';
 import { orbit, wayOf } from './moons.js';
 import { pieces, hands } from './kit.js';
@@ -103,7 +103,7 @@ export class Play {
       this.#let(l);
       this.hold[l] = n.sus && !(n.to?.tie === PULL && n.to.mask >> l & 1) ? n : null;      // no pull-off são dois botões, mas a nota longa é uma
     }
-    if (n === this.glide) { this.#let(source(n)); this.glide = null; this.gest = n; }
+    if (n === this.glide) { if (n.tie) this.#let(source(n)); else for (const [l] of legs(n)) this.#let(l); this.glide = null; this.gest = n; }
     if (n.to && !n.to.st) this.glide = n.to;
     this.score += 50 * (n.worth ?? chord) * this.mult;
     if ((n.worth ?? chord) > 2) this.bigAt = this.now;
@@ -159,8 +159,12 @@ export class Play {
     const near = now >= g.ms - WINDOW, a = held >> source(g) & 1, b = held & g.mask;
     if (g.tie === HAMMER) { if (a || near) return; }
     else if (g.tie === PULL) { if (a && b) return; if (b && near) { g.got = now; return; } }
-    else if (swipes >> 12 & g.mask || down & g.mask && held & g.from.mask) g.got ??= now;      // no teclado e no controle: apertar o destino antes de soltar a origem
-    if (!g.tie && (a || b)) return;
+    else {                                                  // no teclado e no controle: apertar o destino antes de soltar a origem
+      const way = legs(g);
+      for (const [l, to] of way) if (swipes >> 12 + to & 1 || down >> to & 1 && held >> l & 1) g.there |= 1 << to;
+      if (g.there === g.mask) g.got ??= now;
+      if (way.every(([l, to]) => (held >> l | held >> to) & 1)) return;
+    }
     this.glide = null; g.got = 0; g.cut = true; this.slipFlash = 420;
     Object.assign(this.cord[source(g)], { kind: LIMP, t: now });
   }
@@ -262,7 +266,7 @@ export class Play {
     for (let l = 0; l < this.lanes; l++) {
       const n = this.hold[l];
       if (!n) continue;
-      if (now >= n.ms + n.sus || !(held >> l & 1 || this.glide?.from === n && !this.glide.tie && held & this.glide.mask)) { if (now < n.ms + n.sus) this.tape?.add(now, ev.LET, l); this.#let(l); Object.assign(this.cord[l], { kind: PLUCK, t: now }); continue; }
+      if (now >= n.ms + n.sus || !(held >> l & 1 || this.glide?.from === n && !this.glide.tie && legs(this.glide).some(([a, to]) => a === l && held >> to & 1))) { if (now < n.ms + n.sus) this.tape?.add(now, ev.LET, l); this.#let(l); Object.assign(this.cord[l], { kind: PLUCK, t: now }); continue; }
       this.frac += dt * 50 * this.mult;
       this.flame[l] = Math.max(this.flame[l], 100);
     }

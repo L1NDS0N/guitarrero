@@ -133,7 +133,7 @@ export class Moons {
     this.i = 0; this.on = false;                             // on: o manche está em uso; sem ele, as notas são as de sempre
     this.at = [null, null]; this.went = [0, 0]; this.did = false;        // por manche: ângulo de agora e quanto já girou, em radianos; did: completou
     this.won = null; this.count = 0;                         // won: { m, t }, a última que valeu
-    this.till = [0, -1e9, -1e9]; this.both = false; this.fire = NONE;      // no toque: até quando o laranja e o verde queimam; o verde encontrou o azul; o fogo de agora
+    this.till = [0, -1e9, -1e9]; this.both = this.blue = false; this.fire = NONE;      // no toque: até quando o laranja e o verde queimam; o verde encontrou o azul; o fogo de agora
     this.lit = NONE; this.bar = 0; this.taken = null;        // só no quadro em que acontece: o fogo que acendeu; a alavanca, 1 desceu, 2 voltou, 3 escapou. taken: a lua que está na mão
   }
   get next() { return this.on ? this.list[this.i] ?? null : null; }
@@ -173,7 +173,7 @@ export class Moons {
     const green = now < this.till[GREEN];
     this.both = blue && (this.both || green);                // o roxo dura enquanto a garrafa durar
     const fire = this.both ? PURPLE : blue ? BLUE : green ? GREEN : now < this.till[ORANGE] ? ORANGE : NONE;
-    this.lit = fire > this.fire && fire !== BLUE ? fire : NONE;
+    this.lit = fire > this.fire && fire !== BLUE && (!blue || this.blue) ? fire : NONE; this.blue = blue;      // com a garrafa quebrando, quem uiva é o lobisomem, depois de falar (star em sound.js)
     this.fire = fire;
   }
   /** Depois das regras: a lua vale quando a nota foi tocada e o giro, feito. true: acabou de valer. blue: Play.spOn. */

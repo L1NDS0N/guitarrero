@@ -668,7 +668,7 @@ final class Game implements Rules.Events {
     @Override public void miss() { if (singing) return; missed(); feel.miss(rules.now); }
     /** O som do erro: a nota errada e, se a pessoa quer, o grito. */
     void missed() { snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, cry ? 1 : 0); }
-    @Override public void star() { snd.fx("starpower", 1, 0.6f); snd.fx("go", 1, 0.8f); }
+    @Override public void star() { snd.fx("azul", 1, 0.6f); }      // o vidro, o "taca o pau, doido!" do lobisomem por cima do uivo dele, num arquivo só (tools/gritos.py)
     @Override public void say(String s) { board.say(s, frameT); }
     @Override public void phrase(String kind) { say(words.pick(kind)); }
     String saying() { return board.saying(); }
@@ -1156,7 +1156,7 @@ final class Game implements Rules.Events {
         yard.fail = screen == Screen.END && (rules.failed() || over != null && over.optBoolean("failed"));
         if (screen != Screen.PAUSE && screen != Screen.END) yard.front(Studio.PARTS[0], calm);
         if (screen != Screen.END) goAt = 0;
-        else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("go", 1, 0.8f); }
+        else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("taca", 1, 0.8f); }
         yard.draw(t);
         float gone = (t - endedAt) / 700f;                  // depois do resultado, a cortina abre de novo por trás
         if (screen == Screen.END && !match && !calm && gone < 1) { board.hud.shut(gone * gone); board.hud.mouth(false); }
@@ -2005,7 +2005,7 @@ final class Game implements Rules.Events {
 
     /* ---------------------------------------------- on-line: as mesmas mensagens de web/js/main.js */
 
-    @Override public void cast(String power) { net.send(Online.msg("cast", "power", power)); snd.fx("starpower", 1.3f, 0.6f); say("Lá vai feitiço!"); }
+    @Override public void cast(String power) { net.send(Online.msg("cast", "power", power)); snd.fx("uivo", 1.3f, 0.6f); say("Lá vai feitiço!"); }
     private boolean ranked() { return !byHand && !kit() && !singing && net != null && net.open() && !name.isEmpty() && song.root == null && !lan && (!auto || net.local); }
 
     void close() { disc.halt(); if (tuner != null) { tuner.shut(); canto.shut(); } if (cloud != null) cloud.close(); hang(); closeLan(); if (wan != null) wan.close(); }
@@ -2269,7 +2269,7 @@ final class Game implements Rules.Events {
                 break;
             }
             case "aimed": if (match && screen == Screen.PLAY) say("O feitiço pegou " + m.getString("name")); break;
-            case "hurt": if (match && screen == Screen.PLAY) { if (board.duo != null) board.duo.hurt(m.getString("power")); rules.hurt(m.getString("power")); snd.fx("starpower", 0.6f, 0.7f); } break;
+            case "hurt": if (match && screen == Screen.PLAY) { if (board.duo != null) board.duo.hurt(m.getString("power")); rules.hurt(m.getString("power")); snd.fx("uivo", 0.6f, 0.7f); } break;
             case "papo": case "papo-on": case "papo-reported": papos.got(m); break;
             case "left": notice = m.getString("name") + " saiu da sala."; break;
             case "turma": records.heard(m.optJSONArray("l")); break;

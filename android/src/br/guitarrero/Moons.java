@@ -204,7 +204,7 @@ final class Moons {
     private final double[] at = {Double.NaN, Double.NaN}, went = {0, 0};     // por manche: ângulo de agora e quanto já girou, em radianos
     private boolean did;
     private final double[] till = {0, -1e9, -1e9};          // no toque: até quando o laranja e o verde queimam
-    private boolean both;                                   // o verde encontrou o azul
+    private boolean both, blue;                             // o verde encontrou o azul; a garrafa já estava acesa
     int fire;                                               // o fogo de agora
     int lit, lever;                                         // só no quadro em que acontece: o fogo que acendeu; a alavanca, 1 desceu, 2 voltou, 3 escapou
     private Moon taken;                                     // a lua que está na mão
@@ -261,7 +261,7 @@ final class Moons {
         boolean green = now < till[GREEN];
         both = blue && (both || green);                     // o roxo dura enquanto a garrafa durar
         int f = both ? PURPLE : blue ? BLUE : green ? GREEN : now < till[ORANGE] ? ORANGE : NONE;
-        lit = f > fire && f != BLUE ? f : NONE;
+        lit = f > fire && f != BLUE && (!blue || this.blue) ? f : NONE; this.blue = blue;      // com a garrafa quebrando, quem uiva é o lobisomem, depois de falar (Game.star)
         fire = f;
     }
     boolean step(double now) { return step(now, false); }

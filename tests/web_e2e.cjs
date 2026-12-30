@@ -2733,7 +2733,7 @@ const cases = {
     await want(['Os Paralamas (sozinha)', 'Os Paralamas (sozinha)', 'Minhas músicas', 'Festa']);
     await more(p, '#estudio-ordem [data-v=genero]'); await shot(p, 'mais');
     await want(['Rock (sozinha)', 'Minhas músicas', 'Rock (sozinha)', 'Festa']);
-    await fixer(p, 'Música 1'); await p.getByLabel('Gênero de Música 1').fill('Punk Rock'); await p.getByLabel('Artista de Música 1').fill('Os Paralamas do Sítio'); await p.waitForTimeout(300); await p.getByLabel('Artista de Música 1').press('Enter');      // a janela se refaz com outro campo no meio
+    await fixer(p, 'Música 1'); await p.getByLabel('Gênero de Música 1').fill('Punk Rock'); await p.getByLabel('Artista de Música 1').selectText(); await p.waitForTimeout(300); assert(await p.evaluate(() => { const f = document.activeElement; return f.value && f.selectionEnd - f.selectionStart === f.value.length; }), 'a janela que se refaz desmarcou o texto'); await p.getByLabel('Artista de Música 1').fill('Os Paralamas do Sítio'); await p.waitForTimeout(300); await p.getByLabel('Artista de Música 1').press('Enter');      // a janela se refaz com outro campo no meio
     await fixer(p, 'Música 0'); await p.getByLabel('Gênero de Música 0').fill('Punk'); await p.getByLabel('Gênero de Música 0').press('Enter');
     assert.strictEqual((await who())[1], 'Os Paralamas do Sítio', 'perdeu o que se escrevia');
     await want(['Punk (sozinha)', 'Punk (sozinha)', 'Minhas músicas', 'Festa']);

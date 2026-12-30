@@ -1387,7 +1387,7 @@ function drawTidy() {
   const s = own.find(x => x.id === tidying), i = own.indexOf(s), box = $('#arrumar-corpo');
   if (!s) { if ($('#arrumar').open) $('#arrumar').close(); return box.replaceChildren(); }
   const act = (text, go, off, label = `${text} ${s.title}`) => { const b = node('button', text); b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label); b.onclick = go; return b; };
-  const fields = () => [...box.querySelectorAll('input')], busy = document.activeElement, at = fields().indexOf(busy);     // o que a pessoa já escrevia noutro campo quando a janela se refaz
+  const fields = () => [...box.querySelectorAll('input')], busy = document.activeElement, at = fields().indexOf(busy), mark = at < 0 ? [] : [busy.selectionStart, busy.selectionEnd];     // o que a pessoa já escrevia noutro campo quando a janela se refaz, e o que estava marcado
   const line = (name, e) => { const l = node('label', ''); l.append(node('span', name), e); return l; }, field = (key, label) => {
     const f = document.createElement('input');
     f.value = s[key] ?? ''; f.maxLength = key === 'genre' ? 30 : 60; f.setAttribute('aria-label', `${label} de ${s.title}`);
@@ -1421,6 +1421,7 @@ function drawTidy() {
   if (!f) return;
   f.focus();
   if (f.value !== busy.value) { f.value = busy.value; f.onblur = f.onchange; }       // valor posto daqui não dispara o change
+  f.setSelectionRange(...mark);
 }
 /** Um arquivo do aparelho entra nas músicas da pessoa. Se já estava, devolve a que está. O erro vem com o texto pronto. empty: só batidas e acordes, as notas são da pessoa. */
 async function takeIn(f, step, signal, meta, want, empty = false) {

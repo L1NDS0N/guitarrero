@@ -25,7 +25,8 @@ final class Mine {
     private volatile String query = "";
     private String box = "", aim = "";                       // o campo que o aparelho mostra agora; e a letra em que se tocou
     private Ask ask;
-    private float slide, room, tallest;
+    private float slide, room, tallest, above;               // above: onde a lista estava antes de abrir um artista, a busca ou o Mais
+    private int spot = -1;                                   // e onde estava o controle
     private boolean moved = true;                            // o controle andou: a peça em foco vem para a tela
     private int count;                                       // as peças da lista são os primeiros botões
     private final List<float[]> real = new ArrayList<>();    // onde cada peça está, mesmo fora da vista
@@ -36,16 +37,17 @@ final class Mine {
     private boolean list() { return fix.isEmpty() && !more && ask == null; }
     /** Abrir a tela volta à lista, no alto. */
     void reset() { who = ""; finding = more = sheet = false; ask = null; fix = ""; slide = 0; aim = ""; }
+    private void keep() { if (who.isEmpty() && !finding) { above = slide; spot = g.focus; } }
     void tidy(String id, boolean fromSheet) { fix = id; sheet = fromSheet; more = false; ask = null; g.focus = 0; }
     /** Um passo para trás; falso na lista, que volta ao Início. */
     boolean back() {
+        int to = 0;
         if (ask != null) ask = null;
         else if (!fix.isEmpty()) { fix = ""; if (sheet) { sheet = false; g.sheet(); return true; } }
-        else if (more) more = false;
-        else if (finding) finding = false;
-        else if (!who.isEmpty()) who = "";
+        else if (more) { more = false; to = spot; }
+        else if (finding || !who.isEmpty()) { if (finding) finding = false; else who = ""; slide = 0; if (who.isEmpty()) { slide = above; to = spot; } }
         else return false;
-        slide = 0; aim = ""; g.focus = g.padInUse() ? 0 : -1; moved = true;
+        aim = ""; g.focus = g.padInUse() ? Math.max(0, to) : -1; moved = false;
         return true;
     }
 
@@ -73,6 +75,7 @@ final class Mine {
     private List<Find.Hit> piles = new ArrayList<>();
     private List<Integer> rows = new ArrayList<>();
     private Find.Hit one;
+    private List<String> heads = new ArrayList<>(), abc = new ArrayList<>();       // os nomes da lista, e as letras deles
     private void sort() {
         List<Studio.Item> now = g.studio.list();
         String text = finding ? query : "";
@@ -90,6 +93,9 @@ final class Mine {
         else if (finding) { for (Find.Hit h : Find.find(names, text)) if (h.artist != null) piles.add(h); else rows.add(h.at); }
         else if (byArtist) { piles = shelf; rows = alone; }
         else rows = Find.sorted(titles);
+        heads = new ArrayList<>();
+        if (one == null && !finding) { for (Find.Hit h : piles) heads.add(h.artist); for (int i : rows) heads.add(titles.get(i)); }
+        abc = Find.letters(heads);
     }
 
     private float x0, cx, cw, end;
@@ -109,9 +115,6 @@ final class Mine {
         float body = tall ? one != null ? y + 176 : finding ? y + 72 : all.isEmpty() ? y + 56 : y + 152 : 56;
         if (one != null && !tall) { left = cx + 180; wide = cw - 180; }
         if (g.queue.left() > 0 && !finding) body += 50; else if (!said.isEmpty() && !finding) body += 34;
-        List<String> heads = new ArrayList<>();
-        if (one == null && !finding) { for (Find.Hit h : piles) heads.add(h.artist); for (int i : rows) heads.add(all.get(i).title); }
-        List<String> abc = Find.letters(heads);
         boolean spell = abc.size() > 2;
         float low = spell ? end - 50 : end;
         songs(left, wide, body, low, tall);
@@ -168,8 +171,8 @@ final class Mine {
         g.loose("Pôr música", gx, by, put, h, true, true, g::pick);
     }
     private void name(String s) { g.buttons.get(g.buttons.size() - 1).text = s; }
-    private void more() { more = true; g.focus = 0; }
-    private void search() { finding = true; query = ""; box = ""; slide = 0; aim = ""; g.focus = count; }
+    private void more() { spot = g.focus; more = true; g.focus = 0; }
+    private void search() { keep(); finding = true; query = ""; box = ""; slide = 0; aim = ""; g.focus = count; }
     /** O campo de escrever é do aparelho, posto por cima da tela, como em Steps. A cada quadro, em qualquer tela. */
     void field(boolean on) {
         String now = on && finding && list() ? place[0] + " " + place[1] + " " + place[2] : "";
@@ -196,9 +199,10 @@ final class Mine {
         if (!cards) for (Find.Hit p : piles) { Cell c = new Cell(); c.pile = p; c.x = x + k % cols * (cell + GAP); c.y = y + k++ / cols * (h + gap); c.w = cell; c.h = h; cells.add(c); }
         for (int i : rows) { Cell c = new Cell(); c.at = i; c.x = x + k % cols * (cell + GAP); c.y = y + k++ / cols * (h + gap); c.w = cell; c.h = h; cells.add(c); }
         y += (k + cols - 1) / cols * (h + gap);
-        count = cells.size(); room = low - top; tallest = y + 4;
+        count = cells.size(); room = !finding ? low - top : tall ? (low - top) * .55f : Math.min(low - top, 170);       // na busca, o teclado do aparelho cobre o resto
+        tallest = y + 4;
         if (!aim.isEmpty() && !cells.isEmpty()) for (int i = 0; i < count; i++) if (Find.initial(label(cells.get(i))).equals(aim)) { slide = cells.get(i).y - 4; break; }
-        if (g.padInUse() && list() && moved && g.focus >= 0 && g.focus < count) { Cell c = cells.get(g.focus); float see = finding && !tall ? Math.min(room, 170) : room; slide = Math.max(c.y + c.h + 6 - see, Math.min(slide, c.y - 6)); }      // com o teclado do aparelho aberto, só o alto da tela se vê
+        if (g.padInUse() && list() && moved && g.focus >= 0 && g.focus < count) { Cell c = cells.get(g.focus); slide = Math.max(c.y + c.h + 6 - room, Math.min(slide, c.y - 6)); }      // com o teclado do aparelho aberto, só o alto da tela se vê
         moved = false;
         slide = Math.max(0, Math.min(slide, Math.max(0, tallest - room)));
         real.clear(); now = "";
@@ -209,7 +213,7 @@ final class Mine {
             boolean in = down > up, held = in && list() && g.held(c.x, up, c.w, down - up);
             final Studio.Item s = c.pile == null ? all.get(c.at) : null;
             final Find.Hit p = c.pile;
-            boolean lit = g.zone(c.x, up, c.w, in ? down - up : 0, p != null ? () -> { who = Tags.fold(p.artist); finding = false; slide = 0; aim = ""; g.focus = 0; } : () -> take(s)) && list();
+            boolean lit = g.zone(c.x, up, c.w, in ? down - up : 0, p != null ? () -> { keep(); who = Tags.fold(p.artist); finding = false; slide = 0; aim = ""; g.focus = 0; } : () -> take(s)) && list();
             name(label(c));
             if (!in) continue;
             if (now.isEmpty() && cy + c.h > top + 8) now = Find.initial(label(c));

@@ -25,14 +25,14 @@ export function ask({ title, text = '', yes, no = 'Cancelar', field }) {
 
 /** home: { own() as músicas, stars(s), picture, lead() silêncio do começo, note(s) o que se passa com a música, old(s) dá para atualizar?, sel(), open(s) o perfil, fix(s) arrumar, rename(músicas, nome) }. */
 export class Minhas {
-  mode = 'todas'; #who = ''; #finding = false; #home; #key = ''; #seen; #aim = '';
+  mode = 'todas'; #who = ''; #finding = false; #home; #key = ''; #seen; #aim = ''; #above = 0;       // above: onde a lista estava antes de abrir um artista ou a busca
   constructor(home) {
     this.#home = home;
     this.#seen = new IntersectionObserver(l => l.forEach(e => { if (!e.isIntersecting) return; this.#seen.unobserve(e.target); const s = home.own().find(s => s.id === e.target.dataset.de0); if (s) cover(e.target, s, home.picture); }), { rootMargin: '200px' });
     const body = $('#estudio-corpo');
     body.addEventListener('scroll', () => { if (!this.#aim) this.#mark(); }, { passive: true });
     for (const k of ['pointerdown', 'wheel', 'touchstart']) body.addEventListener(k, () => { this.#aim = ''; }, { passive: true });
-    $('#estudio-procurar').onclick = () => { this.#finding = true; $('#estudio-texto').value = ''; this.draw(); $('#estudio-texto').focus(); };
+    $('#estudio-procurar').onclick = () => { this.#keep(); this.#finding = true; $('#estudio-texto').value = ''; this.draw(); $('#estudio-texto').focus(); };
     $('#estudio-largar').onclick = () => this.back();
     $('#estudio-texto').oninput = () => this.draw();
     $('#estudio-texto').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#estudio-lista button')?.click(); } };
@@ -45,9 +45,11 @@ export class Minhas {
   /** Um passo para trás aqui dentro: da busca ou do artista para a lista. Falso: já é a lista, e quem fecha é a janela. */
   back() {
     if (this.#finding) this.#finding = false; else if (this.#who) this.#who = ''; else return false;
-    this.draw(); (this.#finding ? $('#estudio-texto') : $('#estudio-modo [aria-pressed=true]') ?? $('#fechar-estudio')).focus({ preventScroll: true });
+    this.draw();
+    if (!this.#who) $('#estudio-corpo').scrollTop = this.#above; (this.#finding ? $('#estudio-texto') : $('#estudio-modo [aria-pressed=true]') ?? $('#fechar-estudio')).focus({ preventScroll: true });
     return true;
   }
+  #keep() { if (!this.#who && !this.#finding) this.#above = $('#estudio-corpo').scrollTop; }
   /** Abrir a tela volta à lista, no alto. */
   reset() { this.#who = ''; this.#finding = false; this.#key = ''; $('#estudio-corpo').scrollTop = 0; }
   /** A barra dos destinos: os mesmos botões do Início. */
@@ -104,7 +106,7 @@ export class Minhas {
     return b;
   }
   #pile(p, all) {
-    const b = button('', () => { this.#who = fold(p.artist); this.#finding = false; this.draw(); $('#estudio-corpo').scrollTop = 0; $('#estudio-lista button')?.focus({ preventScroll: true }); }, 'pilha'), pack = el('span', 'capas', ...p.of.slice(0, 3).reverse().map(i => this.#picture(all[i])));
+    const b = button('', () => { this.#keep(); this.#who = fold(p.artist); this.#finding = false; this.draw(); $('#estudio-corpo').scrollTop = 0; $('#estudio-lista button')?.focus({ preventScroll: true }); }, 'pilha'), pack = el('span', 'capas', ...p.of.slice(0, 3).reverse().map(i => this.#picture(all[i])));
     b.dataset.k = `:${fold(p.artist)}`;
     b.append(pack, el('b', '', p.artist), el('small', '', this.#finding ? `Artista, ${p.of.length} músicas` : `${p.of.length} músicas`));
     return b;

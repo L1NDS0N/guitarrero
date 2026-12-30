@@ -1312,7 +1312,7 @@ const editor = new Editor({
   box: $('#editor'), get names() { return cat.difficulties; }, lead: () => cat.lead_ms, offset: () => opt.offset, lanes: () => opt.lanes,
   records: s => Object.keys(opt.best).some(k => k.startsWith(`${mapOf(s)}/`)),
   saved: renoted, test: startTrial, lrc: s => searchLrc(lyricsApi, s, (s.length_ms - cat.lead_ms) / 1000),
-  close: text => { snd.stop(); show('menu'); openStudio(); const s = own.find(x => x.id === editor.song.id); if (s) openTidy(s); tell(text); snd.ambience(true); $('#arrumar .editar')?.focus(); },
+  close: text => { snd.stop(); show(under); openStudio(); const s = own.find(x => x.id === editor.song.id); if (s) openTidy(s); tell(text); snd.ambience(true); $('#arrumar .editar')?.focus(); },
 });
 function openEditor(s) {
   $('#arrumar').close(); if ($('#estudio').open) $('#estudio').close();
@@ -1325,13 +1325,14 @@ const outdated = s => s.notes.some(n => n) && studio.lacks(s).length > (s.hand ?
 const mine = new Minhas({
   own: () => own, stars: s => bestOf(s)?.stars ?? 0, picture: studio.picture, lead: () => cat.lead_ms, sel: () => sel, fix: s => openTidy(s),
   note: s => { const now = redo.doing(s.id) || parts.doing(s); return now ? now.replace(/^./, c => c.toUpperCase()) : !s.notes.some(n => n) ? 'Sem notas' : ''; }, old: outdated,
-  open: s => { $('#estudio').close(); sel = s; if (!songs().includes(s)) tab = 'todas'; drawList(); show('musicas'); steps.go(SHEET); steps.origin = () => openStudio(true); },
+  open: s => { $('#estudio').close(); sel = s; if (!songs().includes(s)) tab = 'todas'; drawList(); show('musicas'); steps.go(SHEET); steps.origin = () => { if (under !== 'menu') show(under); openStudio(true); }; },
   rename: async (list, name) => { for (const s of list) s.artist = renamed(s.artist, name); await studio.save(...list); mergeOwn(); },
 });
+let under = 'menu';                                           // a tela embaixo de Minhas Músicas: o Início, ou a Campanha, de onde se veio buscar uma
 let tidying = '';                                             // a música da janela de arrumar
 function openStudio(same = false) {
   if (!working) tell('');
-  mine.rail(); if (!same) mine.reset(); drawStudio();
+  mine.rail(); if (!same) { mine.reset(); under = screen === 'campanha' ? screen : 'menu'; } drawStudio();
   if (!$('#estudio').open) $('#estudio').showModal();
   mine.tight();
   (same && $('#estudio-lista [aria-current=true]') || [...document.querySelectorAll('#estudio-primeira, #estudio-modo [aria-pressed=true], #fechar-estudio')].find(b => b.getClientRects().length)).focus({ preventScroll: true });

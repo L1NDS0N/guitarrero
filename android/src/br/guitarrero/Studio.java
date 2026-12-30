@@ -43,6 +43,7 @@ final class Studio {
     static final class Band {
         final Map<String, JSONObject> charts = new LinkedHashMap<>();
         final Map<String, File> stems = new LinkedHashMap<>();
+        String why;                                         // não separou: rede, parou, formato ou velho; null: separou
         List<String> names = new ArrayList<>(), quiet = new ArrayList<>();       // names vazio: não separou nada, usou as guardadas
     }
     /** As faixas guardadas de uma música, todas da mesma separação. held: as batidas de agora, em ms do som, para o instrumento somado seguir as dos outros; null: não valem. */
@@ -213,7 +214,7 @@ final class Studio {
         want = new ArrayList<>(want);
         Kept k = kept(x, want);
         if (x.has("teclado") && !want.contains("teclado")) want.add("teclado");
-        return d.band(audio(x), want, was, k, by, p);
+        return heard(d.band(audio(x), want, was, k, by, p));
     }
     private synchronized Kept kept(Item x, List<String> want) {
         if (x.split.isEmpty() || want.contains("teclado") && !x.split.contains("teclado")) return null;
@@ -279,7 +280,7 @@ final class Studio {
         try {
             if (in.length() > MAX_BYTES) throw new Transcriber.Refused("O arquivo passa de 100 MB.");
             final Item x = new Item();
-            final Band b = blank ? null : d.band(in, want, null, null, NONE, p);        // só para as batidas e os acordes não é preciso separar a banda
+            final Band b = blank ? null : heard(d.band(in, want, null, null, NONE, p));        // só para as batidas e os acordes não é preciso separar a banda
             Map<String, JSONObject> all = b == null ? null : b.charts;
             x.gen = Transcriber.GEN;
             if (all == null || all.isEmpty()) {             // do jeito antigo, com a banda inteira junta; o número do gerador velho faz a tela oferecer atualizar
@@ -329,7 +330,7 @@ final class Studio {
     void addPart(Item x, String part, Decoder d, Says p) throws IOException, Transcriber.Refused {
         final JSONObject was = was(x);
         final Band b = band(d, x, java.util.Collections.singletonList(part), was, NONE, p);
-        if (b == null) throw new Transcriber.Refused(NO_BAND);
+        if (b == null) throw new Transcriber.Refused(noBand(none));
         JSONObject c = b.charts.get(part);
         if (c == null) { raise(x, b, d); throw new Transcriber.Refused(name(part) + ": quase não toca nesta gravação."); }
         if (!p.at(1, "")) throw new Transcriber.Refused("cancelada");
@@ -369,7 +370,7 @@ final class Studio {
     /** Escuta a voz de uma música de antes de haver melodia, para cantar. As notas e os recordes ficam como estão. Chame fora do laço do jogo. */
     void melody(Item x, Decoder d, Says p) throws IOException, Transcriber.Refused {
         final Band b = band(d, x, java.util.Collections.singletonList("voz"), null, NONE, p);
-        if (b == null) throw new Transcriber.Refused(NO_BAND);
+        if (b == null) throw new Transcriber.Refused(noBand(none));
         JSONObject c = b.charts.get("voz");
         if (c == null || lines(c) == 0) { raise(x, b, d); throw new Transcriber.Refused("Quase não há voz nesta gravação. Escolha outra para cantar."); }
         if (!p.at(1, "")) throw new Transcriber.Refused("cancelada");
@@ -379,7 +380,14 @@ final class Studio {
         }
         raise(x, b, d);
     }
-    static final String NO_BAND = "Não consegui baixar o separador de instrumentos, ou ele não roda neste aparelho. Confira a internet e tente de novo.";
+    private Band heard(Band b) { none = b == null ? "velho" : b.why; return none == null ? b : null; }
+    private volatile String none;                           // por que a última separação não deu
+    /** Por que não separou, em palavras: cada causa pede uma coisa da pessoa. */
+    static String noBand(String why) {
+        return why == null || why.equals("parou") ? "A separação dos instrumentos parou no meio, talvez por falta de memória. Feche outros aplicativos e tente de novo."
+            : why.equals("rede") ? "Não consegui baixar o separador de instrumentos. Confira a internet e tente de novo."
+            : why.equals("formato") ? "O separador de instrumentos não abriu o som desta música." : "O separador de instrumentos não roda neste aparelho.";
+    }
     /** Troca o instrumento que se toca. As notas do outro ficam guardadas, com o recorde delas. */
     synchronized void use(Item x, String part) throws IOException {
         Item y = x.others.get(part), was = copy(x);
@@ -399,7 +407,7 @@ final class Studio {
         final String part = x.part;
         final int maker = x.maker == MAKER ? 0 : MAKER;
         final Band b = band(d, x, java.util.Collections.singletonList(part), was, maker == MAKER ? java.util.Collections.singletonList(part) : NONE, p);
-        if (b == null) throw new Transcriber.Refused(NO_BAND);
+        if (b == null) throw new Transcriber.Refused(noBand(none));
         JSONObject c = b.charts.get(part);
         if (c == null) { raise(x, b, d); throw new Transcriber.Refused(name(part) + ": quase não toca nesta gravação."); }
         if (!p.at(1, "")) throw new Transcriber.Refused("cancelada");
@@ -533,7 +541,7 @@ final class Studio {
         }
         want.add("voz");
         final Band b = band(d, x, want, was, by, p);
-        if (b == null && !empty) throw new Transcriber.Refused(NO_BAND);       // do jeito antigo sairiam as mesmas notas
+        if (b == null && !empty) throw new Transcriber.Refused(noBand(none));       // do jeito antigo sairiam as mesmas notas
         final Map<String, JSONObject> all = b == null ? new HashMap<String, JSONObject>() : b.charts;
         boolean any = false;
         for (String k : MAPS) any |= all.containsKey(k);

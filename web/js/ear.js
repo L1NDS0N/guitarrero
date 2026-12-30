@@ -7,7 +7,7 @@ import { RATE, RES, easier, grid, onsets, percentile, period, refine, rows, smoo
 import { CIFRA, cifra, keep, pitches } from './cifra.js';
 import { changes, frames, harmony } from './harmony.js';
 import { moves } from './moves.js';
-import { SPAN, STEP, TONES, heard, levels, line, solos, tones, turns, twins } from './riff.js';
+import { SPAN, STEP, TONES, heard, levels, line, solos, stir, tones, turns, twins } from './riff.js';
 import { MAKER, STEPS as LADDER, dress, pick } from './cura.js';
 
 const HOP = 256, WIN = 1024, FPS = RATE / HOP, STEPS = [3];
@@ -194,15 +194,53 @@ function expertOf(key, stems, ms, { T, beats, when, high, solo }, pcm, band, mak
     p.lens.sort((x, y) => x - y);
   }
   const strong = percentile(notes.map(x => x.p.force), 60);
+  if (key !== 'baixo') for (const r of fresh) for (const p of plan[r]) { const some = times[r].slice(0, 4); p.stir = some.reduce((v, b) => v + stir(pcm, fft, (at[b * 4 + p.k] || frame((b * 4 + p.k) * STEP)) * RATE / FPS), 0) / some.length; }
   notes.forEach((x, i) => {
     const { p } = x;
     x.tall = p.tall;
     x.len = p.sure < HUM ? 0 : Math.min(p.lens[p.lens.length >> 1], (notes[i + 1]?.q ?? Infinity) - x.q - RES / 8);
     x.both = !x.solo && key !== 'baixo' && (x.q % (RES / 2) === 0 || timeAt(ms, x.q) - timeAt(ms, x.q - STEP) > 150) && (p.chord && (x.len >= RES || p.force > strong) || p.beat > (p.chord ? STAB : p.thick ? SLAM : Infinity));      // na parede de som não se ouve a quinta, mas é acorde
   });
+  if (key !== 'baixo') strums(notes, ms);
   if (cured) dress(notes, ms, cured, key);
   if (key === 'guitarra') notes.moves = moves(notes, pcm, fft, { root, times, when, ms, sense, vol, at: q => at[q / STEP] || frame(q) });
   return notes;
+}
+const NEARBY = 4, WITHIN = 2000, ALIKE = 1.3, STRUM = 1.5, LEAST = 0.22, CHUG = [150, 0.45];      // notas de cada lado que contam, e até quantos ms; o peso de soarem iguais; a soma que basta; o mínimo de cordas novas; e esse mínimo nas notas mais coladas que isto, em ms: a palhetada abafada numa corda só também soa sempre igual
+const FAT = 0.27;                                           // onde a linha aguda manda, o acorde tem de pôr mais de uma corda para soar
+const BIG = [900, 240, 40], HUGE = [4000, 400, 90];         // em ms, da última e até a próxima; e quantas batidas da música são mais fracas (%): a tripla e a de quatro. No toque elas pedem seta, por isso a folga
+/** Violão batido em todas as cordas (#250): muitas sobem juntas (stir), e uma batida soa como a vizinha. Num riff ou num solo cada nota soa de um jeito; no dedilhado sobe uma corda por vez.
+ *  Põe wide em cada nota, quantas pistas ela pede (0: não é batida), igual em todas as voltas do trecho, e full: é acorde, batido ou não. */
+function strums(notes, ms) {
+  const time = notes.map(x => timeAt(ms, x.q)), size = x => Math.sqrt(x.p.look.reduce((a, v) => a + Math.max(0, v) ** 2, 0)) + 1e-9, norm = notes.map(size), sum = new Map(), wide = new Map(), yes = new Map();
+  const same = (a, b) => { const u = notes[a].p.look, v = notes[b].p.look; let s = 0; for (let j = 0; j < TONES; j++) if (u[j] > 0 && v[j] > 0) s += u[j] * v[j]; return s / norm[a] / norm[b]; };
+  notes.forEach((x, i) => {
+    let up = 2 * x.p.stir, n = 2;
+    const like = [];
+    for (let j = Math.max(0, i - NEARBY); j <= Math.min(notes.length - 1, i + NEARBY); j++) if (j !== i && Math.abs(time[j] - time[i]) < WITHIN) { up += notes[j].p.stir; n++; like.push(same(i, j)); }
+    like.sort((a, b) => b - a);                             // a metade mais parecida: na troca de acorde a outra metade é o acorde de antes
+    const half = like.slice(0, like.length + 1 >> 1), s = sum.get(x.p) ?? sum.set(x.p, [0, 0, 0]).get(x.p);
+    s[0] += up / n; s[1] += half.length ? half.reduce((a, v) => a + v, 0) / half.length : 0; s[2]++;
+  });
+  notes.forEach((x, i) => {
+    if (yes.has(x.p)) return;
+    const [up, like, n] = sum.get(x.p), tight = Math.min((time[i + 1] ?? 1e9) - time[i], time[i] - (time[i - 1] ?? -1e9)) < CHUG[0];
+    yes.set(x.p, up / n > (tight ? CHUG[1] : LEAST) && up / n + ALIKE * like / n > STRUM);
+  });
+  const force = notes.filter(x => yes.get(x.p)).map(x => x.p.force), strong = force.length ? percentile(force, BIG[2]) : 0, top = force.length ? percentile(force, HUGE[2]) : 0;
+  let big = -1e9, huge = -1e9;
+  notes.forEach((x, i) => {
+    if (!wide.has(x.p)) {
+      const next = (time[i + 1] ?? 1e9) - time[i], t = time[i], on = yes.get(x.p);
+      const three = on && x.q % RES === 0 && x.p.force >= strong && t - big >= BIG[0] && next >= BIG[1], four = three && x.p.force > top && t - huge >= HUGE[0] && next >= HUGE[1];
+      wide.set(x.p, on ? four ? 4 : three ? 3 : 2 : 0);
+    }
+    x.wide = wide.get(x.p);
+    if (x.wide > 2) big = time[i];
+    if (x.wide > 3) huge = time[i];
+    x.both ||= x.wide > 0;
+    x.full = x.wide > 0 || x.p.chord && (!x.solo || x.p.stir > FAT);
+  });
 }
 const HOLE = [1000, 270], GAP = [480, 140], STAB = 1.3, SLAM = 1.8, FELT = [0.75, 0.4], LED = 1.3, TAIL = 0.12, CALM = 40;      // em ms, da música calma à cheia: o vazio que se preenche e a menor distância; em vezes o ataque de costume: o que pede acorde, o que o pede mesmo sem se ouvir a quinta, e o que basta para ser nota, no Difícil e no Expert; quanto a mais o solo pode segurar; o menor volume da guitarra; e em quantos quadros se vê se ela está quieta
 /** Onde a guitarra vira uma parede de som, o ataque dela não aparece: o ritmo está na banda. Preenche os vazios nos ataques mais fortes, tanto mais quanto mais cheia a música, e no mesmo desenho de um compasso para o outro. */

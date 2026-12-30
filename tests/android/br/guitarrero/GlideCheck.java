@@ -31,8 +31,41 @@ final class GlideCheck {
         System.out.println("  ok   uma chave para cada gesto: slide, ligadas, luas e setas, juntas ou uma a uma");
     }
 
+    /** Slide de acorde (#250): os dois polegares arrastam juntos; e com um só, a chegada se perde. */
+    private static void pair() throws Exception {
+        java.io.File dir = new java.io.File(System.getProperty("java.io.tmpdir"), "slide-duplo"); new java.io.File(dir, "charts").mkdirs();
+        org.json.JSONArray beats = new org.json.JSONArray(), l = new org.json.JSONArray(), moves = new org.json.JSONArray(), notes = new org.json.JSONArray(), sum = new org.json.JSONArray();
+        for (int i = 0; i < 60; i++) beats.put(2000 + i * 500);
+        for (int i = 0; i < 6; i++) { int a = 6000 + i * 3000; for (int t : new int[] {a, a + 900}) l.put(new org.json.JSONArray("[" + t + "," + (t == a ? 800 : 400) + ",0,5,5,5,5]")); moves.put(new org.json.JSONArray("[" + a + "," + (a + 900) + ",1," + (i % 2 == 0 ? 2 : -2) + "]")); }
+        for (int d = 0; d < 4; d++) { notes.put(l); sum.put(l.length()); }
+        java.nio.file.Files.write(new java.io.File(dir, "charts/x.json").toPath(), new org.json.JSONObject().put("v", 1).put("beats", beats).put("bars", new org.json.JSONArray("[0,4,8,12]")).put("chords", new org.json.JSONArray()).put("lyrics", new org.json.JSONArray()).put("moves", moves).put("notes", notes).toString().getBytes("UTF-8"));
+        java.nio.file.Files.write(new java.io.File(dir, "x.mp3").toPath(), new byte[1]);
+        org.json.JSONObject song = new org.json.JSONObject().put("id", "x").put("title", "Dois dedos").put("artist", "Da casa").put("category", "t").put("chart", "charts/x.json").put("audio", "x.mp3").put("length_ms", 30000).put("notes", sum);
+        java.nio.file.Files.write(new java.io.File(dir, "catalog.json").toPath(), new org.json.JSONObject().put("v", 1).put("lead_ms", 2000).put("categories", new org.json.JSONArray().put(new org.json.JSONObject().put("id", "t").put("name", "Teste"))).put("songs", new org.json.JSONArray().put(song)).toString().getBytes("UTF-8"));
+        for (int bad = 0; bad < 2; bad++) for (int pins = 0; pins < 2; pins++) {
+            Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4", "moon", "0", "pins", "" + pins)), dir, true);
+            p.step(16); p.g.open("x", 2, 4, 0);
+            p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "abrir");
+            Rules r = p.g.rules; float[][] pads = p.g.board.pads; boolean shot = false;
+            while (r.now < 25000 && p.g.screen == Game.Screen.PLAY) {
+                double now = p.snd.pos;
+                for (Rules.Note n : r.notes) if (n.to != null) for (int l0 = 0; l0 < 4; l0++) {
+                    int to = Thumbs.goal(n.to, l0), s = Thumbs.side(l0, 4);
+                    if (to < 0) continue;
+                    if (now >= n.ms && now - 16 < n.ms) p.g.touch(s, pads[l0][0], pads[l0][1], 0);
+                    else if (now > n.ms && now < n.to.ms + 200) { float q = bad == 1 && s == 1 ? 0 : (float) Thumbs.bend((now - n.ms) / (n.to.ms - n.ms)); p.g.touch(s, pads[l0][0] * (1 - q) + pads[to][0] * q, pads[l0][1] * (1 - q) + pads[to][1] * q, 1); }
+                    else if (now >= n.to.ms + 200 && now - 16 < n.to.ms + 200) p.g.touch(s, 0, 0, 2);
+                }
+                if (bad == 0 && !shot && now > 6400) { shot = true; p.shot("slide-duplo-" + pins); }
+                p.step(16);
+            }
+            for (Rules.Note n : r.notes) must(Integer.bitCount(n.mask) == 2 && (n.to != null || n.from != null) && n.st == (n.from != null && bad == 1 ? 2 : 1), "slide duplo, pinos " + pins + ", caso " + bad + ": nota em " + n.ms + " ficou " + n.st + ", pistas " + n.mask);
+        }
+        System.out.println("  ok   slide de acorde: os dois polegares juntos, nos botões e nos pinos; com um só, a chegada se perde");
+    }
+
     static void run() throws Exception {
-        keys();
+        keys(); pair();
         for (int way = 0; way < 5; way++) for (int bad = 0; bad < (way > 2 ? 1 : 4); bad++) {      // way: 0 nos botões, 1 nos pinos, 2 nos pinos com a tela em pé, 3 e 4 nos botões lado a lado e espalhados; bad, 0: tudo certo; 1: segura e não arrasta; 2: solta no meio; 3: solta no meio e aperta a chegada
             Check.Phone p = new Check.Phone(800, new HashMap<>(Map.of("diff", "2", "lanes", "4", "pins", way == 1 ? "1" : "0", "botoes", way < 3 ? "0" : "" + (way - 2), "botoes/4", ArrangeCheck.SPOTS)), null, bad == 0);
             if (way == 2) UprightCheck.turn(p, 440, 978);

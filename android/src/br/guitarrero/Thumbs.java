@@ -116,6 +116,7 @@ final class Thumbs {
     private static boolean uses(Rules.Note n, int side, int lanes) { for (int l = 0; l < lanes; l++) if ((n.mask >> l & 1) != 0 && side(l, lanes) == side) return true; return false; }
     private static boolean firm(Rules.Note n, int[][] moves) { return n.pull != null && !(moves != null && n.soft); }      // seta que o slide não tira
     private static boolean free(Rules.Note n, int[][] moves) { return (n.mask & n.mask - 1) == 0 && n.worth <= 1 && !firm(n, moves) && n.moon == 0 && (n.flags & ~1) == 0; }
+    private static boolean two(Rules.Note n) { return Integer.bitCount(n.mask) == 2 && n.worth == 2 && n.pull == null && n.moon == 0 && (n.flags & ~1) == 0; }
     static void glides(Rules.Note[] notes, int lanes, int[][] moves) {
         int left = lanes + 1 >> 1;
         int[] rest = {-1000000000, -1000000000};
@@ -123,6 +124,17 @@ final class Thumbs {
         for (int i = 0; i < notes.length; i++) {
             Rules.Note a = notes[i], b = i + 1 < notes.length ? notes[i + 1] : null, after = i + 2 < notes.length ? notes[i + 2] : null;
             int[] mark = b == null ? null : told(moves, SLIDE, a, b);
+            if (mark != null && two(a) && two(b) && left > 1 && lanes - left > 1 && a.from == null && a.ms - last >= REST && b.ms - a.ms >= REAL && a.ms - busy >= 300 && b.ms - a.ms <= GLIDE_MAX && a.ms + a.sus <= b.ms) {      // acorde (#250): os dois polegares andam juntos, para o mesmo lado
+                boolean up = mark[3] > 0;
+                int[] l = {-1, -1};
+                for (int k = lanes - 1; k >= 0; k--) if ((a.mask >> k & 1) != 0) l[side(k, lanes)] = k;
+                boolean both = l[0] >= 0 && l[1] >= 0;
+                for (int s = 0; s < 2; s++) l[s] = up ? Math.min(l[s], (s == 1 ? lanes : left) - 2) : Math.max(l[s], s == 1 ? left + 1 : 1);
+                if (both && !(after != null && after.ms < b.ms + Math.max(250, b.sus + 100)) && a.ms - Math.max(rest[0], rest[1]) >= 200) {
+                    for (Rules.Note n : notes) if (n.soft && n.ms > a.ms - 300 && n.ms < b.ms + 300) { n.pull = null; n.soft = false; }
+                    a.mask = 1 << l[0] | 1 << l[1]; b.mask = up ? a.mask << 1 : a.mask >> 1; a.to = b; b.from = a; last = b.ms;
+                }
+            }
             if (b != null && (moves != null ? mark != null && a.from == null && a.ms - last >= REST && b.ms - a.ms >= REAL : a.mask != b.mask && a.ms - last >= GLIDES && b.ms - a.ms >= GLIDE_MIN)
                 && free(a, moves) && free(b, moves) && a.ms - busy >= 300 && b.ms - a.ms <= GLIDE_MAX && a.ms + a.sus <= b.ms) {
                 int own = side(lane(a), lanes);
@@ -147,6 +159,13 @@ final class Thumbs {
     static final int HAMMER = 1, PULL = 2;
     private static final int TIE_MIN = 150, TIE_MAX = 460, TIES = 2500, NEXT = 900;     // ms entre as duas; ms entre uma ligada e outra; e, com as marcas da música, o mínimo
     /** Pista de onde a ligação sai: no PULL, a que se solta. */
+    /** Aonde chega, no slide, o dedo que está na pista l; -1 se dali não sai nenhum. O slide de um acorde (#250) tem dois caminhos, na mesma ordem dos dois lados. */
+    static int goal(Rules.Note b, int l) {
+        if (l < 0 || (b.from.mask >> l & 1) == 0) return -1;
+        int m = b.mask;
+        for (int k = Integer.bitCount(b.from.mask & (1 << l) - 1); k > 0; k--) m &= m - 1;
+        return m == 0 ? -1 : Integer.numberOfTrailingZeros(m);
+    }
     static int source(Rules.Note b) { return 31 - Integer.numberOfLeadingZeros(b.from.mask & ~b.mask); }
     private static boolean busy(Rules.Note n) { return n.pull != null || n.moon > 0 || n.to != null || n.from != null; }
     static void ties(Rules.Note[] notes, int lanes, int[][] moves) {

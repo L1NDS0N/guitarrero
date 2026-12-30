@@ -41,6 +41,7 @@ final class Rules {
         int moon;                                           // lua do toque (Moons.orbit): o tipo, ou 0
         int[] turn;                                         // a volta de cada polegar (Moons.start e way); 0: não gira
         double till;                                        // até quando a volta dela vale
+        int there;                                          // no slide, as pistas de chegada em que já há um dedo
         Note to, from;                                      // slide (Thumbs.glides): a chegada desta nota, ou a saída que leva a ela
         int tie;                                            // segunda nota de uma ligada (Thumbs.ties): HAMMER ou PULL
         double got = -1;                                    // quando o dedo chegou
@@ -154,7 +155,7 @@ final class Rules {
             let(l);
             hold[l] = n.sus > 0 && !(n.to != null && n.to.tie == Thumbs.PULL && (n.to.mask >> l & 1) != 0) ? n : null;      // no pull-off são dois botões, mas a nota longa é uma
         }
-        if (n == glide) { let(Thumbs.source(n)); glide = null; }
+        if (n == glide) { if (n.tie > 0) let(Thumbs.source(n)); else for (int l = 0; l < lanes; l++) if (Thumbs.goal(n, l) >= 0) let(l); glide = null; }
         if (n.to != null && n.to.st == 0) glide = n.to;
         score += 50L * (n.worth > 0 ? n.worth : chord) * mult();
         if (n.worth > 2 || chord > 2) bigAt = now;
@@ -216,8 +217,15 @@ final class Rules {
         boolean near = t >= g.ms - WINDOW, a = (held >> Thumbs.source(g) & 1) != 0, b = (held & g.mask) != 0;
         if (g.tie == Thumbs.HAMMER) { if (a || near) return; }
         else if (g.tie == Thumbs.PULL) { if (a && b) return; if (b && near) { g.got = t; return; } }
-        else if (g.got < 0 && ((swipes >> 12 & g.mask) != 0 || (down & g.mask) != 0 && (held & g.from.mask) != 0)) g.got = t;      // no teclado e no controle: apertar o destino antes de soltar a origem
-        if (g.tie == 0 && (a || b)) return;
+        else {                                              // no teclado e no controle: apertar o destino antes de soltar a origem
+            boolean on = true;
+            for (int l = 0, to; l < lanes; l++) if ((to = Thumbs.goal(g, l)) >= 0) {
+                if ((swipes >> 12 + to & 1) != 0 || (down >> to & 1) != 0 && (held >> l & 1) != 0) g.there |= 1 << to;
+                on &= ((held >> l | held >> to) & 1) != 0;
+            }
+            if (g.got < 0 && g.there == g.mask) g.got = t;
+            if (on) return;
+        }
         glide = null; g.got = -1; g.cut = true; slipFlash = 420;
         int l = Thumbs.source(g);
         cord[l] = Cords.LIMP; cordAt[l] = t;
@@ -333,7 +341,7 @@ final class Rules {
         for (int l = 0; l < lanes; l++) {
             Note n = hold[l];
             if (n == null) continue;
-            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0 && !(glide != null && glide.tie == 0 && glide.from == n && (heldMask & glide.mask) != 0)) { if (t < n.ms + n.sus) note(Tape.LET, l); let(l); pluck(l); continue; }
+            if (t >= n.ms + n.sus || (heldMask >> l & 1) == 0 && !(glide != null && glide.tie == 0 && glide.from == n && Thumbs.goal(glide, l) >= 0 && (heldMask >> Thumbs.goal(glide, l) & 1) != 0)) { if (t < n.ms + n.sus) note(Tape.LET, l); let(l); pluck(l); continue; }
             frac += dt * 50 * mult();
             flame[l] = Math.max(flame[l], 100);
         }

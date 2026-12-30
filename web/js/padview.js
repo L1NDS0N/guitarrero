@@ -1,6 +1,6 @@
 // Os botões redondos da tela, com o que cada gesto pede do dedo: a seta, a volta da lua, o caminho do slide e o aro das ligadas. Igual a controls em Board.java.
 import { spr, glow, skins } from './art.js';
-import { PULL, sideOf, source } from './thumbs.js';
+import { PULL, legs, sideOf, source } from './thumbs.js';
 import { INK as COLOR, PICK } from './hud.js';
 import { around } from './moonview.js';
 
@@ -25,8 +25,11 @@ export function drawPads(c, p, now, list, moons, still, point) {
     }
   });
   const g = p.glide ?? next.find(n => n.to)?.to;
-  if (!g) return;
-  const from = source(g), to = laneOf(g), [x0, y0, r0] = list[from], [x1, y1, r1] = list[to], c0 = COLOR[pick[from]], c1 = COLOR[pick[to]];
+  if (g) for (const [from, to] of g.tie ? [[source(g), laneOf(g)]] : legs(g)) path(c, p, g, now, list, pick, still, from, to);
+}
+/** O caminho de um botão ao outro: do slide, ou os aros da ligada. */
+function path(c, p, g, now, list, pick, still, from, to) {
+  const [x0, y0, r0] = list[from], [x1, y1, r1] = list[to], c0 = COLOR[pick[from]], c1 = COLOR[pick[to]];
   if (g.tie) {                                              // ligada: o aro que fecha é a hora de bater; o que abre, a de soltar
     const k = Math.min(1, Math.max(0, (g.ms - now) / (g.ms - g.from.ms))), mine = p.glide === g, two = g.tie === PULL;
     c.globalAlpha = mine && two ? 0.35 + 0.65 * (1 - k) : 1;

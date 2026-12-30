@@ -1075,6 +1075,36 @@ const cases = {
     assert.deepStrictEqual(await p.evaluate(() => slides.slice(0, 3).map(n => [n.st, n.to.st])), [[1, 1], [1, 2], [1, 1]], 'arrastar vale, e ficar parado perde só a chegada');
     return [p, 'arrastar até o vizinho vale sem apertar de novo; parado, perde só a chegada'];
   },
+  async 'slide duplo'() {                                   // slide de acorde (#250): um dedo em cada mão, juntos; um só não chega
+    const id = 'xote-da-lua-cheia', own = JSON.parse(fs.readFileSync(path.join(SONGS, `charts/${id}.json`))), list = [0, 1, 2].flatMap(i => [[6000 + i * 3000, 800, 0, 5, 5, 5, 5], [6900 + i * 3000, 400, 0, 5, 5, 5, 5]]);
+    own.notes = [list, list, list, list]; own.moves = [0, 1, 2].map(i => [6000 + i * 3000, 6900 + i * 3000, 1, i % 2 ? -2 : 2]); delete own.parts;
+    const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, before: q => { q.addInitScript(() => { localStorage.guitarrero = JSON.stringify({ ...JSON.parse(localStorage.guitarrero ?? '{}'), moon: false }); }); return q.route(`**/charts/${id}.json`, r => r.fulfill({ json: own })); } });
+    await begin(p, 'Xote da Lua Cheia', 'Difícil', 4);
+    const legs = await p.evaluate(async () => {
+      const { legs } = await import('./js/thumbs.js'), g = guitarrero, cv = document.querySelector('#jogo'), k = Math.min(innerWidth / 640, innerHeight / 360), list = window.slides = g.play.notes.filter(n => n.to), did = new Set();
+      const ev = (t, id, x) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: 325, bubbles: true, cancelable: true })), at = l => innerWidth / 2 + (l - 1.5) * 66 * k;
+      const f = () => {
+        if (g.screen !== 'jogo') return;
+        list.forEach((n, i) => {
+          if (did.has(i) || g.now() < n.ms - 10) return;
+          did.add(i);
+          legs(n.to).forEach(([a, b], s) => {
+            const id = 80 + i * 2 + s; ev('pointerdown', id, at(a));
+            const go = () => { const q = Math.min(1, Math.max(0, (g.now() - n.ms) / (n.to.ms - n.ms))); if (i !== 1 || !s) ev('pointermove', id, at(a) + (at(b) - at(a)) * q); if (g.now() < n.to.ms + 150) requestAnimationFrame(go); else ev('pointerup', id, at(b)); };
+            requestAnimationFrame(go);
+          });
+        });
+        requestAnimationFrame(f);
+      };
+      f();
+      return list.map(n => legs(n.to).length);
+    });
+    assert.deepStrictEqual(legs, [2, 2, 2]);
+    await p.waitForFunction(() => guitarrero.play.glide && guitarrero.now() > slides[0].ms + 300, null, { timeout: 60000, polling: 5 }); await shot(p, 'slide-duplo');
+    await p.waitForFunction(() => slides[2].to.st, null, { timeout: 60000 });
+    assert.deepStrictEqual(await p.evaluate(() => slides.map(n => [n.st, n.to.st, n.worth])), [[1, 1, 2], [1, 2, 2], [1, 1, 2]], 'os dois dedos chegam; com um só, perde a chegada');
+    return [p, 'os dois polegares arrastam juntos; com um só, a chegada se perde'];
+  },
   async 'ligadas no toque'() {                              // hammer-on: segura uma e bate na outra; pull-off: aperta as duas e solta a primeira
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     await begin(p, 'Baião do Quintal', 'Difícil', 4);

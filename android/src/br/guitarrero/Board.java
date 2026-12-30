@@ -205,10 +205,10 @@ final class Board {
         a.c.restore();
     }
     /** Slide: a fita larga que sai do pino, atravessa para o trilho vizinho e acaba num anel, sem pino novo. b: a chegada; c0 e c1: as duas cores. */
-    private void glide(Rules.Note b, double now, double appr, int n, float lw, float zNear, float zFar, int c0, int c1, boolean blue) {
+    private void glide(Rules.Note b, double now, double appr, int n, float lw, float zNear, float zFar, int l0, int l1, int c0, int c1, boolean blue) {
         Rules.Note o = b.from;
         boolean on = o.st == 1 && !b.cut, cut = b.cut || b.st == 2;
-        float x0 = (Thumbs.lane(o) - (n - 1) / 2f) * lw, x1 = (Thumbs.lane(b) - (n - 1) / 2f) * lw;
+        float x0 = (l0 - (n - 1) / 2f) * lw, x1 = (l1 - (n - 1) / 2f) * lw;
         double t0 = Math.max(o.ms, on ? now : now + (zNear - 1) / DEPTH * appr), t1 = Math.min(b.ms, now + appr);
         float al = Math.min(1, (zFar - zAt((t0 - now) / appr)) * 1.6f), dim = cut ? 0.35f : 1;
         float[] r = {17, 11, 8.6f, 2.4f};
@@ -345,7 +345,7 @@ final class Board {
             if (o.sus > 0 && (o.st == 1 && o.to == null || o.st == 2 && i < p.first)) lost(o, now, appr, n, lw, pw, zNear, zFar, pick);
             if (o.st == 1 || o.st == 3 || i < p.first) continue;
             if (o.tie > 0 && o.from.st != 2) { tie(o, now, appr, n, lw, zNear, zFar, p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.source(o)]], p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o)]], p.spOn); if (o.tie == Thumbs.PULL) continue; }
-            if (o.tie == 0 && o.from != null && o.from.st != 2) { glide(o, now, appr, n, lw, zNear, zFar, p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o.from)]], p.spOn ? 0x5ad2ff : COLOR[pick[Thumbs.lane(o)]], p.spOn); continue; }
+            if (o.tie == 0 && o.from != null && o.from.st != 2) { for (int l = 0, to; l < n; l++) if ((to = Thumbs.goal(o, l)) >= 0) glide(o, now, appr, n, lw, zNear, zFar, l, to, p.spOn ? 0x5ad2ff : COLOR[pick[l]], p.spOn ? 0x5ad2ff : COLOR[pick[to]], p.spOn); continue; }
             float z = zAt((o.ms - now) / appr), al = Math.min(1, (zFar - z) * 1.6f);
             if (z > zFar) continue;
             boolean dead = o.st == 2, sp = (o.flags & Rules.SP) != 0;
@@ -462,8 +462,12 @@ final class Board {
         Rules.Note g = p.glide;
         for (int i = p.first; touch && g == null && i < Math.min(p.notes.length, p.first + 3); i++) if (p.notes[i].to != null && p.notes[i].st == 0 && p.notes[i].ms - now < 700) g = p.notes[i].to;
         if (!touch || g == null) return;                    // slide: o caminho de um botão ao outro, com o anel na chegada
-        float[] b = pads[Thumbs.source(g)], e = pads[Thumbs.lane(g)];
-        int from = COLOR[PICK[idx(p.lanes)][Thumbs.source(g)]], to = COLOR[PICK[idx(p.lanes)][Thumbs.lane(g)]];
+        if (g.tie > 0) path(a, p, g, now, Thumbs.source(g), Thumbs.lane(g)); else for (int l = 0; l < p.lanes; l++) if (Thumbs.goal(g, l) >= 0) path(a, p, g, now, l, Thumbs.goal(g, l));
+    }
+    /** O caminho de um botão ao outro: do slide, ou os aros da ligada. */
+    private void path(Art a, Rules p, Rules.Note g, double now, int l0, int l1) {
+        float[] b = pads[l0], e = pads[l1];
+        int from = COLOR[PICK[idx(p.lanes)][l0]], to = COLOR[PICK[idx(p.lanes)][l1]];
         if (g.tie > 0) {                                    // ligada: o aro que fecha é a hora de bater; o que abre, a de soltar
             double left = (g.ms - now) / (g.ms - g.from.ms);
             boolean mine = p.glide == g, two = g.tie == Thumbs.PULL;

@@ -3,7 +3,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { thumbs, sideOf, spin as bitsOf, swipe, told, toward, aim, Curl, IN, UP, OUT, DOWN, HAMMER, PULL, SLIDE, BEND, TIED } from '../web/js/thumbs.js';
+import { legs, thumbs, sideOf, spin as bitsOf, swipe, told, toward, aim, Curl, IN, UP, OUT, DOWN, HAMMER, PULL, SLIDE, BEND, TIED } from '../web/js/thumbs.js';
 import { HALF, FULL, startOf, wayOf } from '../web/js/moons.js';
 import { Play, LANES, masks } from '../web/js/game.js';
 
@@ -211,6 +211,16 @@ export function check() {
   assert.strictEqual(carry(0, 6300, 6600).rock, carry(0, 6300).rock, 'apertar de novo na hora custou mais que a chegada');
   const late = new Play(two, 2, 4, { touch: { split: true } }); for (let t = 5900; t < 7200; t += 10) late.step(t, t === 6600 ? 2 : 0, t === 6600 ? 2 : 0); assert.deepStrictEqual([late.hits, late.misses], [1, 1], 'perdida a saída, a chegada é uma nota comum');
   const auto = new Play(two, 2, 4, { touch: { split: true }, auto: true }); for (let t = 5900; t < 7200; t += 10) auto.step(t, 0, 0); assert.strictEqual(auto.hits, 2);
+  // Slide de acorde (#250): os dois polegares, cada um para o vizinho do seu lado, e só onde a música o marca
+  const chord = (up, lanes = 4, mask = 5) => ({ beats: chart.beats, bars: chart.bars, moves: [[6000, 6600, 1, up ? 2 : -2]], notes: [[], [], [[6000, 500, 0, mask, mask, mask, mask], [6600, 0, 0, mask, mask, mask, mask]], []] });
+  for (const lanes of [4, 5, 6]) for (const up of [true, false]) for (const mask of [3, 5, 6, 9, 10, 12]) { const [a, b] = new Play(chord(up, lanes, mask), 2, lanes, { touch: { split: true } }).notes, w = legs(b); assert(a.to === b && w.length === 2 && w.every(([f, t], s) => t - f === (up ? 1 : -1) && sideOf(f, lanes) === s && sideOf(t, lanes) === s) && a.worth === 2 && b.worth === 2, `slide duplo com ${lanes}, ${mask}, ${up}: ${a.mask} ${b.mask}`); }
+  for (const lanes of [2, 3]) assert(!new Play(chord(true, lanes, 3), 2, lanes, { touch: { split: true } }).notes[0].to, `sem vizinho dos dois lados com ${lanes}`);
+  assert(!new Play(chord(true), 2, 4, { touch: { split: true, slide: false } }).notes[0].to); assert(!new Play(chord(true), 2, 4).notes[0].to, 'no teclado são duas duplas');
+  const twice = (l, r, off = [9000, 9000]) => { const p = new Play(chord(true), 2, 4, { touch: { split: true } }); for (let t = 5900; t < 7200; t += 10) p.step(t, t < 6000 ? 0 : (t < off[0] ? l && t >= l ? 2 : 1 : 0) | (t < off[1] ? r && t >= r ? 8 : 4 : 0), t === 6000 ? 5 : 0, (t === l && t < off[0] ? 2 << 12 : 0) | (t === r && t < off[1] ? 8 << 12 : 0)); return p; };
+  const keys2 = new Play(chord(true), 2, 4); for (let t = 5900; t < 7200; t += 10) keys2.step(t, t >= 6000 && t < 6500 ? 5 : t >= 6600 ? 5 : 0, t === 6000 || t === 6600 ? 5 : 0);
+  for (const [l, r] of [[6200, 6200], [6300, 6590], [6690, 6400]]) { const p = twice(l, r); assert.deepStrictEqual([p.hits, p.misses, p.score], [2, 0, keys2.score], `slide duplo em ${l} e ${r}`); }
+  for (const p of [twice(6300, 0), twice(0, 6300), twice(0, 0), twice(6300, 6300, [6400, 9000]), twice(6300, 6500, [9000, 6400])]) assert.deepStrictEqual([p.hits, p.misses, p.combo], [1, 1, 0], 'um polegar só não chega');
+  { const p = new Play(chord(true), 2, 4, { touch: { split: true }, auto: true }); for (let t = 5900; t < 7200; t += 10) p.step(t, 0, 0); assert.deepStrictEqual([p.hits, p.misses], [2, 0], 'robô no slide duplo'); }
   assert(tied[HAMMER] > 60 && tied[PULL] > 60, `ligadas: ${tied}`);
   // keys: [hora, pistas seguradas]; o que aperta sai da diferença. A música sobe (hammer-on) ou desce (pull-off)
   const pair = (up, sus = 200) => ({ ...two, notes: [[], [], [[6000, sus, 0, 1, up ? 1 : 2, 1, 1], [6260, 0, 0, 2, up ? 2 : 1, 2, 2]], []] });

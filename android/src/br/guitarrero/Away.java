@@ -81,13 +81,14 @@ public final class Away extends Service {
         closed(to, text);
     }
 
-    /** Um aviso com som, que fica até a pessoa ver. Só com o jogo fora da tela; um por tela, o mais novo. */
-    static void tell(Context c, String to, String title, String text) {
+    /** Um aviso com som, que fica até a pessoa ver. Só com o jogo fora da tela; um por tela, o mais novo, e um por música pronta. false: não avisou. */
+    static boolean tell(Context c, String to, String title, String text) {
         Log.i(TAG, "AVISO " + (seen ? "na tela: " : "") + title);
-        if (seen) return;
+        if (seen) return false;
         Notification.Builder b = base(c, NEWS, "Avisos do jogo", 3, to, title, text).setAutoCancel(true);
         if (Build.VERSION.SDK_INT < 26) sound(b);
-        manager(c).notify(to.split(" ")[0], 1, b.build());
+        manager(c).notify(to.startsWith("musica ") ? to : to.split(" ")[0], 1, b.build());
+        return true;
     }
     @SuppressWarnings("deprecation") private static void sound(Notification.Builder b) { b.setDefaults(Notification.DEFAULT_SOUND); }
 

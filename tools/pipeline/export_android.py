@@ -99,7 +99,7 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n == "starpower" else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem")]
+    jobs += [(WEB / "assets" / f"{n}.mp3", a / "sfx" / f"{n}.ogg", ["-ac", "2" if n in ("starpower", "fim", "cem") else "1", "-ar", "32000", "-q:a", "1"]) for n in ("miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem")]
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

@@ -10,4 +10,16 @@
 
 A fogueira do menu (`web/assets/fogueira.mp3`) sai de [Fireplace](https://soundbible.com/1543-Fireplace.html), de ezwa, em domínio público, por `tools/night_sfx.py`. A rasga-mortalha e a galinha-d'angola (`coruja.mp3` e `angola.mp3`) são sintetizadas ali.
 
+## Tocados nota a nota
+
+As músicas do fim da partida (`web/assets/fim.mp3` e `cem.mp3`) são composição da casa. Quem toca é `tools/gravados.py`, que baixa os instrumentos do GitHub, sempre na mesma versão; todos são CC0.
+
+| Instrumento | Gravação |
+|---|---|
+| Guitarra | [Emilyguitar](https://github.com/sfzinstruments/karoryfer.emilyguitar), de D. Smolken (Karoryfer) |
+| Contrabaixo | [Sneakybass](https://github.com/sfzinstruments/karoryfer.sneakybass), de D. Smolken (Karoryfer) |
+| Palhetas da sanfona (gaita Hohner), zabumba, bacalhau e triângulo | [VCSL](https://github.com/sgossner/VCSL), da Versilian Studios |
+
+O rojão é sintetizado em `tools/end_sfx.py`.
+
 O que não está aqui é sintetizado por `tools/build_sfx.py`: a pancada do fim (`gameover`).

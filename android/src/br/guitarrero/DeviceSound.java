@@ -126,6 +126,7 @@ final class DeviceSound implements Sound {
         long t = SystemClock.elapsedRealtime();
         if (name.equals("miss")) cries.miss(t, rate, vol > 0);
         else if (name.equals("snap")) cries.snap(t);
+        else if (name.equals("fim") || name.equals("cem")) cries.end(t, name, vol);
         else pool.play(fx.get(name), vol, vol, 1, 0, rate);
     }
 

@@ -76,6 +76,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes
             String files = getIntent().getStringExtra("arquivos");       // teste: o leitor de mãos deste commit, que ainda não está no site; a soma é conferida do mesmo jeito
             if (files != null && files.matches("https://raw\\.githubusercontent\\.com/L1NDS0N/guitarrero/[0-9a-f]{40}/web/assets/")) Nets.sites = new String[] {files};
+            else if (Nets.sites.length == 2) Nets.pin(new org.json.JSONObject(Library.text(asset("arquivos.json"))).optString("commit"));
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         motion = new DeviceMotion(this, game.tilt);
@@ -436,10 +437,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         org.json.JSONObject o = note(file);
         BitmapFactory.Options how = new BitmapFactory.Options();
         how.inScaled = false;
-        byte[] b = new byte[o.optInt("size")];
-        try (InputStream in = Nets.open(far(), file, b.length, o.optString("sha"))) {
-            for (int at = 0, n; at < b.length; at += n) if ((n = in.read(b, at, b.length - at)) < 0) throw new IOException("veio pela metade");
-        }
+        byte[] b = Nets.all(far(), file, o.optInt("size"), o.optString("sha"));
         android.graphics.Bitmap out = BitmapFactory.decodeByteArray(b, 0, b.length, how);
         if (out == null) throw new IOException("desenho estragado");
         return out;

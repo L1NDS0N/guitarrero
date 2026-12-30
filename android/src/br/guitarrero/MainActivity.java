@@ -62,7 +62,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inScaled = false;
             org.json.JSONObject where = new org.json.JSONObject(Library.text(asset("atlas.json")));
-            art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), BitmapFactory.decodeStream(asset("turma.webp"), null, o), where, plain, fancy);
+            art = new Art(BitmapFactory.decodeStream(asset("atlas.webp"), null, o), where, plain, fancy);
             art.hud(BitmapFactory.decodeStream(asset("hud.webp"), null, o), new org.json.JSONObject(Library.text(asset("hud.json"))));
             art.faces = BitmapFactory.decodeStream(asset("retratos.webp"), null, o);
             art.keeps = BitmapFactory.decodeStream(asset("vida.webp"), null, o);
@@ -369,6 +369,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (game.hand.adjusting && page != null) return page.key(e) || super.dispatchKeyEvent(e);
         if (loudness(e.getKeyCode(), e.getAction() == KeyEvent.ACTION_DOWN)) return true;
+        if (writes(e)) return super.dispatchKeyEvent(e);
         if (e.getKeyCode() >= KeyEvent.KEYCODE_A && e.getKeyCode() <= KeyEvent.KEYCODE_SPACE) game.cue.hand = Cue.KEYS; else if (KeyEvent.isGamepadButton(e.getKeyCode())) game.cue.hand = Cue.PAD;
         Pads.Pad p = mapped(e.getDevice());
         if (p != null && game.pads.key(p, e.getKeyCode(), e.getScanCode(), e.getAction() == KeyEvent.ACTION_DOWN, e.getRepeatCount() > 0)) { padId = e.getDeviceId(); return true; }
@@ -747,6 +748,60 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
     private boolean asking;                                 // o teclado tira o foco da tela, mas não é sair do jogo
+    /* O campo de Procurar: a letra e o cursor são do Android, e o papel embaixo, do jogo */
+    private EditText field;
+    private Game.Answer typed;                              // nula enquanto o jogo troca o texto
+    @Override public boolean type(final String now, float[] box, final Game.Answer to) {
+        final float[] b = box.clone();
+        runOnUiThread(() -> {
+            android.view.inputmethod.InputMethodManager keys = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            typed = null;
+            if (now == null) {
+                if (field == null) return;
+                keys.hideSoftInputFromWindow(field.getWindowToken(), 0);
+                both.removeView(field); field = null;
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED);
+                view.requestFocus();
+                return;
+            }
+            if (field == null) {
+                getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);      // os achados ficam no alto: a tela não sobe nem encolhe
+                field = new EditText(this);
+                field.setSingleLine();
+                field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                field.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+                field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(60)});
+                field.setBackground(null); field.setPadding(0, 0, 0, 0); field.setIncludeFontPadding(false);
+                field.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                field.setTypeface(art.plain); field.setTextColor(Art.INK);
+                field.setContentDescription("Música ou artista");
+                field.setOnEditorActionListener((v, a, k) -> { keys.hideSoftInputFromWindow(v.getWindowToken(), 0); return true; });
+                field.addTextChangedListener(new android.text.TextWatcher() {
+                    @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
+                    @Override public void onTextChanged(CharSequence s, int a, int c, int d) { }
+                    @Override public void afterTextChanged(android.text.Editable s) { Game.Answer t = typed; if (t != null) t.got(s.toString()); }
+                });
+                both.addView(field);
+            }
+            int[] at = pixels(b[0], b[1], b[2], b[3]);
+            android.widget.FrameLayout.LayoutParams p = new android.widget.FrameLayout.LayoutParams(at[2], at[3]);
+            p.leftMargin = at[0]; p.topMargin = at[1];
+            field.setLayoutParams(p);
+            field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, b[4] * touchScale);
+            if (!now.contentEquals(field.getText())) { field.setText(now); field.setSelection(field.length()); }
+            typed = to;
+            field.requestFocus();
+            field.post(() -> { if (field != null) keys.showSoftInput(field, 0); });
+        });
+        return true;
+    }
+    /** Tecla que é do campo, e não do jogo: letras, apagar e, no teclado de verdade, andar pelo texto. */
+    private boolean writes(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (field == null || !field.hasFocus() || KeyEvent.isGamepadButton(k)) return false;
+        if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) return field.length() > 0 && e.getDevice() != null && e.getDevice().getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC;
+        return k == KeyEvent.KEYCODE_DEL || k == KeyEvent.KEYCODE_FORWARD_DEL || e.getUnicodeChar() >= ' ';
+    }
     @Override public void ask(String title, String now, int max, Game.Answer to) {
         runOnUiThread(() -> {
             EditText e = new EditText(this);

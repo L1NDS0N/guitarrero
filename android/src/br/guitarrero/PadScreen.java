@@ -31,7 +31,7 @@ final class PadScreen {
         } else a.text("Este aparelho não aceita instrumento MIDI.", x, y + 146, 13, 0xcc2a1510, -1, false, false);
         a.text(p != null && p.map != null || !g.midi.ports().isEmpty() ? "Experimente as cores:" : "Depois de ensinar, experimente as cores aqui:", vw / 2, y + 214, 14, Art.INK, 0, false, false);
         for (int c = 0; c < 6; c++) pin(c, vw / 2 - 150 + c * 60, y + 250, 42, g.pressed(c), true);
-        g.button("Pronto", vw / 2 - 80, y + 288, 160, 36, true, true, () -> g.go(Game.Screen.OPTIONS));
+        g.close(x + 542, y + 6, () -> g.go(Game.Screen.OPTIONS));
     }
     private void block(float x, float y, String title, String name, String state, Runnable teach, Runnable forget) {
         a.text(title, x, y + 9, 15, Art.RED, -1, true, false);

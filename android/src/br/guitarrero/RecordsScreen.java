@@ -15,7 +15,6 @@ import org.json.JSONObject;
  */
 final class RecordsScreen {
     private static final String[] TABS = {"Meu", "Da turma", "Global"};
-    private static final int SHOW = 10;                     // linhas na tela
     private final Game g;
     private final Art a;
     final Scores book;
@@ -190,58 +189,63 @@ final class RecordsScreen {
             busy = "";
             if (!looks.containsKey(where(song, diff, lanes))) look();
         }
-        float w = 424, x = vw / 2 - w / 2, y = g.card(w + 36, 346, song.title), tw = (w - 12) / 3;
-        g.group(world() ? TABS : java.util.Arrays.copyOf(TABS, 2), tab, x, y + 54, w, 30, k -> pick(() -> tab = k));
-        final String next = g.lib.mine(song) ? null : after(song);       // músicas da casa: o recorde de cada instrumento
-        float bx = x;
-        if (next != null) { tw = (w - 18) / 4; g.button(Studio.name(song.playing()), bx, y + 90, tw, 28, false, false, () -> pick(() -> song = song.copy().turn(next))); bx += tw + 6; }
-        g.button(g.lib.difficulties[diff], bx, y + 90, tw, 28, false, false, () -> pick(() -> diff = (diff + 1) % 4));
-        g.button(lanes + " cordas", bx + tw + 6, y + 90, tw, 28, false, false, () -> pick(() -> lanes = lanes == 6 ? 2 : lanes + 1));
-        if (tab < 2) g.button(two == 0 ? "Sozinho" : "A dois", bx + 2 * (tw + 6), y + 90, tw, 28, false, false, () -> two = 1 - two);
-        if (tab == 2) world(x, y + 134, w); else mine(x, y + 134, w);
-        g.button("Voltar", vw / 2 - 60, y + 307, 120, 30, false, false, this::back);
+        Stall f = new Stall(g, a, vw, song.title, from == Game.Screen.MENU ? "Ranking" : null, 860);
+        final List<String> own = g.lib.mine(song) ? new ArrayList<>() : maps(song);       // músicas da casa: o recorde de cada instrumento
+        boolean parts = own.size() > 1;
+        float side = f.tall ? f.w : Math.min(250, f.w * 0.42f), h = Buttons.LEAST, gap = f.tall ? 6 : Math.min(9, (f.h - 5 * h) / 4), gy = f.y;
+        g.group(world() ? TABS : java.util.Arrays.copyOf(TABS, 2), tab, f.x, gy, side, h, k -> pick(() -> tab = k)); gy += h + gap;
+        if (parts) { String[] names = new String[own.size()]; for (int i = 0; i < names.length; i++) names[i] = Studio.name(own.get(i)); g.group(names, own.indexOf(song.playing()), f.x, gy, side, h, k -> pick(() -> song = song.copy().turn(own.get(k)))); gy += h + gap; }
+        g.group(g.lib.difficulties, diff, f.x, gy, side, h, k -> pick(() -> diff = k)); gy += h + gap;
+        g.group(CORDS, lanes - 2, f.x + 58, gy, side - 58, h, k -> pick(() -> lanes = k + 2)); a.text("Cordas", f.x, gy + h / 2, 15, Art.CREAM, -1, false, true); gy += h + gap;
+        if (tab < 2) { g.group(TWO, two, f.x, gy, side, h, k -> two = k); gy += h + gap; }
+        float px = f.tall ? f.x : f.x + side + 12, py = f.tall ? gy : f.y, pw = f.tall ? f.w : f.w - side - 12, ph = f.y + f.h - py;
+        a.paper(px, py, pw, ph);
+        show = Math.max(3, Math.min(10, (int) ((ph - 44) / ROW)));
+        if (tab == 2) world(px + 16, py + 28, pw - 32); else mine(px + 16, py + 28, pw - 32);
+        f.rail(g, vw);
     }
+    private static final String[] CORDS = {"2", "3", "4", "5", "6"}, TWO = {"Sozinho", "A dois"};
+    private static final float ROW = 24;
+    private int show = 10;                                  // linhas que cabem
+    private static List<String> maps(Library.Song s) { List<String> l = new ArrayList<>(s.parts.keySet()); l.retainAll(Studio.MAPS); return l; }
     /** O instrumento seguinte desta música, ou null se só há um. */
-    static String after(Library.Song s) {
-        List<String> l = new ArrayList<>(s.parts.keySet());
-        l.retainAll(Studio.MAPS);
-        return l.size() < 2 ? null : l.get((l.indexOf(s.playing()) + 1) % l.size());
-    }
+    static String after(Library.Song s) { List<String> l = maps(s); return l.size() < 2 ? null : l.get((l.indexOf(s.playing()) + 1) % l.size()); }
     private void mine(float x, float y, float w) {
         String at = where(song, diff, lanes);
-        if (song.notes[diff] == 0) { say("Esta música não tem notas nesta dificuldade.", x, y + 60, w); return; }
+        if (song.notes[diff] == 0) { say("Esta música não tem notas nesta dificuldade.", x, y + 40, w); return; }
         if (!looks.containsKey(at)) return;
         Look l = looks.get(at);
-        if (l == null) { say("Esta música não abriu.", x, y + 60, w); return; }
+        if (l == null) { say("Esta música não abriu.", x, y + 40, w); return; }
         if (!at.equals(tidied)) { tidy(l.id, song, diff, lanes, l.most); tidied = at; }
         List<Scores.Row> all = book.rows(l.id, tab == 1, two, g.me(), g.face(), l.most);
         int today = Scores.today(), mates = 0, me = -1;
         for (int i = 0; i < all.size(); i++) if (all.get(i).you) me = i; else mates++;
-        for (int i = 0; i < Math.min(SHOW, all.size()); i++) {
-            int at2 = tab == 1 && i == SHOW - 1 && me >= SHOW ? me : i;      // fora dos primeiros, a minha marca fecha a lista
+        for (int i = 0; i < Math.min(show, all.size()); i++) {
+            int at2 = tab == 1 && i == show - 1 && me >= show ? me : i;      // fora dos primeiros, a minha marca fecha a lista
             Scores.Row r = all.get(at2);
-            float ry = y + i * 17;
-            if (tab == 1 && r.you) a.rect(x, ry - 8.5f, w, 17, 0x26a32a16);
-            a.text(at2 + 1 + "º", x + 26, ry, 14.5f, Art.RED, 1, false, false);
-            if (tab == 1) { a.face(r.pic, x + 33, ry - 8, 16); a.text(a.fit(r.you ? r.name + " (você)" : r.name, 14.5f, 160), x + 54, ry, 14.5f, Art.INK, -1, false, false); }
-            else for (int k = 0; k < r.stars; k++) a.spr("STAR_ON", x + 40 + k * 15, ry - 7, 14, 14);
-            a.text(String.format(java.util.Locale.GERMANY, "%,d", r.score), x + 300, ry, 14.5f, Art.INK, 1, false, false);
-            if (r.pct > 0) a.text(r.pct + "%", x + 344, ry, 14.5f, Art.INK, 1, false, false);
+            float ry = y + i * ROW;
+            if (tab == 1 && r.you) a.rect(x - 6, ry - 11, w + 12, 22, 0x26a32a16);
+            a.text(at2 + 1 + "º", x + 20, ry, 15, Art.RED, 1, false, false);
+            float day = Math.max(46, a.width(Scores.when(r.day, today), 12.5f)), end = x + w - Math.min(day, 66) - 8, name = end - 42 - 58 - x - 48;
+            if (tab == 1) { a.face(r.pic, x + 26, ry - 9, 18); a.text(a.fit(r.you ? r.name + " (você)" : r.name, 15, name), x + 48, ry, 15, Art.INK, -1, false, false); }
+            else for (int k = 0; k < r.stars; k++) a.spr("STAR_ON", x + 27 + k * 14, ry - 8, 14, 14);
+            a.text(String.format(java.util.Locale.GERMANY, "%,d", r.score), end - 42, ry, 15, Art.INK, 1, false, false);
+            if (r.pct > 0) a.text(r.pct + "%", end, ry, 15, Art.INK, 1, false, false);
             a.text(Scores.when(r.day, today), x + w, ry, 12.5f, 0xcc2a1510, 1, false, false);
         }
         long[] old = record(at);
-        if (tab == 0 && all.isEmpty()) say(two == 0 && old.length > 0 && old[1] > 0 ? Scores.stale(old[1]) : Scores.EMPTY[0], x, y + 60, w);
-        else if (tab == 1 && mates == 0) { say(Scores.EMPTY[1], x, y + 60, w); say("As marcas chegam de quem entra numa sala com você.", x, y + 110, w); }
+        if (tab == 0 && all.isEmpty()) say(two == 0 && old.length > 0 && old[1] > 0 ? Scores.stale(old[1]) : Scores.EMPTY[0], x, y + 40, w);
+        else if (tab == 1 && mates == 0) { say(Scores.EMPTY[1], x, y + 40, w); say("As marcas chegam de quem entra numa sala com você.", x, y + 110, w); }
     }
     private void world(float x, float y, float w) {
-        if (top == null) { say(late.isEmpty() ? g.told() : late, x, y + 60, w); return; }
-        if (top.length() == 0) say("Ninguém tocou assim ainda. O primeiro lugar está livre!", x, y + 60, w);
-        for (int i = 0; i < Math.min(SHOW, top.length()); i++) {
+        if (top == null) { say(late.isEmpty() ? g.told() : late, x, y + 40, w); return; }
+        if (top.length() == 0) say("Ninguém tocou assim ainda. O primeiro lugar está livre!", x, y + 40, w);
+        for (int i = 0; i < Math.min(show, top.length()); i++) {
             JSONObject q = top.optJSONObject(i);
-            float ry = y + i * 17;
-            a.text((i + 1) + "º", x + 26, ry, 14.5f, Art.RED, 1, false, false);
-            a.text(a.fit(q.optString("name"), 14.5f, 220), x + 40, ry, 14.5f, Art.INK, -1, false, false);
-            a.text(String.format(java.util.Locale.GERMANY, "%,d", q.optLong("score")), x + w - 10, ry, 14.5f, Art.INK, 1, false, false);
+            float ry = y + i * ROW;
+            a.text((i + 1) + "º", x + 20, ry, 15, Art.RED, 1, false, false);
+            a.text(a.fit(q.optString("name"), 15, w - 110), x + 30, ry, 15, Art.INK, -1, false, false);
+            a.text(String.format(java.util.Locale.GERMANY, "%,d", q.optLong("score")), x + w, ry, 15, Art.INK, 1, false, false);
         }
     }
     private void say(String s, float x, float y, float w) {

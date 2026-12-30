@@ -63,7 +63,8 @@ export class Stands {
     if (t === 'room') this.#count();
     if (t === 'stands') { this.told = true; this.n = m.n; this.open = m.open; this.mine = m.on; this.near = !!m.view; this.tape?.back(m.n > 0, m.next, this.near); this.#count(); return true; }
     if (!this.code) { if (t === 'seat') this.net.send({ t: 'leave' }); return ['seat', 'tape', 'final', 'out'].includes(t); }      // desisti antes de a resposta chegar
-    if (t === 'seat') this.#seat(m);
+    if (t === 'seat' && !this.seat && !$('#online').open) this.leave();      // a pessoa fechou a janela das salas, e o aviso disso ainda não chegou
+    else if (t === 'seat') this.#seat(m);
     else if (t === 'tape') { const r = this.round; if (r?.at === m.at && r.feeds[m.who]) { r.k[m.who] = m.k; if (!r.feeds[m.who].push(m.n, m.e)) this.#again(); } }
     else if (t === 'final') { const r = this.round; setTimeout(() => this.round === r && this.code && this.#final(m), WAIT); }      // aqui a música ainda não acabou
     else if (t === 'out') this.leave(OUT[m.why] ?? OUT.fim);

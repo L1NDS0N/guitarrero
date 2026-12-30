@@ -127,31 +127,33 @@ final class DrillScreen {
 
     /* ---------------------------------------------- lista e fim */
 
-    static final float UP_W = 412, UP_H = 638;
+    static final float UP_W = 412, UP_H = 638, LIST_H = 740;
+    boolean card() { return done != null; }
     void draw(float vw) { if (done != null) card(vw); else list(vw); }
     private void list(float vw) {
-        boolean up = g.upright(), pause = from == Game.Screen.PAUSE;
-        int cols = up ? 2 : 4, n = 0;
+        Stall f = new Stall(g, a, vw, T.optString("title"), from == Game.Screen.MENU ? T.optJSONArray("menu").optString(0) : null, 860);
+        int cols = f.tall ? 2 : 4, n = 0;
         for (int i = 0; i < lessons.length(); i++) if (here(lessons.optJSONObject(i))) n++;
-        float w = up ? UP_W : Math.min(vw - 12, 760), gap = 7, ch = up ? 77 : 78, h = up ? 134 + (n + 1) / 2 * (ch + gap) : 350, x = (vw - w) / 2 + 16, in = w - 32, cw = (in - (cols - 1) * gap) / cols;
-        float y = g.card(w, h, T.optString("title"));
-        a.text(T.optString("about"), vw / 2, y + 56, up ? 14 : 13.5f, Art.INK, 0, false, false);
+        float gap = 7, x = f.x, y = f.y + 20, cw = (f.w - (cols - 1) * gap) / cols, ch = Math.min(84, (f.h - 20 + gap) / ((n + cols - 1) / cols) - gap);
+        String about = T.optString("about");
+        a.text(about, x + f.w / 2, f.y + 6, Math.min(14.5f, 14.5f * f.w / a.width(about, 14.5f)), Art.CREAM, 0, false, true);
         int k = 0;
         for (int i = 0; i < lessons.length(); i++) {
             final JSONObject l = lessons.optJSONObject(i);
             if (!here(l)) continue;
-            float bx = x + k % cols * (cw + gap), by = y + 70 + k / cols * (ch + gap);
+            float bx = x + k % cols * (cw + gap), by = y + k / cols * (ch + gap);
             k++;
-            g.button(null, bx, by, cw, ch, false, false, () -> start(l));
+            g.loose(null, bx, by, cw, ch, false, false, () -> start(l));
+            boolean low = ch < 72;                          // com as duas da câmera são quatro fileiras: as linhas se juntam
             boolean ok = seen("li." + l.optString("id"));
             String en = l.optString("en");
-            a.text(a.fit(l.optString("name"), 16, cw - (ok ? 34 : 16)), bx + 9, by + 16, 16, Art.RED, -1, false, false);
+            a.text(a.fit(l.optString("name"), 16, cw - (ok ? 34 : 16)), bx + 9, by + (low ? 13 : 16), 16, Art.RED, -1, false, false);
             if (ok) a.spr("STAR_ON", bx + cw - 23, by + 6, 17, 17);
             java.util.List<String> t = Intro.lines(a, l.optString("what"), 12.5f, cw - 16);
-            if (!en.isEmpty()) a.text(en, bx + 9, by + 33, 12.5f, 0xff14376e, -1, false, false);
-            for (int j = 0; j < Math.min(3, t.size()); j++) a.text(t.get(j), bx + 9, by + (en.isEmpty() ? 34 : 49) + j * 14, 12.5f, Art.INK, -1, false, false);
+            if (!en.isEmpty()) a.text(en, bx + 9, by + (low ? 27.5f : 33), 12.5f, 0xff14376e, -1, false, false);
+            for (int j = 0; j < Math.min(3, t.size()); j++) a.text(t.get(j), bx + 9, by + (low ? en.isEmpty() ? 29 : 41 : en.isEmpty() ? 34 : 49) + j * (low ? 12.5f : 14), 12.5f, Art.INK, -1, false, false);
         }
-        g.button(T.optString(pause ? "song" : "close"), up ? vw / 2 - 90 : x + in - (pause ? 150 : 96), up ? y + h - 56 : y + 12, up ? 180 : pause ? 150 : 96, up ? 42 : 36, true, true, this::back);
+        f.rail(g, vw);
     }
     private void card(float vw) {
         boolean up = g.upright();

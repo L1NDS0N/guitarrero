@@ -141,9 +141,9 @@ export function cleanScreen(home) {
   }
 
   for (const b of document.querySelectorAll('.abrir-limpeza')) b.onclick = () => {
-    from = b.closest('dialog').id; b.closest('dialog').close();
+    from = b.closest('dialog').id; for (const d of document.querySelectorAll('dialog[open]')) d.close();
     marked.clear(); sum = ask = null; say.textContent = '';
     draw(); box.showModal(); measure();
   };
-  box.addEventListener('close', () => { ask = null; if (from === 'estudio') $('#abrir-estudio').click(); });      // Esc na pergunta é um não
+  box.addEventListener('close', () => { ask = null; if (from === 'mais-minhas') $('#abrir-estudio').click(); });      // Esc na pergunta é um não
 }

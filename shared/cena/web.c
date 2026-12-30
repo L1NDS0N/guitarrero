@@ -35,9 +35,19 @@ static void dye(void), campfire(void);     // a cor que as luas dão à fogueira
 #define bonfire(x)  BONFIRE_##x
 #define BONFIRE_void bonfire_body(void)
 #define BONFIRE_    campfire()
+// O compasso da mão da zabumba e do fole (numeros.c). ROLL_int é a função; ROLL_ph, a chamada
+static int roll(int ph), squeeze(int ph);
+#define zabumba(a, b, c, d, e, f) zabumba(a, b, c, ROLL_##d, e, f)
+#define ROLL_int int
+#define ROLL_ph  roll(ph)
+#define sanfona(a, b, c, d, e, f) sanfona(a, b, c, SQUEEZE_##d, e, f)
+#define SQUEEZE_int int
+#define SQUEEZE_ph  squeeze(ph)
 #define rect_f if (!outdoors) (rect_f)     // as pedras em volta da lenha
 #include "../../src/scene.c"
 #undef rect_f
+#undef zabumba
+#undef sanfona
 #undef sky
 #undef ground
 #undef yard
@@ -319,9 +329,11 @@ static int hit_len(int who) {
 	return who < 0 ? 0 : who < 6 ? tic_len[gest[who]] : who < NBAND ? act_len[RODOPIO] : 160;
 }
 // Cada um do seu jeito, com os gestos que a banda já tem; enquanto dura, a pessoa toca de verdade
+static void show_pose(int i);
 static void cue(int who) {
 	if (who < 0) return;
 	cur = who; from = np; calm = S;
+	show_pose(who);
 	swap(who);
 	ember_tint = tint; ember_fall = fall;
 	if (whose(who) >= 0) live(whose(who));
@@ -357,6 +369,7 @@ static void leave(const MATRIX *m) {
 	}
 	cur = -1;
 }
+#include "numeros.c"
 void saci(int x, int y, int z, int yaw, int wave) { cur = SACI; from = np; saci_body(x, y, z, yaw, wave); }
 
 static int body(int p) { return pr[p].kind && !(pr[p].flags & (F_ADD | F_HALF)); }      // cordas e clarões não contam
@@ -452,6 +465,7 @@ void poke(int who, int near) {
 void width(int w) { view_w = w < 683 ? 683 : w > 1000 ? 1000 : w; }          // antes de init; sem isso, 16:9
 void init(void) {
 	gfx_upload_pak(pak); scene_reset(0);
+	show_reset();
 	was = now = want_at = alone; way = STROLL; bolt[0].t = bolt[1].t = -1;
 	for (int n = 0; n < SPR_COUNT; n++) of[n] = -1;
 	for (int k = 0; k < SACI - NBAND; k++) for (int n = 0; n < kin[k].n; n++) of[kin[k].spr + n] = NBAND + k;
@@ -468,6 +482,7 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	gfx_begin();
 	swap_step();
 	duo_step(menu);
+	show_step(&s);
 	scene_draw(&s);
 	lone_mic();
 	duo_draw();

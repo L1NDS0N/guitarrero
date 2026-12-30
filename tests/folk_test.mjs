@@ -91,6 +91,40 @@ for (let k = 0; k < 60000 && seen.size < 18; k++) {
 }
 assert(seen.size >= 16 && seen.has(25) && seen.has(22), `só apareceram ${[...seen].map(w => names[w])}`);
 
+// Os números da turma (shared/cena/numeros.c): na virada do compasso, sem tranco, um de cada vez, e só com a música tocando
+const head = (o, w) => new Int16Array(o.c.memory.buffer, o.c.crowns() + w * 6, 3).slice(), step3 = (p, q) => Math.hypot(...p.map((v, i) => v - q[i]));
+const SHOWS = ['fole', 'palmas', 'par'], BPM = 80, beatAt = k => k * 4096 * BPM / 3600;
+const play = (o, k, f = PLAY, mult = 4) => { o.c.draw(1, mult, Math.round(beatAt(k)) & 0xffffff, f, 0); return o.c.showing(); };
+{
+  const o = await yard(), count = { fole: 0, palmas: 0, par: 0, virada: 0 }, order = [];
+  let was = 0, last = null, most = 0;
+  for (let k = 0; k < 3600 * 12; k++) {
+    const s = play(o, k), bar = beatAt(k) / 16384, b = [2, 3, 5, 6, 7].map(w => head(o, w));
+    for (const [on, name] of [[(s & 3) && (s & 3) !== (was & 3), SHOWS[(s & 3) - 1]], [s & 4 && !(was & 4), 'virada']]) if (on) {
+      assert(bar % 1 < 0.02, `${name} começou no meio do compasso: ${bar}`);
+      count[name]++; if (name !== 'virada') order.push(name); else assert.strictEqual(Math.floor(bar) % 8, 7, 'a virada fecha a frase');
+    }
+    assert(!((s & 3) && (was & 3) && (s & 3) !== (was & 3)), 'um número emendou no outro');
+    if (last && (s | was)) most = Math.max(most, ...b.map((p, i) => step3(p, last[i])));
+    was = s; last = b;
+  }
+  assert(Object.values(count).every(n => n > 4) && order.every((n, i) => n !== order[i - 1]), `números em 12 min: ${JSON.stringify(count)} ${order}`);
+  assert(most > 5 && most < 30, `tranco de ${most} pontos num quadro`);
+  // O susto, o solo e o fim cortam o que estiver acontecendo, e a pessoa volta para o lugar dela sem salto
+  for (const [f, name] of [[PLAY | 2, 'susto'], [PLAY | 16, 'solo'], [PLAY | 128, 'solo vocal'], [8, 'fim'], [0, 'parada']]) for (const kind of [1, 2, 3]) {
+    const p = await yard();
+    let k = 0; while ((play(p, k++) & 3) !== kind) assert(k < 3600 * 12, 'não veio');
+    for (const end = k + 170; k < end; k++) play(p, k);
+    let left = 0, was = [3, 5, 6, 7].map(w => head(p, w)), jump = 0;
+    while (play(p, f & PLAY ? k++ : k, f, f === 8 ? 0 : 4) & 3) { const is = [3, 5, 6, 7].map(w => head(p, w)); jump = Math.max(jump, ...is.map((b, i) => step3(b, was[i]))); was = is; assert(++left < 420, `${name}: ${SHOWS[kind - 1]} não acabou`); }
+    assert(jump < 60, `${name}: ${SHOWS[kind - 1]} deu um salto de ${jump}`);
+  }
+  // Quem está no microfone não sai de lá para dançar nem larga o instrumento, e no menu não há número nenhum
+  const v = await yard(), n = await yard(); v.c.lead(4, 1);
+  for (let k = 0; k < 3600 * 4; k++) { const s = play(v, k) & 3; assert(s < 2, `a cantora está no microfone e veio ${SHOWS[s - 1]}`); assert.strictEqual(play(n, k, MENU), 0, 'número no menu'); }
+  console.log(`  ok   números da turma: em 12 min, ${Object.entries(count).map(([n, k]) => `${n} ${k}`).join(', ')}; a cabeça anda no máximo ${Math.round(most)} por quadro`);
+}
+
 // Roteiro para o Android: a mesma cena convertida tem de dar as mesmas caixas e os mesmos achados
 if (process.argv[2]) {
   const s = await yard(), out = [];
@@ -101,6 +135,12 @@ if (process.argv[2]) {
     if (op === 1) s.c.glow(who); if (op === 2) s.c.poke(who, near); if (op === 3) s.c.lead(who, near & 1);
     for (let i = 0; i < steps; i++) s.c.draw(2, 3, (k * 40 + i) * 200, MENU, 0);
     out.push([op, who, near, steps, x, y, s.c.who_at(x, y), s.c.list(), Array.from({ length: 26 }, (_, w) => s.box(w)[2] > 0 ? s.box(w).map(v => Math.round(v * 8)) : 0)]);
+  }
+  s.c.lead(0, 1);
+  for (let k = 0, all = 0; k < 120; k++) {                    // e quatro minutos de música, com os números da turma
+    for (let i = 0; i < 60; i++) { s.c.draw(2, 4, (k * 60 + i) * 182, PLAY, 0); all |= 1 << (s.c.showing() & 3); }
+    out.push([4, -1, 0, 60, 0, 0, s.c.who_at(0, 0), s.c.list(), Array.from({ length: 8 }, (_, w) => [...head(s, w)])]);
+    if (k === 119) assert((all & 14) === 14, `o roteiro não passou por todos: ${all}`);
   }
   fs.writeFileSync(process.argv[2], JSON.stringify(out));
 }

@@ -219,6 +219,13 @@ final class CrowdCheck {
         must(p.g.screen == Game.Screen.SEAT && p.snd.loaded == null, "sem a música, não há esteira: " + p.g.screen);
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "voltar sai da plateia: " + p.g.screen);
         p.g.net.inbox.add(seat); p.step(16); must(p.g.screen == Game.Screen.MENU, "resposta atrasada não reabre a folha");
+        for (boolean rail : new boolean[] {false, true}) {   // desistir antes de o servidor responder: pelo Voltar e pela barra
+            Check.plank(p, 1); p.typed = "fogo"; Check.on(p, "Assistir com o código"); must(p.g.told().startsWith("Procurando"), "procurar de novo: " + p.g.told());
+            if (rail) Check.on(p, "Jogo Rápido"); else p.g.key(Game.Key.BACK);
+            p.step(16); Game.Screen was = p.g.screen; must(was == (rail ? Game.Screen.SONGS : Game.Screen.MENU), "saiu das salas: " + was);
+            p.g.net.inbox.add(seat); p.step(16); p.step(16); must(p.g.screen == was, "a plateia abriu por cima de " + was + ": " + p.g.screen);
+            if (rail) { p.g.key(Game.Key.BACK); p.step(16); }
+        }
         p.g.close();
         System.out.println("  ok   plateia sem a música: avisa antes, só o placar");
     }

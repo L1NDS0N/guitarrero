@@ -965,11 +965,19 @@ final class Game implements Rules.Events {
     private void resume() {
         aim(true, () -> { clearInput(); enter.kind = Entrance.NONE; snd.start(pausedAt); screen = Screen.PLAY; });
     }
-    private void menu() { previa.turn(null, 0, 0, false); singing = tour = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); home.leaving = false; screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
+    private void menu() { stands.leave(""); previa.turn(null, 0, 0, false); singing = tour = false; stopFind(); job++; hand.stop(); feel.stop(); notice = ""; snd.stop(); home.leaving = false; screen = Screen.MENU; focus = mainAt; snd.ambience(true); }
     /** De volta à escolha da música: quem largou a espera continua no passo em que estava; quem veio de uma partida, nas capas. */
     private void again() { if (trial != null) { endTrial("Teste parado."); return; } boolean back = tour; int step = screen == Screen.LOADING ? steps.at : Steps.COVERS; menu(); if (back) { campanha.open(); return; } songs(); steps.start(step); }
     /** Toca uma da campanha: o resultado, o Sair e o Voltar levam de volta a ela. */
-    void tour(Library.Song s) { song = s; tab = ""; tour = true; begin(); }
+    void tour(Library.Song s) { song = s; tab = ""; tour = true; onTour(); }
+    /** Toca song na campanha. A cena da história que espera ali passa antes, e pular leva direto à música. Com ela completa, a história segue só por convite. */
+    private void onTour() {
+        List<String> l = campanha.list();
+        int k = auto || campanha.done() ? -1 : story.before(l.size(), l.indexOf(song.id));
+        if (k < 0) { begin(); return; }
+        final Screen from = screen;
+        story.play(k, () -> { screen = from; begin(); });
+    }
     void level(int d) { set("diff", diff = d); }
     /** A que vem depois da que acabou: na campanha, a próxima dela, se já abriu; fora, a próxima da lista. */
     private Library.Song next() {
@@ -980,15 +988,16 @@ final class Game implements Rules.Events {
         return id == null ? null : song(id);
     }
     /** Fica tudo como estava: instrumento, dificuldade, cordas e velocidade. Só o instrumento é de cada música, e aqui passa de uma para a outra. */
+    private static boolean gap(int[] notes) { for (int n : notes) if (n == 0) return true; return false; }
     private void playNext() {
         final String id = ahead.id, part = song.playing();
         final Studio.Item x = lib.mine(ahead) ? studio.find(id) : null;
-        if (!singing && x != null && !part.equals(x.part) && x.has(part) && x.others.get(part).notes[diff] > 0 && !redo.on(x)) change(() -> studio.use(x, part));      // vazio nesta dificuldade: fica o instrumento dela
+        if (!singing && x != null && !part.equals(x.part) && x.has(part) && x.others.get(part).notes[diff] > 0 && !(tour && gap(x.others.get(part).notes)) && !redo.on(x)) change(() -> studio.use(x, part));      // vazio nesta dificuldade, ou em qualquer uma na campanha, que a tiraria da lista: fica o instrumento dela
         else if (!singing && x == null && ahead.parts.containsKey(part) && ahead.parts.get(part)[diff] > 0) turn(ahead, part);
         screen = Screen.MENU;                               // no resultado, a lista não se refaz
         if (stale) reload();
         song = song(id);
-        begin(singing);
+        if (tour) onTour(); else begin(singing);
     }
     private String begun = "";                              // o instrumento que o servidor confirmou nesta partida: um de antes disso não responde, e o placar do baixo não vai parar no ranking da guitarra
     /** Pedido ao servidor sobre uma música. Guitarra vai sem part, como antes de haver outro. */
@@ -1065,7 +1074,9 @@ final class Game implements Rules.Events {
         if (rules.failed()) { snd.fx("gameover", 1, 0.9f); goAt = frameT + 1000; }   // depois da tranca: "taca o pau, doido!"
         clearInput();
         screen = Screen.END;
-        final int scene = rules.failed() || auto ? -1 : story.win();      // a música vencida abre a cena seguinte, ou chama para a primeira (#168)
+        boolean mid = won && !had;
+        int opened = rules.failed() || auto ? -1 : mid ? story.win(campanha.list().size(), campanha.at()) : story.win(0, 0);
+        final int scene = mid && ahead != null ? -1 : opened;     // no meio da campanha a cena passa antes da próxima música; fora dali, a música vencida abre a cena seguinte, ou chama para a primeira (#168)
         if (scene >= 0) tips.ask("treino", story.T.optString(scene == 0 ? "invite" : "news"), scene == 0 ? story.T.optString("about") : story.name(scene), story.T.optString("watch"), story.T.optString("later"), () -> story.play(scene, () -> back(Screen.END)));
         final JSONObject help = auto || scene >= 0 ? null : drills.advise(rules);
         if (help != null) tips.ask("treino", help.optString("stuck"), drills.T.optString("invite"), drills.T.optString("try"), drills.T.optString("later"), () -> drills.open(Screen.END, help.optString("id")));
@@ -1534,7 +1545,7 @@ final class Game implements Rules.Events {
         l.add(new Home.Place("Ranking", "Quem tá rocheda em cada música", null, "coroa", this::openRank));
         l.add(new Home.Place(lessons.optString(0), lessons.optString(1), null, "cordel", () -> drills.open(Screen.MENU)));
         l.add(new Home.Place("Opções", "Letra, acordes, cordas e som", null, null, this::openOptions));
-        for (int i = 0; i < l.size(); i++) { final int k = i; final Runnable go = l.get(i).go; l.get(i).go = () -> { mainAt = k; go.run(); }; }
+        for (int i = 0; i < l.size(); i++) { final int k = i; final Runnable go = l.get(i).go; l.get(i).go = () -> { mainAt = k; stands.leave(""); go.run(); }; }       // quem sai desiste da plateia que ainda não respondeu
         return l;
     }
     private void drawMenu() {

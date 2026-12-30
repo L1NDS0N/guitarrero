@@ -98,7 +98,8 @@ final class PedalCheck {
         }
         System.out.println("  ok   pedaleira: a tela, deitada e em pé");
     }
-    private static void press(Check.Phone p, String name) { press(p, name, 0); }
+    static boolean has(Check.Phone p, String name) { try { for (Object b : (List<?>) field(p.g, "buttons")) if (name.equals(field(b, "text"))) return true; } catch (ReflectiveOperationException e) { throw new AssertionError(e); } return false; }
+    static void press(Check.Phone p, String name) { press(p, name, 0); }
     private static void press(Check.Phone p, String name, int nth) {
         try {
             for (Object b : (List<?>) field(p.g, "buttons")) if (name.equals(field(b, "text")) && nth-- == 0) {

@@ -871,8 +871,8 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 @media (max-height: 520px) and (min-width: 600px) {
   #treino.lista { padding-block: 4px; gap: 4px; }
   #treino.lista h2 { font-size: 1.4rem; }
-  .aulas { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 5px; }
-  .aulas button { min-height: 66px; padding: 3px 8px; }
+  .aulas { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 5px; }
+  .aulas button { min-height: 66px; padding: 3px 7px; }
   #treino.lista > .principal { position: absolute; right: 18px; top: 4px; min-width: 0; min-height: 40px; }
 }
 @media (min-aspect-ratio: 3/2) { .folheto .outra { width: 100%; font-size: calc(var(--u) * 16); grid-area: auto !important; } #fim { --folha: 600px; } }
@@ -922,4 +922,42 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 @media (max-aspect-ratio: 440/782) {                           /* em pé e comprido: o cordel fica inteiro acima de Pitoco, e o nome da cena, no escuro */
   [data-em-pe] .folheto-verso { left: calc(50% - var(--u) * 165); width: calc(var(--u) * 330); font-size: calc(var(--u) * 21); }
   [data-em-pe] #cena h2:not([hidden]) { display: block; position: absolute; inset: calc((100dvh - var(--u) * 686) / 2 + var(--u) * 40) 8px auto; margin: 0; translate: 0 -50%; text-align: center; font: 400 calc(var(--u) * 28)/1.1 Sancreek; color: var(--cal); }
+}
+/* Campanha (campanhaview.js): a informação no papel, as músicas direto no escuro; na medida do jogo (360 de alto) e, em pé, uma coisa embaixo da outra */
+#campanha { --k: min(100dvh / 360, 100vw / 640, 2px); position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, calc(var(--k) * 520)) calc(var(--k) * 236); justify-content: center; gap: calc(var(--k) * 9) calc(var(--k) * 14); font-size: calc(var(--k) * 15); line-height: 1.2;
+  padding: calc(var(--k) * 9) max(calc(var(--k) * 10), env(safe-area-inset-right)) calc(var(--k) * 9) max(calc(var(--k) * 10), env(safe-area-inset-left)); background: rgba(5, 4, 12, .5); }
+#campanha[hidden] { display: none; }
+#campanha header { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(var(--k) * 14); }
+#campanha h2 { flex: 1; margin: 0; font: 400 calc(var(--k) * 27)/1 Sancreek, Georgia, serif; color: var(--brasa); text-shadow: 0 2px 2px #000; }
+#campanha .musicas { grid-area: 2 / 1; }
+#campanha button { font-size: calc(var(--k) * 15); min-height: max(48px, var(--k) * 42); padding: 0 calc(var(--k) * 13); }
+#campanha .principal { font-size: calc(var(--k) * 24); min-height: max(48px, var(--k) * 50); margin-top: auto; }
+#campanha .principal:disabled { opacity: 1; color: #544634; background: #c4b69a; border-color: #544634; }
+#campanha .papel { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(var(--k) * 9); padding: calc(var(--k) * 8) calc(var(--k) * 10); border-width: calc(var(--k) * 12) calc(var(--k) * 9); border-image-width: calc(var(--k) * 12) calc(var(--k) * 9); }
+#campanha h3 { font-size: calc(var(--k) * 22); text-wrap: balance; }
+#campanha p { margin: 0; }
+#campanha .falta { font-size: calc(var(--k) * 18); color: #96221a; }
+#campanha .qual { font-size: calc(var(--k) * 18); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#campanha .opcoes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+#campanha .opcoes button { padding: 0; font-size: calc(var(--k) * 14); }
+#campanha .opcoes button + button { margin-left: -2px; }
+.musicas { min-height: 0; margin: 0; padding: 3px; list-style: none; overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: calc(var(--k) * 6); }
+.musicas button { display: flex; align-items: center; gap: calc(var(--k) * 11); width: 100%; min-height: max(48px, var(--k) * 49) !important; padding: 0 calc(var(--k) * 12) !important; text-align: left; color: var(--cal); background: rgba(13, 10, 22, .88); border: 0; border-radius: calc(var(--k) * 6); box-shadow: none; }
+.musicas button:hover { background: rgba(52, 28, 34, .92); }
+.musicas button:is([aria-current=true], [aria-pressed=true]) { background: #be2a16; }
+.musicas button:disabled { opacity: 1; color: #b3a588; background: rgba(13, 10, 22, .88); }
+.musicas b { flex: none; display: grid; place-items: center; width: calc(var(--k) * 29); aspect-ratio: 1; border: 2px solid currentColor; border-radius: 50%; font-weight: 400; }
+.musicas span { flex: 1; min-width: 0; }
+.musicas :is(strong, small) { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.musicas strong { font-size: calc(var(--k) * 17); }
+.musicas small { font-size: calc(var(--k) * 13); }
+.musicas button:not([aria-current=true], [aria-pressed=true]) small { opacity: .85; }
+.musicas i { flex: none; font-style: normal; }
+.musicas i[role=img] { color: #ffc24a; letter-spacing: 1px; font-size: calc(var(--k) * 17); }
+.musicas .vazia { padding: calc(var(--k) * 30) 0; text-align: center; }
+@media (max-aspect-ratio: 1/1) {
+  #campanha { --k: min(100vw / 372, 100dvh / 640, 2px); grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+  #campanha header { flex-wrap: wrap; gap: calc(var(--k) * 8); }
+  #campanha header button:last-child { width: 100%; }
+  #campanha .musicas { grid-area: auto; }
 }

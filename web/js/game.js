@@ -1,7 +1,7 @@
 // Regras da partida, iguais às do PS1 (src/play.c). Sem DOM: roda também no Node, nos testes.
-import { AIM, thumbs, glides, ties, source, sideOf, HAMMER, PULL } from './thumbs.js';
+import { AIM, thumbs, glides, ties, source, sideOf, spin, HAMMER, PULL } from './thumbs.js';
 import * as ev from './tape.js';
-import { orbit } from './moons.js';
+import { orbit, wayOf } from './moons.js';
 import { pieces, hands } from './kit.js';
 export const WINDOW = 110, ROCK_MAX = 1000, SP_MAX = 4096, SP_MIN = 2048;
 const PLUCK = 1, LIMP = 2, SNAP = 3, BIG = 30;                // cordas (strings.js); sequência que arrebenta a corda ao acabar
@@ -41,11 +41,11 @@ export class Play {
     const moves = chart.moves ?? null;                      // o que a mão do guitarrista faz, ou null nas notas de antes
     if (touch) thumbs(this.notes, lanes, diff, { ...touch, moves });        // touch: { split, easy, flat, pins, moons, slide, tie, air }, só para quem toca na tela ou, com air, com gestos na frente da câmera
     if (touch?.air) for (const n of this.notes) { delete n.pull; delete n.soft; }      // no ar não se arrasta: cada mão belisca um dedo e pronto
-    if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes, moves);
+    if (touch?.moons && touch.split && diff > 1) orbit(this.notes, chart.beats, chart.bars, lanes, diff, chart.climax ?? null);
     this.stick = this.bare = false;                          // sala com setas: stick, aponta com o manche; bare, teclado e MIDI, em que a seta não pede nada
     if (touch?.split && !touch.air && !touch.fair && diff > 1) { if (touch.slide !== false) glides(this.notes, lanes, moves); if (touch.tie !== false) ties(this.notes, lanes, moves); }      // slide e tie: a pessoa pode desligar. fair: sala com ou sem setas, nada que só o toque tenha
     this.glide = null;                                       // chegada do slide, ou segunda nota da ligada, que está na mão
-    this.armed = null; this.swiped = Array(12).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
+    this.armed = null; this.swiped = Array(16).fill(0); this.pulled = this.bigAt = -1e9;        // bigAt: último acerto de 3 notas ou mais
     Object.assign(this, { diff, lanes, auto, mode, late, on, swing: 0, powers: [], breu: 0, susto: 0, dead: -1, deadHits: 0, first: 0, combo: 0, chain: 0, level: 0, doubled: -1e9, best: 0, hits: 0, misses: 0, score: 0, frac: 0,
       rock: ROCK_MAX / 2, sp: 0, spOn: false, phraseOk: true, now: 0, missFlash: 0, slipFlash: 0, gone: [], spFlash: 0, held: 0, warned: false });
     this.tape = null; this.again = false;                   // tape: quem anota os eventos para a plateia (tape.js); again: esta é a partida refeita por eles
@@ -131,10 +131,10 @@ export class Play {
     if (!n) return;
     let down = 0;
     for (let l = 0; l < this.lanes; l++) if (this.held >> l & 1) down |= 1 << sideOf(l, this.lanes);
-    if (n.moon) {                                            // a volta em torno do botão: sem ela, ou soltando antes, a nota se perde
-      const s = sideOf(31 - Math.clz32(n.mask), this.lanes);
-      if (this.swiped[8 + s * 2 + n.moon - 1]) { this.armed = null; this.pulled = now; this.swiped.fill(0); this.#late(n); }
-      else if (!(down >> s & 1) || now > n.till) { this.armed = null; this.swiped.fill(0); this.#slip(n); }
+    if (n.moon) {                                            // a volta em torno do botão, para o lado da lua: sem ela, ou soltando antes, a nota se perde. Nas duplas, cada polegar dá a sua
+      const left = [0, 1].filter(s => n.turn[s] && !this.swiped[(wayOf(n.turn[s]) > 0 ? 8 : 12) + s * 2 + n.moon - 1]);
+      if (!left.length) { this.armed = null; this.pulled = now; this.swiped.fill(0); this.#late(n); }
+      else if (left.some(s => !(down >> s & 1)) || now > n.till) { this.armed = null; this.swiped.fill(0); this.#slip(n); }
       return;
     }
     const did = (d, s) => this.swiped[s * 4 + d - 1] > 0;       // para o lado certo, depois de apertar
@@ -221,7 +221,7 @@ export class Play {
       for (let i = this.first; i < N.length && N[i].ms <= now; i++) if (!N[i].st && (N[i] !== this.glide || N[i].tie === HAMMER)) down |= N[i].mask;
       this.hold.forEach((h, l) => { if (h) held |= 1 << l; });
       held |= down;
-      if (this.armed) swipes = 4095;
+      if (this.armed) swipes = 4095 | spin(0, 15) | spin(1, 15);
       const g = this.glide, due = g && now >= g.ms;
       if (g) held |= g.from.mask;
       if (due && g.tie === PULL) held &= ~(1 << source(g)); else if (due && !g.tie) swipes |= g.mask << 12;
@@ -234,9 +234,9 @@ export class Play {
       down &= ~bit; held &= ~bit;
     }
     this.held = held;
-    for (let l = 0; l < this.lanes; l++) if (down >> l & 1) { this.fresh[l] = now; const s = sideOf(l, this.lanes); this.swiped.fill(0, s * 4, s * 4 + 4).fill(0, 8 + s * 2, 10 + s * 2); }      // o arrasto de antes não serve
+    for (let l = 0; l < this.lanes; l++) if (down >> l & 1) { this.fresh[l] = now; const s = sideOf(l, this.lanes); this.swiped.fill(0, s * 4, s * 4 + 4).fill(0, 8 + s * 2, 10 + s * 2).fill(0, 12 + s * 2, 14 + s * 2); }      // o arrasto de antes não serve
 
-    for (let k = 0; k < 12; k++) if (swipes >> k & 1) this.swiped[k] = 1;
+    for (let k = 0; k < 16; k++) if (swipes >> (k < 12 ? k : k + 6) & 1) this.swiped[k] = 1;      // as voltas ao contrário vêm depois dos bits do slide (spin)
     this.#carry(now, held, down, swipes);
 
     let covered = 0;
@@ -326,4 +326,4 @@ export class Play {
     while (this.first < this.notes.length && this.notes[this.first].st) this.first++;
   }
 }
-export { HOPO, SP };
+export { HOPO, SP, SP_MS };

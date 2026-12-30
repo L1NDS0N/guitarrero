@@ -1855,7 +1855,7 @@ const cases = {
     await p.tap('#abrir-historia'); assert.strictEqual(await now(p), 'historia'); assert.deepStrictEqual(await tidy(p, '#historia'), [], 'lista'); await shot(p, 'historia-lista');
     assert.strictEqual(await p.locator('.cenas button:not(:disabled)').count(), 1, 'só a primeira cena'); await p.tap('[data-cena=calcada]'); await ready(p);
     await p.waitForTimeout(1500); await shot(p, 'historia-verso'); assert.deepStrictEqual(await tidy(p, '#cena'), [], 'verso');
-    await p.tap('#cena .principal'); assert(await p.evaluate(() => !guitarrero.historia.causo.typing) && await at(p) === 0, 'o primeiro toque completa a fala'); await p.tap('#cena .principal'); assert.strictEqual(await at(p), 1);
+    await go(p, 0, 0); await p.tap('#cena .principal'); assert(await p.evaluate(() => !guitarrero.historia.causo.typing) && await at(p) === 0, 'o primeiro toque completa a fala'); await p.tap('#cena .principal'); assert.strictEqual(await at(p), 1);
     await p.tap('#cena .antes'); assert.strictEqual(await at(p), 0); await p.tap('#cena .pula'); assert.strictEqual(await now(p), 'historia'); assert.strictEqual(await kept(p), 1, 'a cena vista fica guardada');
     assert.match(await p.textContent('[data-cena=ensaio]'), /Vença uma música/); await p.tap('#historia .volta'); assert.strictEqual(await now(p), 'menu');
     await begin(p, 'Coco do Lobisomem', 'Fácil', 4); await p.waitForSelector('#fim .folheto', { timeout: 30000 }); assert.match(await p.textContent('#fim .folheto'), /Abriu uma cena/); await shot(p, 'historia-convite');
@@ -1865,10 +1865,10 @@ const cases = {
     await shot(u, 'historia-em-pe-menu'); await u.tap('#abrir-historia'); await shot(u, 'historia-em-pe-lista'); assert.deepStrictEqual(await tidy(u, '#historia'), [], 'lista em pé');
     for (const [k, n] of [[0, 0], [1, 4], [4, 9]]) { await go(u, k, n); await shot(u, `historia-em-pe-${k + 1}`); assert.deepStrictEqual(await tidy(u, '#cena'), [], `em pé, cena ${k + 1}`); }
     const c = await open('', { kept: { ...SEEN, causo: 2 }, before: q => q.addInitScript(() => { window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]; }) });
-    const pad = async i => { for (const on of [true, false]) { await c.evaluate(([i, on]) => { pad.buttons[i].pressed = on; }, [i, on]); await c.waitForTimeout(120); } };
+    const pad = async i => { for (const on of [true, false]) { await c.evaluate(([i, on]) => { pad.buttons[i].pressed = on; }, [i, on]); await c.waitForTimeout(250); } };
     await c.click('#abrir-historia'); await shot(c, 'historia-computador'); await c.keyboard.press('Enter'); assert.strictEqual(await now(c), 'cena', 'o foco já está na cena nova'); await ready(c);
     await c.keyboard.press('ArrowRight'); await c.keyboard.press('ArrowRight'); assert.strictEqual(await at(c), 1); await c.keyboard.press('ArrowLeft'); assert.strictEqual(await at(c), 0); await c.keyboard.press('Escape'); assert.strictEqual(await now(c), 'historia');
-    await pad(14); await pad(0); assert.strictEqual(await now(c), 'cena'); await ready(c); await pad(0); await pad(0); assert.strictEqual(await at(c), 1); await pad(14); assert.strictEqual(await at(c), 0); await pad(1); await pad(1); assert.strictEqual(await now(c), 'menu');
+    await pad(15); await pad(0); assert.strictEqual(await now(c), 'cena'); await ready(c); await pad(0); await pad(0); assert.strictEqual(await at(c), 1); await pad(14); assert.strictEqual(await at(c), 0); await pad(1); await pad(1); assert.strictEqual(await now(c), 'menu');
     const f = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, before: q => q.route('**/assets/causo/bonecos.webp', r => r.abort()) });
     await f.evaluate(() => guitarrero.historia.play(0)); await f.waitForSelector('#cena .longo'); await shot(f, 'historia-sem-desenho'); assert.deepStrictEqual(await tidy(f, '#cena'), [], 'sem desenho');
     await f.tap('#cena .longo'); await f.tap('#cena .principal'); await f.tap('#cena .principal'); assert.strictEqual(await at(f), 1, 'a história segue só com o texto'); await shot(f, 'historia-so-texto');

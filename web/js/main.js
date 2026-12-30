@@ -1591,7 +1591,7 @@ function setupHistoria(texts, dolls) {
   historia = new Historia({ T: texts, dolls, opt, store, show, calm: () => opt.calm });
   const b = node('button', texts.open);
   b.type = 'button'; b.id = 'abrir-historia'; b.onclick = () => historia.open();
-  $('#canto').append(b);
+  $('#abrir-quintal').before(b);                            // o Quintal segue colado no menu, a uma seta de distância
 }
 
 /** O rosto e o nome no canto do menu: abrem a página da pessoa. */

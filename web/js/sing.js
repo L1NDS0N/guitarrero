@@ -69,6 +69,13 @@ export class Sing {
     if (play.spOn && play.sp <= 0) out.push(t, DARK, 0);
     play.replay(t, [...out, t, -1, 0], 0);                  // -1: só faz o tempo andar
   }
+  /** Cantoria: ninguém julga. Cada trecho acende com a hora, e a partida só anda. */
+  guide(now, play) {
+    const l = this.notes, t = Math.floor(now);
+    for (let k = this.i; k < l.length && l[k].ms < now; k++) l[k].lit = [[l[k].ms, Math.min(l[k].end, now)]];
+    while (this.i < l.length && l[this.i].end <= now) this.i++;
+    play.replay(t, [t, -1, 0], 0);
+  }
   /** Canta sozinho, na nota: o robô. */
   robot(now) { for (let ms = Math.max(this.heard + 10, now - 200); ms <= now; ms += 10) { this.hear(ms, this.notes.find(n => n.end > ms)?.tall || 60, -20); } }
 }

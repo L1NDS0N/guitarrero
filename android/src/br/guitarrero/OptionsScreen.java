@@ -21,6 +21,7 @@ final class OptionsScreen {
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
         {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
         {"theme", "Música do menu", "A viola e o violão que tocam no menu. Na partida eles se calam."},
+        {"cam", "Câmera do quintal", "Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
         {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
         {"skins", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."},
@@ -76,6 +77,7 @@ final class OptionsScreen {
             case "lean": o.flips = o.on = true; o.now = Game.SLACK[g.tilt.lithe]; o.verb = "Trocar"; o.go = g::ease; break;
             case "theme": o.flips = true; o.now = Game.LOUD[g.theme]; o.on = g.theme > 0; o.verb = "Trocar"; o.go = g::nextTheme; break;
             case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place] + (g.yard.waiting() ? ", baixando" : ""); o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
+            case "cam": o.flips = true; o.now = Lens.CAMS[g.cam]; o.on = g.cam > 0; o.verb = "Trocar"; o.go = g::nextCam; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
             case "graficos": o.flips = o.on = true; o.now = g.graphics() < 0 ? "Automático" : Game.GRAPHICS[g.graphics()][0]; o.verb = "Trocar"; o.go = g::nextGraphics;
                 o.help = g.graphics() < 0 ? "O jogo escolhe conforme o aparelho. Agora: " + Game.GRAPHICS[g.host.detail()][0] + "." : Game.GRAPHICS[g.graphics()][1] + "."; break;

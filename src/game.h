@@ -46,6 +46,7 @@ enum { BOSS_NONE, BOSS_LOBO, BOSS_MULA };
 
 typedef struct {               // o que as telas pedem para a partida
 	int mode, diff[2];
+	int bass;                  // Jogo Rápido: quem joga sozinho toca o baixo
 	int cpu2;                  // jogador 2 controlado pela CPU
 	int boss;                  // BOSS_*: quem aparece no centro da Batalha
 	int merge;                 // os dois controles tocam o braço 1 (duelo final da dupla)

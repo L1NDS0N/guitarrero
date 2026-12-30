@@ -14,6 +14,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['rever', 'Ver a apresentação de novo', 'As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde.'],
   ['place', 'Cenário', 'O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões.'],
   ['theme', 'Música do menu', 'A viola e o violão que tocam no menu. Na partida eles se calam.'],
+  ['cam', 'Câmera do quintal', 'Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada.'],
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
   ['pedals', 'Pedaleira', 'Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem.'],
   ['skins', 'Meus botões', 'Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando.'],
@@ -38,7 +39,7 @@ export const PICTURES = ['split', 'arrow', 'rever', 'bar', 'lyrics', 'chords', '
 
 const $ = s => document.querySelector(s);
 const PHONE = ['pads', 'bells', 'about'];
-const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'shake', 'lean', 'rival', 'place', 'graficos'], CLASS = { hand: 'abrir-mao', eye: 'abrir-olhar', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', cam: 'op-camera', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'shake', 'lean', 'rival', 'place', 'cam', 'graficos'], CLASS = { hand: 'abrir-mao', eye: 'abrir-olhar', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {

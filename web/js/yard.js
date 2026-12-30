@@ -139,7 +139,7 @@ function widen(w) {
   image = new ImageData(new Uint8ClampedArray(cena.memory.buffer, cena.out_at(), w * SH * 4), w, SH);
 }
 
-// s: {beat, mult, star, scared, menu, fail, solo, sing, lead, voice, lamp, near, fire}; voice: a abertura da boca (gape em acts.js); near: o quanto a câmera chega perto (lens.js); fire: a cor que as luas dão à fogueira (moons.js)
+// s: {beat, mult, star, scared, menu, fail, solo, sing, lead, voice, lamp, near, fire}; voice: a abertura da boca (gape em acts.js); near e gaze: o quanto a câmera chega perto, e de quê (lens.js); fire: a cor que as luas dão à fogueira (moons.js)
 export function drawYard(c, t, s) {
   owed = Math.min(6, owed + Math.max(0, t - last) / TICK);
   last = t;
@@ -149,7 +149,7 @@ export function drawYard(c, t, s) {
   if (owed >= every - 0.2) {
     const dt = Math.max(1, Math.round(owed)), t0 = performance.now();
     owed -= dt;
-    cena.closeup(4096 + (s.near ?? 0)); cena.flame(s.fire ?? 0);
+    cena.closeup(4096 + (s.near ?? 0)); cena.gaze(s.gaze ?? 0); cena.flame(s.fire ?? 0);
     cena.draw(dt, s.fail ? 0 : s.mult, Math.round(s.beat * 4096) & 0xffffff, !!s.star | !!s.scared << 1 | !s.menu << 2 | !!s.fail << 3 | !!s.solo << 4 | !!s.sing << 5 | !!s.menu << 6 | !!s.lead << 7 | (s.voice ?? -1) + 1 << 8, s.lamp ?? 0);
     if (gl) {
       main.n = cena.list(); main.fair = cena.fair();         // as primeiras figuras são da folha da Feira

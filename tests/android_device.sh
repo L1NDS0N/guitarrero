@@ -180,6 +180,18 @@ if espera '^AVISO Versão nova baixada' 40; then
 else no "atualização fora da tela: sem aviso"; adb logcat -d -v raw -s Guitarrero:V | grep -E 'INSTALAR|AVISO|ERRO' | tail -5; fi
 painel collapse; adb shell input keyevent BACK; sleep 1; caiu 'atualização fora da tela'
 
+# Aviso com o jogo fechado (#172): a hora marcada acorda o jogo, que avisa, e o toque leva à tela certa. De noite ele se cala: o aparelho passa a um fuso em que é meio-dia
+adb logcat -c; adb shell am force-stop $P; FUSO=$(adb shell getprop persist.sys.timezone | tr -d '\r'); h=$((10#$(date -u +%H) - 12))
+adb shell service call alarm 3 s16 "$([ $h = 0 ] && echo Etc/GMT || printf 'Etc/GMT%+d' $h)" >/dev/null; sleep 2
+adb shell am start -n $P/.MainActivity --ei sino 12 >/dev/null; sleep 5; adb shell input keyevent HOME; sleep 1
+adb shell dumpsys alarm | tr -d '\r' | grep -E "$P/.Bell|$P.*Bell" >/dev/null && ok "avisos: hora marcada no Android" || { no "avisos: nenhuma hora marcada"; adb shell dumpsys alarm | grep -i guitarrero | head -5; }
+adb shell am kill $P                                      # sai da memória, e a hora marcada continua valendo
+if espera '^AVISO Teste do sino' 90; then
+  painel expand-notifications; foto avisos; aperta 'Teste do sino'; sleep 6; foto avisos-volta
+  adb shell dumpsys activity activities | tr -d '\r' | grep -iE "resumed.*$P" >/dev/null && ok "avisos: tocou com o jogo fechado, e o toque abre o jogo" || no "avisos: o toque não abriu o jogo"
+else no "avisos: a hora passou e nada tocou"; adb logcat -d -v time | grep -E 'SINO|AVISO|Bell' | tail -8; fi
+painel collapse; caiu 'avisos'; adb shell service call alarm 3 s16 "${FUSO:-GMT}" >/dev/null
+
 MARCA='^PLAY na-gruta'
 adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; foto menu
 read -r W H < <(adb shell wm size | tail -1 | tr -d '\r' | sed -E 's/.*: ([0-9]+)x([0-9]+)/\1 \2/')

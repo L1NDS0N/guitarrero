@@ -136,6 +136,7 @@ public final class Check {
         public void pick(Game.Picked to) { for (Object[] f : files) to.got((File) f[0], (String) f[1], (String) f[2], (String) f[3]); }
         final Burn.Place disc = place; public Burn.Place place() { return disc; }
         volatile boolean holdPcm;                             // segura o disco de PS1 no meio de uma música
+        volatile boolean held;                                // e já chegou nela
         volatile boolean hold;                                // segura a conversão no começo, para o teste agir durante ela
         volatile boolean offline;                             // sem internet para baixar o separador
         final List<String> heard = new ArrayList<>();
@@ -178,7 +179,7 @@ public final class Check {
             }
             public void pcm(File f, Library.Progress p, Studio.Pcm to) throws IOException, Transcriber.Refused { while (holdPcm) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); } DiscCheck.pcm(f, p, to); }
             public Transcriber.Mono decode(File f, Library.Progress p) throws IOException, Transcriber.Refused {
-            while (hold) try { Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
+            while (hold) try { held = true; Thread.sleep(5); } catch (InterruptedException e) { throw new IOException(e); }
             byte[] b = Files.readAllBytes(f.toPath());
             if (b.length < 1000) throw new Transcriber.Refused("O aparelho não abriu este arquivo.");
             short[] s = new short[b.length / 2], st = new short[s.length * 4];
@@ -212,6 +213,11 @@ public final class Check {
         public String install(File f) { try { installed = Files.readAllBytes(f.toPath()); } catch (IOException e) { throw new RuntimeException(e); } f.delete(); return refuse; }
         final List<String> logs = new ArrayList<>(); String copied = "";
         final List<Job> jobs = new java.util.concurrent.CopyOnWriteArrayList<>(); final List<String> told = new java.util.concurrent.CopyOnWriteArrayList<>();      // o que Away mostraria com o jogo fora da tela
+        long ring; boolean may = true; int asked;            // a hora marcada para o próximo aviso, a licença e quantas vezes foi pedida
+        public void ring(long at) { ring = at; }
+        public boolean mayTell() { return may; }
+        public void askTell() { asked++; }
+        public void tell(String to, String title, String text) { told.add(title + " | " + text); }
         public void begin(Job j) { must(!jobs.contains(j), "o mesmo trabalho duas vezes"); jobs.add(j); }
         public void end(Job j, String title, String text) { must(jobs.contains(j), "acabou sem começar"); told.add(title == null ? "" : title + " | " + text); jobs.remove(j); }
         public void log(String s) { logs.add(s); }
@@ -1853,6 +1859,7 @@ public final class Check {
                 case "contaweb": CloudCheck.phone(a[3], a[4]); break;
                 case "download": download(); update(); nets(); break;
                 case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
+                case "avisos": NoticeCheck.run(); break;
                 case "fila": QueueCheck.run(new File(a[3]).getParentFile()); break;
                 case "memes": MemesCheck.rules(new File(new File(a[3]).getParentFile(), "memes.json")); MemesCheck.screens(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;

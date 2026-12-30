@@ -712,7 +712,9 @@ const cases = {
   async manobras() {                                        // controle de manche: puxada e empurrão enchem a garrafa, a que passa não custa nada, e para cima no meio dela não é Star Power
     (await import('./moves_test.mjs')).check();
     const p = await open('', { viewport: { width: 640, height: 360 }, before: q => q.addInitScript(() => {
-      window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], keys: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+        // O jogo lê o controle uma vez por quadro: o aperto novo só vem depois de ele ler o botão solto, senão num computador lento um botão repetido parece seguro
+        get buttons() { for (const b of this.keys) { if (b.due && !b.pressed) { b.pressed = true; b.due = false; } else if (b.due || b.off) { b.pressed = false; b.off = false; } } return this.keys; } };
       navigator.getGamepads = () => [window.on ? pad : null];
     }) });
     const there = () => p.evaluate(() => !document.querySelector('[data-opt=moves]').closest('.ajuste').hidden);
@@ -727,8 +729,8 @@ const cases = {
       g.play.trick = n => { const was = g.play.sp; trick(n); filled.push(g.play.sp - was); };
       setInterval(() => {                                  // solta por um quadro inteiro: numa máquina cheia o jogo não veria 20 ms, e a nota repetida na mesma pista ficaria sem aperto
         const now = g.now(), m = g.moves, w = m.next, t = w ? now - w.n.ms : -1;
-        for (const n of g.play.notes) if (!done.has(n) && n.ms <= now) { done.add(n); for (let l = 0; l < 4; l++) if (n.mask >> l & 1) { const b = pad.buttons[[6, 4, 5, 7][l]], end = up[l] = n.ms + n.sus + 60; b.pressed = false; requestAnimationFrame(() => requestAnimationFrame(() => { b.pressed = up[l] === end; })); } }
-        up.forEach((end, l) => { if (end && now >= end + 20) { up[l] = 0; pad.buttons[[6, 4, 5, 7][l]].pressed = false; } });
+        for (const n of g.play.notes) if (!done.has(n) && n.ms <= now) { done.add(n); for (let l = 0; l < 4; l++) if (n.mask >> l & 1) { const b = pad.keys[[6, 4, 5, 7][l]]; up[l] = n.ms + n.sus + 60; b.due = true; b.off = false; } }
+        up.forEach((end, l) => { if (end && now >= end + 20) { up[l] = 0; pad.keys[[6, 4, 5, 7][l]].off = true; } });
         const go = w && m.i < 2 && t > 120 && t < 600 ? w.dir : 0;      // a terceira passa sem ninguém mexer no manche
         pad.axes = go ? m.i ? [0, 0, go * 0.7, -0.7] : [go * 0.7, -0.7, 0, 0] : [0, 0, 0, 0];      // na diagonal, para cima também
       }, 4);

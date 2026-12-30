@@ -594,6 +594,7 @@ const cases = {
       await p.waitForFunction(l => [...document.querySelectorAll('.mao-pinos span')].every((e, i) => e.classList.contains('aceso') === (i === l)), l, { timeout: 8000 }).catch(() => { throw new Error(`o dedo da pista ${l + 1} não acendeu só ela`); });
       if (l === 1) await shot(p, 'mao-ajuste');
     }
+    assert.strictEqual(await p.locator('.mao-pinos .feito').count(), 5, 'todo dedo que valeu fica marcado');
     await p.evaluate(() => { hand.want = () => [[0, 0, 1e9], [3, 0, 1e9]]; });      // as duas de uma vez: um dedo de cada mão
     await p.waitForFunction(() => { const m = guitarrero.maos; return m.hands.held === (1 << 2 | 1 << 3) && m.hands.side.every(s => s.points) && m.camera.eyes.every(e => e.rate > 0); }, null, { timeout: 8000 }).catch(() => { throw new Error('as duas mãos juntas não valeram'); });
     for (const [w, h, n] of [[844, 390, 'deitado'], [390, 844, 'em-pe']]) {
@@ -791,6 +792,49 @@ const cases = {
     await q.click('#abrir-musicas');
     for (const [tab, name] of [['quintal', 'Coco do Lobisomem'], ['outra', 'Caju']]) { await q.click(`#op-aba [data-v=${tab}]`); await q.click('#letras [data-v=C]'); assert.strictEqual(await chosen(), name); await q.click('#letras [data-v=B]'); }
     return [p, 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas'];
+  },
+  async 'sons do menu'() {                                  // #189: cada gesto toca o seu som, um só, com o dedo, o teclado e o mouse; na partida, nenhum; desligado, nada
+    const spy = q => q.addInitScript(() => { window.heard = []; window.loud = 0; const wire = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { if (to instanceof GainNode) this.gain4test = to; return wire.call(this, to, ...a); }; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const n = window.guitarrero?.navOf?.(this.buffer); if (n) { heard.push(n); loud = this.gain4test.gain.value; } return start.apply(this, a); }; });
+    const p = await open('?auto', { kept: { ...SEEN, sample: false }, before: spy }), names = [];
+    await p.mouse.click(4, 4); await p.waitForFunction(() => guitarrero.navOf?.ready());
+    const after = async (what, act, want) => {
+      await p.waitForTimeout(120); await p.evaluate(() => { heard.length = 0; }); await act(); await p.waitForTimeout(120);
+      const got = await p.evaluate(() => heard.map(n => n.replace(/\d$/, ''))); assert.deepStrictEqual(got, want ? [want] : [], `${what}: ${got}`); names.push(want);
+    };
+    await after('a seta passa de um a outro', () => p.keyboard.press('ArrowDown'), 'passa');
+    await p.evaluate(() => { window.held = 0; navigator.getGamepads = () => [{ index: 0, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!(window.held >> i & 1), value: window.held >> i & 1 })) }]; });
+    const pad = async k => { await p.evaluate(k => { held = 1 << k; }, k); await p.waitForTimeout(90); await p.evaluate(() => { held = 0; }); };
+    await pad(13);
+    await after('o controle passa de um a outro', () => pad(13), 'passa');
+    await after('abrir Opções', () => p.click('.abrir-opcoes'), 'abre');
+    await after('trocar de assunto', () => p.click('#assunto-som'), 'muda');
+    await after('desligar', () => p.click('[data-opt=cry]'), 'desliga');
+    await after('ligar', () => p.click('[data-opt=cry]'), 'liga');
+    await after('fechar', () => p.click('#fechar-opcoes'), 'fecha');
+    await after('fechar pelo teclado', async () => { await p.click('.abrir-opcoes'); await p.waitForTimeout(120); await p.evaluate(() => { heard.length = 0; }); await p.keyboard.press('Escape'); }, 'fecha');
+    await after('entrar', () => p.click('#abrir-musicas'), 'entra');
+    await after('outra capa', () => p.click('#lista button:not([aria-current=true])'), 'passa');
+    await p.evaluate(() => { const l = [...document.querySelectorAll('#lista button')]; l[0].click(); });
+    await step(p, 'perfil');
+    await after('os ajustes da partida', () => p.click('#abrir-ajustes'), 'abre');
+    await after('Esc fecha', () => p.keyboard.press('Escape'), 'fecha');
+    await after('voltar', () => p.click('#voltar-menu'), 'volta');
+    await step(p, 'dificuldade');
+    await after('Esc desce um passo', () => p.keyboard.press('Escape'), 'volta'); await step(p, 'dificuldade');
+    await after('a largada', () => p.click('#tocar'), 'largada');
+    await p.waitForFunction(() => guitarrero.screen === 'jogo'); await p.evaluate(() => { heard.length = 0; });
+    for (const k of ['ArrowDown', 'ArrowLeft', 'a', 's']) await p.keyboard.press(k);
+    await p.waitForTimeout(1500); assert.deepStrictEqual(await p.evaluate(() => heard), [], 'som de menu na partida');
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa'); await p.waitForTimeout(150);
+    await p.evaluate(() => [...document.querySelectorAll('[data-in=pausa] button')].find(b => /Sair/.test(b.textContent)).click()); await p.waitForFunction(() => guitarrero.screen !== 'pausa');
+    await p.evaluate(() => { document.querySelector('.abrir-opcoes').click(); }); await p.click('#assunto-som');
+    for (const [name, vol] of [['Alto', 1], ['Desligado', null], ['Baixo', 0.28], ['Médio', 0.7], ['Alto', 1], ['Desligado', null]]) {       // cada nível já se ouve ao trocar
+      await after(`volume ${name}`, () => p.click('#op-cliques'), vol ? 'muda' : ''); assert.strictEqual(await p.textContent('#op-cliques b'), name);
+      if (vol) assert(Math.abs(await p.evaluate(() => loud) - vol) < 1e-3, `volume ${name}`);
+    }
+    await shot(p, 'sons-do-menu');
+    await after('desligados', async () => { await p.click('#assunto-tela'); await p.waitForTimeout(100); await p.click('#fechar-opcoes'); }, '');
+    return [p, `${new Set(names.filter(Boolean)).size} sons, um por gesto; na partida e desligados, nenhum`];
   },
   async 'prévia'() {                                        // a música escolhida toca no menu (#184): uma de cada vez, com a barra, a letra e o acorde no ponto
     const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, kept: { ...SEEN, lanes: 4 } });
@@ -1221,7 +1265,7 @@ const cases = {
     });
     assert(kinds.filter(k => k === 1).length === 2 && kinds.filter(k => k === 2).length === 2, `ligadas da música: ${kinds}`);
     for (const [tie, name, how] of [[2, 'pull-off', /Solte na barra/], [1, 'hammer-on', /bata na outra/]]) {
-      await p.waitForFunction(t => { const n = tied.find(n => n.to.tie === t); return guitarrero.now() > n.ms - 350; }, tie, { timeout: 60000, polling: 5 });
+      await p.waitForFunction(t => { const n = tied.find(n => n.to.tie === t); return guitarrero.now() > n.ms - 900; }, tie, { timeout: 60000, polling: 5 });      // a foto para o desenho por um instante: longe da hora de soltar
       await shot(p, `${name}-vem`);
       await p.waitForFunction(t => tied.find(n => n.to.tie === t).to.st, tie, { polling: 5 });
       assert.match(await p.evaluate(() => guitarrero.saying), how);
@@ -2525,12 +2569,12 @@ const cases = {
     await p.tap('#fechar-opcoes'); await p.tap('#itens .abrir-opcoes'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowDown');
     const at = () => p.evaluate(() => document.activeElement.id || document.activeElement.dataset.opt);
     assert.strictEqual(await at(), 'assunto-tela', 'abre no assunto de antes'); for (const k of ['ArrowDown', 'ArrowRight']) await p.keyboard.press(k);
-    assert.strictEqual(await at(), 'op-tema'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'cry'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'buzz'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).buzz, false);
+    assert.strictEqual(await at(), 'op-tema'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'cry'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'op-cliques'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'buzz'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).buzz, false);
     await p.keyboard.press('ArrowRight'); assert.strictEqual(await at(), 'opcoes-mudar'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).buzz, true); await shot(p, 'opcoes-teclado');
     await p.keyboard.press('Escape'); assert.strictEqual(await at(), 'assunto-som'); await p.keyboard.press('Escape'); assert(!await p.locator('#opcoes').evaluate(e => e.open), 'Esc no assunto fecha');
     // Na pausa, o que só abre pelo menu some, e em Aparelho ficam só os Gráficos
     await begin(p, 'Coco do Lobisomem', 'Médio', 4); await p.tap('#botao-pausa'); await p.tap('[data-in=pausa] .abrir-opcoes');
-    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#opcoes [role=tab]:not([hidden])')].map(e => e.textContent)), ['Jogo', 'Tela', 'Som', 'Salas', 'Controle', 'Aparelho']); await shot(p, 'opcoes-na-pausa');
+    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#opcoes [role=tab]:not([hidden])')].map(e => e.textContent)), ['Jogo', 'Tela', 'Som', 'Salas e voz', 'Controle', 'Aparelho']); await shot(p, 'opcoes-na-pausa');
     return [p, 'seis tamanhos de tela, um toque muda, setas e Esc por passos, e a pausa mostra só o que pode'];
   },
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
@@ -4049,7 +4093,7 @@ const cases = {
       const said = () => p.waitForFunction(() => /^(Medido|Não ouvi)/.exec(document.querySelector('#afinar-aviso').textContent)?.[1], null, { timeout: 30000 }).then(h => h.jsonValue());
       await p.click('#afinar-medir'); if (await said() === 'Não ouvi') { await p.click('#afinar-medir'); await p.waitForFunction(() => /^Medido/.test(document.querySelector('#afinar-aviso').textContent), null, { timeout: 30000 }); }
     };
-    await p.click('#itens .abrir-opcoes'); await subject(p, 'som'); await p.click('#abrir-afinar'); assert.strictEqual(await p.evaluate(() => asked), 0, 'abrir a tela não abre o microfone');
+    await p.click('#itens .abrir-opcoes'); await subject(p, 'salas'); await p.click('#abrir-afinar'); assert.strictEqual(await p.evaluate(() => asked), 0, 'abrir a tela não abre o microfone');
     await p.click('#afinar-ligar'); await p.waitForFunction(() => window.voice); await p.evaluate(() => { voice.gain.value = 0.3; });
     await p.waitForFunction(() => document.querySelector('#afinar-recado').textContent === 'Na nota!', null, { timeout: 8000 }); assert.strictEqual(await text('nota'), 'Lá');
     await p.click('#afinar-depois'); await p.waitForFunction(() => document.querySelector('#afinar-recado').textContent === 'Suba um pouco'); await p.waitForTimeout(1500); await shot(p, 'afinar');
@@ -4400,7 +4444,7 @@ const online = {
     await ctx.route('**/*', r => {                          // os mesmos endereços que WebHand.java entrega
       const u = new URL(r.request().url()).pathname, name = u.slice(u.lastIndexOf('/') + 1);
       asked.push(u);
-      const f = /^\/mao\.(html|css)$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/olho(-rapido)?\.wasm$/.test(u) ? path.join(from, name) : /^\/assets\/mao\/(mao\.net|fina\.net|sinais\.webp)$/.test(u) ? path.join(WEB, u) : null;
+      const f = u === '/mao.html' || /^\/css\/[a-z]+\.css$/.test(u) || /^\/assets\/(papel|borda)\.webp$/.test(u) || /^\/js\/[a-z-]+\.js$/.test(u) || /^\/assets\/mao\/olho(-rapido)?\.wasm$/.test(u) ? path.join(from, name) : /^\/assets\/(moldura\.webp|(GermaniaOne|Sancreek)-Regular\.ttf)$/.test(u) ? path.join(from, '..', name) : /^\/assets\/mao\/(mao\.net|fina\.net|sinais\.webp)$/.test(u) ? path.join(WEB, u) : null;
       return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
     });
     await lens(p);
@@ -4419,8 +4463,19 @@ const online = {
     assert(await p.evaluate(() => { const b = document.querySelector('.papel'); return b.scrollHeight <= b.clientHeight + 1; }), 'a escolinha rola num celular deitado');
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await shot(p, 'mao-aplicativo-libras-em-pe');
     assert(await p.evaluate(() => { const b = document.querySelector('.papel'), box = q => b.querySelector(q).getBoundingClientRect(); return b.scrollHeight <= b.clientHeight + 1 && box('canvas').bottom <= box('.ensino').top && box('.letras').width > 300; }), 'a escolinha não cabe em pé');
-    await p.setViewportSize({ width: 844, height: 390 });
-    await p.click('text=Pinça');
+    const fits = async mode => {                             // inteira na tela, sem rolar e sem nada por cima de nada, do celular pequeno ao Moto G24
+      for (const [w, h] of [[921, 411], [844, 390], [640, 360], [411, 921], [390, 844], [360, 640]]) {
+        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(200); await shot(p, `mao-aplicativo-${mode}-${w}`);
+        const bad = await p.evaluate(() => { const b = document.querySelector('#mao'), seen = [...b.querySelectorAll('button, h2, canvas, .mao-pinos span, .ensino, .mao-recado, small')].filter(e => e.offsetParent); return [b.scrollHeight > b.clientHeight + 1 && 'rola', ...seen.filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => `sobra em ${e.textContent}`), ...seen.filter(e => e.tagName === 'BUTTON' && e.getBoundingClientRect().height < 38).map(e => `baixo: ${e.textContent}`)].filter(Boolean); });
+        assert(!bad.length, `${mode} em ${w}x${h}: ${bad.join(', ')}`);
+      }
+      await p.setViewportSize({ width: 844, height: 390 });
+    };
+    await fits('libras');
+    await p.click('text=Pinça'); await fits('pinca');
+    assert(await p.evaluate(() => document.fonts.check('20px Sancreek') && document.fonts.check('20px "Germania One"')), 'a letra do jogo não chegou à página');
+    await p.evaluate(() => run({ k: 'fechar' })); await p.evaluate(() => run({ k: 'abrir', lanes: 4, fix: 0, offset: 0, on: false })); await fits('desligada');
+    await p.click('text=Ligar a câmera'); await p.waitForFunction(() => !document.querySelector('.botoes').hidden, null, { timeout: 60000 });
     await p.evaluate(() => { hand.want = () => null; run({ k: 'tocar', n: 1, lanes: 5, fix: 0 }); });
     const ready = await heard('aberta');
     assert(ready.ok && ready.lag >= 30 && ready.lag <= 260, JSON.stringify(ready));
@@ -4430,7 +4485,7 @@ const online = {
     await shot(p, 'mao-quadrinho');
     await p.evaluate(() => run({ k: 'fechar' }));
     assert.strictEqual(await p.evaluate(() => hand.live()), 0, 'a câmera ficou ligada');
-    assert(asked.every(u => /^\/(mao\.|js\/|assets\/mao\/)/.test(u)), asked.join());
+    assert(asked.every(u => /^\/(mao\.html$|css\/|js\/|assets\/(mao\/|papel|borda|moldura|GermaniaOne|Sancreek))/.test(u)), asked.join());
     return [p, `espera de ${ready.lag} ms, só arquivos do aplicativo`];
   },
   async 'mesma conta com o aplicativo'() {

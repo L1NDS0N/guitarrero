@@ -241,6 +241,7 @@ final class MemeScreen {
     /** O primeiro que chega pergunta; true: a pergunta está na tela. */
     boolean asking(float vw) {
         if (asks == null) return false;
+        g.asking();
         float x = vw / 2 - 260, y = g.card(560, 270, "Receber memes?");
         a.text(a.fit(asks.title, 22, 520), vw / 2, y + 72, 22, Art.RED, 0, true, false);
         g.redo.text(asks.from + " mandou um meme. Eles tocam direto do site MyInstants, onde qualquer pessoa publica, sem revisão, e o site vê o endereço da sua internet, como em qualquer página. Dá para mudar em Opções.", x, y + 104, 520, 15, Art.INK);

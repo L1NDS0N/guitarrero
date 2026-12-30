@@ -27,10 +27,10 @@ globalThis.HTMLVideoElement = class extends El {
   async play() {}
   requestVideoFrameCallback(f) { setTimeout(() => f(performance.now(), {}), 8); }
 };
-globalThis.Image = class { complete = true; naturalWidth = 1536; set src(u) { must(far(path.basename(u)), `${u} não está entre o que se baixa, ou mudou sem a lista`); pictures.push(u); } };
+globalThis.Image = class { complete = true; naturalWidth = 1536; set src(u) { const mold = u.endsWith('/assets/moldura.webp'); must(mold ? fs.existsSync(path.join(APK, '../moldura.webp')) : far(path.basename(u)), `${u} não está entre o que se baixa, ou mudou sem a lista`); if (!mold) pictures.push(u); } };
 const papel = new El(), pictures = [], quadro = new El();
-globalThis.document = { body: new El(), querySelector: q => q === '.papel' ? papel : quadro, createElement: t => t === 'video' ? new HTMLVideoElement() : new El() };
-Object.assign(globalThis, { OffscreenCanvas: function () {}, innerWidth: 200, innerHeight: 112, devicePixelRatio: 3, requestAnimationFrame: f => setTimeout(f, 16), createImageBitmap: async () => ({ close() {} }) });
+globalThis.document = { body: new El(), querySelector: q => q === '#mao' ? papel : quadro, createElement: t => t === 'video' ? new HTMLVideoElement() : new El() };
+Object.assign(globalThis, { OffscreenCanvas: function () {}, innerWidth: 200, innerHeight: 112, devicePixelRatio: 3, matchMedia: () => ({ matches: false }), requestAnimationFrame: f => setTimeout(f, 16), createImageBitmap: async () => ({ close() {} }) });
 let allowed = true, tracks = [];
 Object.defineProperty(globalThis, 'navigator', { value: { mediaDevices: { getUserMedia: async () => {
   if (!allowed) throw Object.assign(new Error(), { name: 'NotAllowedError' });
@@ -55,7 +55,7 @@ globalThis.Worker = class {
 };
 
 await import(pathToFileURL(path.join(APK, 'mao.js')));
-must(said[0].k === 'pronto' && papel.children.length > 5, 'página pronta');
+must(said[0].k === 'pronto' && papel.children.length === 5 && ['base.css', 'maos.css', 'mao.css', 'papel.webp', 'borda.webp'].every(n => fs.existsSync(path.join(APK, n))), 'página pronta, com o desenho dela no APK');
 run({ k: 'abrir', lanes: 5, fix: 0, on: false });
 await sleep(30);
 must(!tracks.length && !document.body.className, 'a câmera só abre quando a pessoa liga');
@@ -96,7 +96,7 @@ await sleep(200);
 must(!said.some(m => m.n === 4) && tracks.every(t => t.readyState === 'ended'), 'desistir solta a câmera');
 run({ k: 'abrir', lanes: 5, fix: 0, offset: 0, on: true, mode: 'libras', known: [1, 2] });
 await until(() => said.some(m => m.k === 'salvar'), 'ajuste já ligado');
-const [tabs, , , , school, say] = papel.children, tab = m => tabs.children.find(b => b.dataset.modo === m);
+const [, , tabs, , side] = papel.children, [, , school, say] = side.children, tab = m => tabs.children.find(b => b.dataset.modo === m);
 must(!school.hidden && school.children[1].children[1].textContent === 'V de verde', 'escolinha na primeira letra que falta');
 for (let i = 0; i < 3; i++) { vee = true; await sleep(700); vee = false; await sleep(150); }       // três acertos: faz, segura e desfaz
 m = await until(() => said.find(m => m.k === 'aprendeu'), 'letra aprendida: ' + say.textContent);

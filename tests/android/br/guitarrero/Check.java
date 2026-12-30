@@ -2004,6 +2004,7 @@ public final class Check {
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "passos": StepsCheck.run(); break;
+                case "cliques": ClicksCheck.run(new File(new File(a[3]).getParentFile(), "cliques.json"), new File(a[1])); break;
                 case "previa": PreviewCheck.run(new File(new File(a[3]).getParentFile(), "previa.json")); break;
                 case "minhas": ShelfCheck.run(); break;
                 case "telas": HomeCheck.same(new File(new File(a[3]).getParentFile(), "home.json")); screens(800); own(); break;

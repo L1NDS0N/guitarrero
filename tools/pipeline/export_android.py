@@ -42,6 +42,21 @@ def hud(a):
     (a / "hud.json").write_text(json.dumps(o | {"k": o["k"] / 2, "s": o["s"] / 2, "pos": pos}, separators=(",", ":")))
 
 
+def paper(hd, to):
+    """O papel e a moldura dos menus, para a página da câmera: a mesma conta de frame, em web/js/art.js."""
+    sheet, b, m = Image.open(WEB / "assets/hd.webp").convert("RGBA"), 48, 256
+    cut = lambda n: sheet.crop((hd["pos"][n][0], hd["pos"][n][1], hd["pos"][n][0] + hd["pos"][n][2], hd["pos"][n][1] + hd["pos"][n][3]))
+    cut("PAPER").convert("RGB").resize((280, 448), Image.Resampling.LANCZOS).save(to / "papel.webp", quality=60, method=6)
+    c = Image.new("RGBA", (m + 2 * b, m + 2 * b))
+    for at in (0, b + m):
+        c.paste(cut("BORDER_V").resize((b, m)), (at, b))
+        c.paste(cut("BORDER_H").resize((m, b)), (b, at))
+    for x in (0, b + m):
+        for y in (0, b + m):
+            c.paste(cut("CORNER").resize((b, b)), (x, y))
+    c.resize((round((m + 2 * b) * 0.625), m + 2 * b), Image.Resampling.LANCZOS).save(to / "borda.webp", quality=70, method=6)
+
+
 def main(out):
     a = out / "assets"
     for d in (out / "gen/br/guitarrero", a / "songs", a / "sfx", a / "charts", out / "res/drawable-nodpi"):
@@ -100,6 +115,9 @@ def main(out):
     shutil.copytree(ROOT / "android/mao", a / "mao", dirs_exist_ok=True)       # página que lê a mão pela câmera; as redes o aplicativo baixa na primeira vez (Nets.java)
     for f in ("camera", "eye", "hands", "air", "libras", "escola", "maos", "hand-worker", "olho"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "mao")
+    (a / "mao/base.css").write_text((WEB / "css/style.css").read_text().split("/* Até aqui, vai também na página da câmera do Android")[0])      # papel, letra e botões, os mesmos da web
+    shutil.copy(WEB / "css/mao.css", a / "mao/maos.css")
+    paper(hd, a / "mao")
     for f in ("olho.wasm", "olho-rapido.wasm", "arquivos.json", "LICENCA.txt"):
         shutil.copy(WEB / "assets/mao" / f, a / "mao")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
@@ -116,6 +134,7 @@ def main(out):
     jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say(rate, ch)) for n, rate, ch in (*((n, "24k", "1") for n in ("taca", "taca-saci", "taca-et", "taca-lobisomem")), ("alavanca", "28k", "1"), ("volta", "28k", "1"), ("gameover", "28k", "1"), ("snap", "28k", "1"), ("wrong", "28k", "1"), ("fim", "40k", "2"), ("uivo", "32k", "2"))]
     jobs += [(WEB / "assets/cem.mp3", a / "sfx/cem.ogg", say("40k", "2", "-t", "5.4", "-af", "afade=t=out:st=5.1:d=0.3"))]
     jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", say("32k", "2", "-t", "5.3", "-af", "afade=t=out:st=4.3:d=1")) for n in ("azul", "roxo")]
+    jobs += [(f, a / "sfx" / f"nav-{f.stem}.ogg", say("32k", "2")) for f in sorted((WEB / "assets/nav").glob("*.mp3"))]      # os sons do menu
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(ogg, jobs))
     icon = Image.open(ROOT / "assets/raw/icone.png").convert("RGB").resize((192, 192), Image.Resampling.LANCZOS)      # a turma: tools/icon.py

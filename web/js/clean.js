@@ -7,7 +7,7 @@ import * as burner from './burn.js';
 /** Dados do jogo em localStorage, nome por nome, fora as letras (letra:...). vida: números e conquistas (#100); oficina: as peças dos botões (#210). Aqui só se contam. */
 export const DATA = ['guitarrero', 'guitarreroConta', 'guitarrero-marcas', 'vida', 'oficina', 'guitarrero-memes'];
 /** As opções de fábrica, conferidas com as de main.js, voice.js, memebox.js e motion.js por tests/clean_test.mjs. Nome, rosto, recordes, dicas, a mão na câmera e a conversa (quem desligou não a quer de volta) não são opção. */
-export const BASE = { diff: 1, lanes: 4, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, coro: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, olhar: '0 0 1', graficos: -1, calm: false, take: false, rival: 0, place: 0, theme: 2, shake: 2, lean: 2, buzz: true, hum: true, cry: true, gest: true, wide: true, cam: 1, moves: true, sample: true,
+export const BASE = { diff: 1, lanes: 4, speed: 0, offset: 0, lyrics: true, silent: false, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, coro: true, arrow: true, pulls: false, pins: false, up: false, botoes: 0, olhar: '0 0 1', graficos: -1, calm: false, take: false, rival: 0, place: 0, theme: 2, shake: 2, lean: 2, buzz: true, hum: true, cry: true, gest: true, clicks: 2, wide: true, cam: 1, moves: true, sample: true,
   vroom: true, vfx: 'normal', vlevel: -45, vvol: 100, vmute: false, vduck: false, vclean: true, memes: true, memeOut: true, memeOk: false, memeVol: 70 };
 
 export const size = n => (n < 1e5 ? `${Math.ceil(n / 1000)} KB` : `${(n / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);
@@ -58,6 +58,7 @@ export function cleanScreen(home) {
   function question(q) {
     const why = home.held();
     say.textContent = why;
+    home.tick(why ? 'nao' : 'pergunta');
     if (why) return;
     ask = q; draw();
     body.querySelector('button').focus();
@@ -67,6 +68,7 @@ export function cleanScreen(home) {
     for (const b of body.querySelectorAll('button')) b.disabled = true;
     let text = why;
     if (!why) try { await q.go(); text = q.done; } catch (e) { console.warn(`limpeza: ${e.message}`); text = 'Não deu para apagar. O que ficou continua na lista.'; }
+    if (!why) home.tick(text === q.done ? 'certo' : 'erro');
     ask = null;
     await measure();
     say.textContent = text;

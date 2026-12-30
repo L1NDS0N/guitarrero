@@ -283,6 +283,7 @@ final class Queue {
             text = ok ? one.title : one.title + ": " + one.end;
             g.studio.status = one.title + ": " + one.end;
         } else if (songs) {
+            g.clicks.say(good > 0 ? "certo" : "erro");
             title = good > 1 ? good + " músicas prontas" + todo : good == 1 ? "Música pronta" + todo : "A música não entrou";
             text = ((good == 1 ? one.title + ". " : "") + more).trim();
             g.studio.status = ((good == 0 ? "" : good == 1 ? "1 música pronta" + todo + ". " : good + " músicas prontas" + todo + ". ") + more + (halt ? " Parado: o que faltava não entrou." : "")).trim();
@@ -368,6 +369,7 @@ final class Queue {
         g.loose(s.state == RUN ? "Parar" : s.state == WAIT ? "Tirar" : good ? "Tocar" : "De novo", x + w - 86, y + 1, 86, 35, good, false, () -> { if (good) { open = false; g.play(s.id, s.part); } else if (s.over()) again(s); else stop(s); });
     }
     private void question(List<Studio.Item> old) {
+        g.asking();
         float w = 440, x = g.width() / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 300, "Atualizar músicas?");
         float at = y + 72;
         at = g.redo.text((old.size() == 1 ? "1 música ganha" : old.size() + " músicas ganham") + " o que faltar: notas melhores, acordes mais certos e o seu instrumento mais alto na partida.", x, at, in, 15, Art.INK) + 8;

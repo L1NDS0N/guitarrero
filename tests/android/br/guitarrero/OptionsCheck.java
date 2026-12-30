@@ -15,7 +15,7 @@ final class OptionsCheck {
         Check.openOptions(p); p.step(16);                   // #192: o Voltar tem 40 de altura, e o alvo, 42; mais longe que isso, nada
         p.tap(60, 3); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, "um toque no vazio abriu " + p.g.screen);
         p.tap(60, 6.3f); p.step(16); must(p.g.screen == Game.Screen.MENU, "o toque rente ao Voltar não valeu: " + p.g.screen);
-        System.out.println("  ok   opções: 23 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
+        System.out.println("  ok   opções: 24 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
     }
 
     private static void touch(float vw) throws Exception {
@@ -27,7 +27,7 @@ final class OptionsCheck {
         p.join();
         Check.openOptions(p); p.step(16);
         String tail = "-" + (int) vw;
-        String[][] shown = {{"split", "slide", "tie", "moon", "arrow", "pulls"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"cry", "buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"pads", "shake", "hand"}, {"graficos", "place", "cam", "space", "rever"}};
+        String[][] shown = {{"split", "slide", "tie", "moon", "arrow", "pulls"}, {"bar", "lyrics", "chords", "tint", "strings", "calm"}, {"cry", "buzz", "hum", "silent", "wide", "tuner"}, {"rival", "vroom", "take", "memes", "memeOut"}, {"pads", "lean", "shake", "hand"}, {"graficos", "place", "cam", "space", "rever"}};
         String[] name = {"jogo", "tela", "som", "salas", "controle", "aparelho"};
         for (int i = 0; i < shown.length; i++) {
             float low = 0;

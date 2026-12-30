@@ -65,6 +65,8 @@ public final class Check {
         boolean low; public void lower(boolean l) { low = l; }
         public void fx(String n, float r, float v) { fx.add(n); }
         public void ambience(boolean a) { }
+        List<org.json.JSONArray> chains = new ArrayList<>(), demo; public void pedals(List<org.json.JSONArray> l) { chains = l; } public void hear(List<org.json.JSONArray> l) { demo = l; }
+        boolean held; double leaned, bend; public void sway(boolean h, double b) { held = h; bend = b; } public void lean(double b) { leaned = b; }
         boolean wide; public void wide(boolean w) { wide = w; }
     }
 
@@ -88,6 +90,7 @@ public final class Check {
             a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
+            a.stomps = new Bitmap(ImageIO.read(new File(assets, "../teste/pedais.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
             a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
@@ -1448,7 +1451,7 @@ public final class Check {
         java.lang.reflect.Field here = Update.class.getDeclaredField("here");
         here.setAccessible(true);
         here.set(p.g.up, "0.14.0");
-        p.tap(420, 333);                                     // Sobre
+        openOptions(p); option(p, "about"); p.step(16);
         must(p.g.screen == Game.Screen.ABOUT, "tela Sobre: " + p.g.screen);
         p.shot("sobre");
         p.tap(450, 317); p.until(() -> p.g.up.status.startsWith("Você já tem"), 16, "igual");
@@ -1472,9 +1475,9 @@ public final class Check {
         p.until(() -> p.jobs.isEmpty(), 16, "fim do trabalho");
         must(p.told.get(2).isEmpty(), "quem conta que instalou é o Android: " + p.told);
         p.tap(400, 270); must(p.page.endsWith("/releases/latest"), "página: " + p.page);
-        p.tap(140, 317); must(p.g.screen == Game.Screen.MENU, "Depois volta ao menu");
+        p.tap(140, 317); must(p.g.screen == Game.Screen.OPTIONS, "Depois volta a Opções"); p.g.key(Game.Key.BACK); p.step(16); p.step(16); must(p.g.screen == Game.Screen.MENU, "e dali ao Início: " + p.g.screen);
         p.shot("menu-atualizar");
-        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.RIGHT, Game.Key.OK}) { p.g.key(k); p.step(16); }
+        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.RIGHT, Game.Key.RIGHT, Game.Key.DOWN, Game.Key.OK}) { p.g.key(k); p.step(16); }
         must(p.g.screen == Game.Screen.ABOUT, "o controle não chegou nas tábuas do menu");
         s.stop(0);
         System.out.println("  ok   atualização: compara versões, confere o arquivo e recusa o adulterado");
@@ -1873,6 +1876,7 @@ public final class Check {
                 case "gravar": RecCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
+                case "pedais": PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); PedalCheck.screen(); break;
                 case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;

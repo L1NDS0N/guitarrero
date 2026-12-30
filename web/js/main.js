@@ -47,6 +47,7 @@ import { Treino } from './treino.js';
 import { Maos, able as sees } from './maos.js';
 import { signChart, due, SIGNS, LATE } from './libras.js';
 import { Vida } from './vida.js';
+import { Pedaleira } from './pedaleira.js';
 import { Cloud, SETTINGS } from './cloud.js';
 import { vaultScreen } from './vault.js';
 import { Torneio } from './torneio.js';
@@ -73,7 +74,7 @@ const sharp = local && new URLSearchParams(location.search).has('nitido');
 const touch = matchMedia('(pointer: coarse)').matches;
 const SPEEDS = [1, 1.25, 1.5];
 const saved = (() => { try { return JSON.parse(localStorage.guitarrero || '{}'); } catch { return {}; } })();
-const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
+const opt = { inst: {}, diff: 1, lanes: 4, speed: 0, offset: 0, best: {}, name: '', lyrics: true, silent: false, folk: false, papo: true, bar: true, chords: true, tint: true, strings: true, split: true, kit: true, slide: true, tie: true, moon: true, arrow: true, pulls: false, pins: false, up: false, take: false, rival: 0, place: 0, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, hum: true, cry: true, wide: true, cam: true, moves: true, lean: 2, hand: false, handFix: 0, handMode: 'pinca', signs: [], intro: false, tips: [], order: 'artista', graficos: -1, ritmo: [0, 0], ...saved };         // intro: já viu a apresentação; tips: dicas já vistas; folk: leu que aparece na lista de jogadores
 let folk;                                                    // a turma no menu, quando se toca nela
 let cloud = null;                                           // conta sem senha, se a pessoa quis
 const store = () => { try { localStorage.guitarrero = JSON.stringify(opt); } catch { /* navegação privada */ } cloud?.touch(); gente?.same(); };
@@ -84,6 +85,7 @@ let saidWay = null;                                          // o que esta sala 
 const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'Solte na barra e segure a outra!'], shownHow = [];      // slide, hammer-on e pull-off: como se faz, uma vez por visita
 let moons = null, told = 0, taught = -1e9;                   // luas do manche; told: de que tipos já disse, nesta música, como se faz; taught: quando ensinou outro gesto, que a lua não atropela
 let moves = null;                                            // manobras do manche (tricks.js)
+let rack = null;                                            // a pedaleira (pedaleira.js)
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let canto = null, singing = false;                           // cantar (canto.js); singing: a partida de agora, ou a próxima, é na voz
@@ -400,14 +402,15 @@ function drawOptions() {
 }
 function setupOptions() {
   const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
-  const here = { moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
+  const here = { pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
-    state: k => (k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
+    state: k => (k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
     tip: () => { if (menu()) tips.offer($('#opcoes'), ['opcoes']); },
     act: k => {
       if (k === 'shake') return motion.next();
+      if (k === 'lean') return motion.ease();
       if (k === 'rival') return view.next();
       if (k === 'place') { opt.place = (opt.place + 1) % PLACES.length; store(); venueNow(); return panel.draw(); }
       if (k === 'graficos') return setGraphics(opt.graficos < LEVELS - 1 ? opt.graficos + 1 : -1);      // Automático, Alto, Médio, Leve, Mínimo e de novo
@@ -728,6 +731,7 @@ function frame(t) {
     if (bonus) play.trick(bonus.n);
     if (how) say(how, performance.now());
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
+    snd.sway(motion.held, play.bend);
     const lua = moons.near(now);
     if (lua & ~told && now - taught > 1500) { told |= lua; say(moons.touch ? lua === HALF ? 'Meia-lua: aperte e dê meia volta!' : 'Lua inteira: aperte e dê a volta toda!' : 'Gire o manche com a lua!', performance.now()); }
     if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; taught = now; say(HOW[play.glide.tie ?? 0], performance.now()); }
@@ -1208,6 +1212,7 @@ const waiting = [];                                          // quem espera a ve
 async function openOwn(song) {
   const got = block?.source(song.id), f = got ?? await studio.open(song.id);
   if (!f) throw new Error('sumiu');
+  rack.use();                                               // uma conquista de agora há pouco pode ter trazido um pedal
   await snd.loadFile(f.audio, cat.lead_ms, got || singing ? null : f.lifts?.[studio.partOf(song)]);
   return [f.chart];
 }
@@ -1653,7 +1658,7 @@ try {
   const hello = fetch(`${DATA}apresenta.json`).then(r => r.json());
   const yardTexts = fetch(`${DATA}quintal.json`).then(r => r.json());
   const life = fetch(`${DATA}vida.json`).then(r => r.json());
-  const drills = fetch(`${DATA}treino.json`).then(r => r.json());
+  const drills = fetch(`${DATA}treino.json`).then(r => r.json()), stomps = fetch(`${DATA}pedais.json`).then(r => r.json());
   const nicks = fetch(`${DATA}nomes.json`).then(r => r.json()).then(perfil.setNames);
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(gpu($('#quintal'), sharp)).then(() => loadYard($('#quintal'))),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);
@@ -1667,6 +1672,9 @@ try {
   vida = new Vida(await life, opt, store, cat);
   vida.setup($('#vida'), () => { drawBadge(); $('#apelido').value = vida.name; perfil.wear($('#rosto'), opt.pic); });
   setup();
+  rack = new Pedaleira(await stomps, opt, { store, snd, got: () => vida.prize.got, names: id => vida.prizes([id])[0], lifted: () => own.some(s => s.lifts?.length) });
+  rack.setup($('#pedaleira')); vida.pedals = ids => rack.won(ids);
+  $('#abrir-pedaleira').onclick = () => { $('#opcoes').close(); rack.open(); };
   setupTreino(await drills);
   drawBadge();
   dressIcons(vida.pieces);
@@ -1679,4 +1687,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

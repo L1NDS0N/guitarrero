@@ -1,0 +1,105 @@
+package br.guitarrero;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** A pedaleira (Pedal.java) contra as contas da web, gravadas por tests/pedal_test.mjs. */
+final class PedalCheck {
+    private static void must(boolean ok, String what) { Check.must(ok, what); }
+
+    private static String rows(List<String[]> l) { StringBuilder s = new StringBuilder(); for (String[] x : l) s.append(s.length() > 0 ? " " : "").append(x[0]).append(':').append(x[1]); return s.toString(); }
+    static void rules(File script) throws Exception {
+        JSONObject o = new JSONObject(new String(Files.readAllBytes(script.toPath()), "UTF-8")), table = new JSONObject(new String(Files.readAllBytes(new File("shared/pedais.json").toPath()), "UTF-8"));
+        JSONArray x = o.getJSONArray("x"), cases = o.getJSONArray("cases"), all = table.getJSONArray("pedais");
+        double worst = 0;
+        for (int k = 0; k < cases.length(); k++) {
+            JSONArray ids = cases.getJSONObject(k).getJSONArray("chain"), out = cases.getJSONObject(k).getJSONArray("out");
+            List<JSONArray> chains = new ArrayList<>();
+            for (Object id : ids) for (Object p : all) if (((JSONObject) p).getString("id").equals(id)) chains.add(((JSONObject) p).getJSONArray("chain"));
+            must(chains.size() == ids.length(), "pedal que falta em " + ids);
+            for (JSONArray c : chains) must(Pedal.known(c), "bloco desconhecido em " + ids);
+            Pedal.Board b = new Pedal.Board(o.getDouble("rate"), chains);
+            for (int i = 0; i < x.length(); i++) {
+                b.step(x.getDouble(i), i > 500 && i < 11000, Math.sin(i / 700.0));
+                if (i % 7 == 0) worst = Math.max(worst, Math.max(Math.abs(b.a - out.getJSONArray(i / 7).getDouble(0)), Math.abs(b.b - out.getJSONArray(i / 7).getDouble(1))));
+            }
+            must(worst < 1e-6, ids + " soa diferente da web: " + worst);
+        }
+        Pedal.Table t = new Pedal.Table(table.toString());
+        JSONArray rigs = o.getJSONArray("rigs"), riff = o.getJSONArray("riff");
+        for (int i = 0; i < rigs.length(); i++) {
+            JSONObject r = rigs.getJSONObject(i);
+            List<String> got = new ArrayList<>();
+            for (Object s : r.getJSONArray("got")) got.add((String) s);
+            must(rows(Pedal.rig(t, got, r.getString("kept"))).equals(r.getString("out")), "pedaleira guardada: " + r + " " + rows(Pedal.rig(t, got, r.getString("kept"))));
+        }
+        List<String> all4 = java.util.Arrays.asList("estreia", "trinta", "hora", "cinco", "sete-dias", "trezentas");
+        List<String[]> l = Pedal.rig(t, all4, "[[\"wah\",1],[\"brasa\",0],[\"grota\",1]]");
+        must(rows(Pedal.move(l, 0, 1)).equals("brasa:0 wah:1 grota:1") && rows(Pedal.move(l, 2, 1)).equals(rows(l)) && rows(Pedal.flip(l, 1)).equals("wah:1 brasa:1 grota:1"), "ordem e pisada");
+        must(rows(Pedal.put(t, all4, Pedal.put(t, all4, l, "wah"), "roda")).equals("brasa:0 grota:1 roda:1") && Pedal.chains(t, l).size() == 2 && rows(Pedal.rig(t, all4, Pedal.text(l))).equals(rows(l)), "pôr, tirar e guardar");
+        float[] demo = Pedal.riff(44100);
+        double off = 0;
+        for (int i = 0; i < riff.length(); i++) off = Math.max(off, Math.abs(demo[i * 97] - riff.getDouble(i)));
+        must(demo.length == Pedal.RIFF * 44100 && off < 1e-5, "a prévia soa diferente da web: " + off);
+        must(!Pedal.known(new JSONArray("[{\"op\":\"futuro\"}]")) && !Pedal.known(new JSONArray()) && !Pedal.known(null), "bloco que não existe");
+        System.out.println("  ok   pedaleira: " + cases.length() + " combinações iguais às da web, amostra por amostra");
+    }
+
+    /** A tela: montar, trocar a ordem, pisar, ouvir e balançar com o dedo; deitada e em pé. */
+    static void screen() throws Exception {
+        for (float[] v : new float[][] {{640, 360}, {800, 360}, {360, 740}}) {
+            boolean up = v[1] > v[0];
+            java.util.Map<String, String> prefs = new java.util.HashMap<>();
+            if (up) prefs.put("up", "1");
+            Check.high = v[1];
+            try {
+                Check.Phone p = new Check.Phone(v[0], prefs, null, true);
+                RigScreen r = p.g.rack;
+                p.step(16);
+                must(rows(r.list()).equals("roda:1") && p.snd.chains.size() == 1, "de início, a roda");
+                p.g.person.prize.got.addAll(java.util.Arrays.asList("estreia", "trinta", "hora", "cinco-musicas", "cinco"));
+                if (up) { p.g.go(Game.Screen.OPTIONS); p.step(16); } else Check.openOptions(p);
+                Check.option(p, "pedals"); p.step(16);
+                must(p.g.screen == Game.Screen.PEDALS, "abrir: " + p.g.screen);
+                press(p, "Combinações"); press(p, "Ouvir", 3); must(p.snd.demo.size() == 3 && rows(r.list()).equals("roda:1"), "ouvir uma combinação que falta"); press(p, "Parar");
+                p.shot("pedaleira-vagas-" + (int) v[0]);
+                press(p, "Montar", 0); must(r.won(java.util.Collections.singletonList(p.g.person.table.mark("sete-dias"))).equals(java.util.Collections.singletonList("Vaga nova na pedaleira")), "aviso da vaga");
+                p.g.person.prize.got.add("sete-dias"); p.step(16); press(p, "Montar", 1);
+                must(rows(r.list()).equals("wah:1 brasa:1 grota:1") && p.snd.chains.size() == 3, "montar: " + rows(r.list()));
+                press(p, ">"); must(rows(r.list()).equals("brasa:1 wah:1 grota:1"), "ordem: " + rows(r.list()));
+                press(p, "Desligar"); must(prefs.get("rig").equals("[[\"brasa\",1],[\"wah\",0],[\"grota\",1]]") && p.snd.chains.size() == 2, "pisada: " + prefs.get("rig"));
+                press(p, "Ouvir"); must(p.snd.demo != null && p.snd.demo.size() == 2, "prévia");
+                press(p, "Sem efeito"); must(p.snd.demo.isEmpty(), "sem efeito"); press(p, "Sem efeito");
+                p.shot("pedaleira-montar-" + (int) v[0]);
+                press(p, "Coleção"); press(p, "Ouvir", 0); must(p.snd.demo.size() == 1, "ouvir um só");
+                float[] at = {num(r, "sx") + num(r, "sw") / 2, num(r, "sy") + 19, num(r, "sw") * 0.44f}; at = screen(p, at);
+                p.g.touch(0, at[0], at[1], 0); p.step(16); p.g.touch(0, at[0] + at[2], at[1], 1); p.step(16);
+                must(Math.abs(p.snd.leaned - 1) < 0.01, "o dedo na tira: " + p.snd.leaned);
+                p.g.touch(0, at[0] + at[2], at[1], 2); p.step(16);
+                p.shot("pedaleira-" + (int) v[0]);
+                press(p, "Tirar"); must(rows(r.list()).equals("brasa:1 grota:1"), "tirar: " + rows(r.list()));
+                press(p, "Voltar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
+            } finally { Check.high = 360; }
+        }
+        System.out.println("  ok   pedaleira: a tela, deitada e em pé");
+    }
+    private static void press(Check.Phone p, String name) { press(p, name, 0); }
+    private static void press(Check.Phone p, String name, int nth) {
+        try {
+            for (Object b : (List<?>) field(p.g, "buttons")) if (name.equals(field(b, "text")) && nth-- == 0) {
+                float[] at = screen(p, new float[] {num(b, "x") + num(b, "w") / 2, num(b, "y") + num(b, "h") / 2, 0});
+                p.tap(at[0], at[1]); p.step(16);
+                return;
+            }
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        must(false, "sem o botão " + name);
+    }
+    /** De ponto da folha para ponto da tela, como em Game.touch. */
+    private static float[] screen(Check.Phone p, float[] at) throws ReflectiveOperationException { float z = num(p.g, "zoom"); return new float[] {at[0] * z, (at[1] + num(p.g, "lift")) * z, at[2] * z}; }
+    private static float num(Object o, String n) throws ReflectiveOperationException { return ((Number) field(o, n)).floatValue(); }
+    private static Object field(Object o, String n) throws ReflectiveOperationException { java.lang.reflect.Field f = o.getClass().getDeclaredField(n); f.setAccessible(true); return f.get(o); }
+}

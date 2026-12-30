@@ -4,7 +4,7 @@
  "garantia": 20,
  "junta": 4,
  "seguidas": [100, 250, 500],
- "casa": ["e.xilo", "s.cururu"],
+ "casa": ["e.xilo", "s.cururu", "a.boi"],
  "certas": {"trezentas": "e.vitral", "cheias": "e.neon", "vinte-mil": "s.lacrau", "dez-horas": "s.coruja", "vinte-musicas": "e.vhs", "seis": "s.aranha", "mestre-fole": "e.linhas", "alicerce": "s.zebu", "campeao": "e.psico"},
  "estilos": [
   {"id": "xilo", "name": "Xilogravura", "rar": 0, "onda": 0},

@@ -16,13 +16,13 @@ final class ButtonsScreen {
     static final float UP_H = 690;
     private static final String KEY = "oficina";
     private static final String[] COLORS = {"Verde", "Vermelho", "Amarelo", "Azul", "Laranja", "Roxo"}, TABS = {"Estilos", "Selos", "Sorteios"};
-    private static final int[] RAR = {Art.INK, 0xff1c5a33, 0xff7a1f6d, 0xffa3290f};
+    static final int[] RAR = {Art.INK, 0xff1c5a33, 0xff7a1f6d, 0xffa3290f};
     private static final int WAVE_MS = 480;
     private final Game g;
     private final Art a;
     final Oficina.Table table;
     final Oficina mine;
-    private final Atelie atelie;
+    final Atelie atelie;                                    // também pinta os pedais e amplificadores (DecorScreen)
     private final String[] made = new String[Oficina.LANES];      // o que já se pediu para pintar em cada pista
     private final Map<String, Bitmap> chips = new ConcurrentHashMap<>();
     private final Set<String> asked = new HashSet<>();
@@ -40,7 +40,7 @@ final class ButtonsScreen {
         dress();
     }
     private Collection<String> got() { return g.person.prize.got; }
-    private void save() { g.host.save(KEY, mine.toString()); }
+    void save() { g.host.save(KEY, mine.toString()); }
     /** As peças que vieram da conta. */
     void join(Collection<String> ids) { if (mine.join(table, ids)) { save(); dress(); } }
 
@@ -58,7 +58,7 @@ final class ButtonsScreen {
         for (Oficina.Got w : won) l.add(line(w));
         return l;
     }
-    private String line(Oficina.Got w) { Oficina.Piece p = table.piece(w.id); return (p.style ? "Estilo " : "Selo ") + (w.fresh ? "novo: " : "repetido: ") + p.name + " (" + table.rarity[p.rar].toLowerCase(java.util.Locale.ROOT) + ")"; }
+    private String line(Oficina.Got w) { Oficina.Piece p = table.piece(w.id); return (p.style ? "Estilo " : p.id.startsWith("a.") ? "Adesivo " : "Selo ") + (w.fresh ? "novo: " : "repetido: ") + p.name + " (" + table.rarity[p.rar].toLowerCase(java.util.Locale.ROOT) + ")"; }
 
     /* ---------------------------------------------- a esteira */
 
@@ -134,7 +134,7 @@ final class ButtonsScreen {
         List<Oficina.Piece> list = new ArrayList<>(), lack = new ArrayList<>();
         int[] have = new int[2];
         for (int r = 0; r < 4; r++) for (Oficina.Piece p : table.all) {
-            if (p.rar != r) continue;
+            if (p.rar != r || p.id.startsWith("a.")) continue;       // os adesivos moram na pedaleira
             boolean in = mine.has(table, got(), p.id);
             if (in) have[p.style ? 0 : 1]++;
             if (p.style == (tab == 0)) (in ? list : lack).add(p);
@@ -173,8 +173,8 @@ final class ButtonsScreen {
         g.button(">", x + w - 56, py, 56, 34, false, true, () -> page = (page + 1) % pages);
     }
     /** A conquista que dá esta peça; null: só sorteio. */
-    private String by(String id) { for (Prize.Mark m : g.person.table.marks) if (table.sure(m.id).equals(id)) return m.id; return null; }
-    private Bitmap chip(Oficina.Piece p, String seal) {
+    String by(String id) { for (Prize.Mark m : g.person.table.marks) if (table.sure(m.id).equals(id)) return m.id; return null; }
+    Bitmap chip(Oficina.Piece p, String seal) {
         final String key = p.style ? p.id + "/" + seal : p.id;
         Bitmap b = chips.get(key);
         if (b != null) return b;

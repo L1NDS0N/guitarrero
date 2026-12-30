@@ -32,6 +32,18 @@ const OPS = {
       return mode === 'low' ? v2 : mode === 'band' ? v1 * r : x - r * v1 - v2;
     };
   },
+  /** Botão de som do amplificador: hz sobe ou desce db. kind: low (daí para baixo), high (daí para cima) ou peak (em volta, na largura de q). Fixo: não segue o balanço. */
+  eq(b, rate) {
+    const kind = b.kind ?? 'peak', A = 10 ** ((b.db ?? 0) / 40), t = Math.tan(Math.PI * clamp(b.hz, 30, rate * 0.4) / rate), Q = b.q ?? 0.7;
+    const g = kind === 'low' ? t / Math.sqrt(A) : kind === 'high' ? t * Math.sqrt(A) : t, r = kind === 'peak' ? 1 / (Q * A) : 1 / Q, h = 1 / (1 + g * (g + r));
+    const m0 = kind === 'high' ? A * A : 1, m1 = kind === 'peak' ? r * (A * A - 1) : kind === 'low' ? r * (A - 1) : r * (1 - A) * A, m2 = kind === 'low' ? A * A - 1 : kind === 'high' ? 1 - A * A : 0;
+    let s1 = 0, s2 = 0;
+    return x => {
+      const v1 = h * (s1 + g * (x - s2)), v2 = s2 + g * v1;
+      s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+      return m0 * x + m1 * v1 + m2 * v2;
+    };
+  },
   /** Atraso: ms e back (quanto volta). Curto e balançando é roda; curto e oscilando, coro ou flanger; comprido, eco. */
   delay(b, rate) {
     const ms = num(b.ms, 10), back = num(b.back, 0), size = Math.ceil(LONGEST * rate) + 4, ring = new Float64Array(size);
@@ -88,17 +100,39 @@ const OPS = {
 /** Os blocos que existem: pedal com outro, de um jogo mais novo, não entra na pedaleira. */
 export const known = pedal => Array.isArray(pedal?.chain) && pedal.chain.length > 0 && pedal.chain.every(b => Object.hasOwn(OPS, b.op));
 
-/** Os pedais ligados, em série, na ordem. chains: a lista de blocos de cada um. */
+const QUICK = 0.03, SLACK = 1.4;                            // segundos da medida rápida, e quanto o amplificador pode passar dela
+const TAMED = 1;                                            // segundos: a medida do volume do amplificador, mais lenta que a dos pedais, para não achatar o que se toca
+/** Os pedais ligados, em série, na ordem, e o amplificador no fim. chains: a lista de blocos de cada pedal; amp: a do amplificador (amp), ou null.
+ *  O pedal soa só na nota longa; o amplificador, sempre. Os dois só mexem no som da faixa: no erro ela é subtraída, e o amplificador some junto. */
 export class Board {
   a = 0; b = 0;                                             // o que sai: a no lugar da faixa, no volume dela; b somado à gravação, para o som sem efeito sair de lá
   #rate; #all; #n = 0; #w = 0; #bend = 0; #in = 0; #out = 0; #gain = 1; #u = 0; #c = { bend: 0, wave: 0, turn: true };
-  constructor(rate, chains) {
+  #amp; #vol; #still = { bend: 0, wave: 0, turn: true }; #ain = 0; #aout = 0; #again = 1; #au = 0; #fin = 0; #fout = 0; #top = 8;
+  constructor(rate, chains, amp = null) {
     this.#rate = rate;
     this.#all = chains.flat().map(b => ({ run: OPS[b.op](b, rate), step: (b.lfo ?? 0) / rate, p: 0, wet: num(b.wet, 1), dry: num(b.dry, 0), own: b.op === 'octave' }));
+    this.#amp = amp?.chain.map(b => OPS[b.op](b, rate)) ?? null; this.#vol = 10 ** ((amp?.vol ?? 0) / 20);
   }
-  get idle() { return this.#w === 0; }
+  get idle() { return this.#w === 0 && !this.#amp; }
   /** Uma amostra da faixa. held: há nota longa na mão; bend: o balanço, de -1 a 1. */
   step(s, held, bend) {
+    this.#stomp(s, held, bend);
+    if (!this.#amp) return;
+    const x = this.a;
+    let y = x;
+    for (const run of this.#amp) y = run(y, this.#still);
+    this.#still.turn = false;                               // nada aqui se mexe: as contas caras, uma vez só
+    if (x * x > 1e-9 || this.#au) {
+      const k = Math.max(1 / (TAMED * this.#rate), 1 / (this.#au + 1)); this.#au++;
+      this.#ain += (x * x - this.#ain) * k; this.#aout += (y * y - this.#aout) * k;
+      if (this.#ain > 1e-6 && this.#aout > 1e-9) this.#again += (clamp(Math.sqrt(this.#ain / this.#aout), 0.05, 8) - this.#again) * Math.max(4 / (TAMED * this.#rate), 1 / (this.#au / 8 + 1));
+    }
+    // A medida lenta não vê a música sair do grave para o agudo, e a primeira nota sairia com o volume do trecho de antes: a rápida só segura o que passa
+    const f = 1 / (QUICK * this.#rate); this.#fin += (x * x - this.#fin) * f; this.#fout += (y * y - this.#fout) * f;
+    const cap = this.#fout > 1e-9 ? SLACK * Math.sqrt(this.#fin / this.#fout) : 8; this.#top = Math.min(cap, this.#top + (cap - this.#top) * f * 2);
+    this.a = y * Math.min(this.#again, this.#top) * this.#vol; this.b = this.a - s;
+  }
+  #stomp(s, held, bend) {
     const goal = held && this.#all.length ? 1 : 0, r = this.#rate, c = this.#c;
     if (goal === 0 && this.#w === 0) { this.a = s; this.b = 0; this.#u = 0; return; }
     this.#w += (goal - this.#w) / (IN * r); if (Math.abs(goal - this.#w) < 1e-3) this.#w = goal;
@@ -145,6 +179,25 @@ export function move(list, i, by) { const l = [...list], [o] = l.splice(i, 1); l
 /** As listas de blocos dos ligados. */
 export const chains = (T, list) => list.filter(o => o[1]).map(o => T.pedais.find(p => p.id === o[0]).chain);
 
+/* ------------------------------------------------ o amplificador (#206): um por instrumento, com o filtro já regulado dele e três botões a partir dali */
+
+export const KNOBS = ['grave', 'medio', 'agudo'], MIDDLE = 5, TOP = 10, NOTCH = 2.4;       // de 0 a 10; no meio, o som como veio; dB por risco
+const TONE = [{ kind: 'low', hz: 130 }, { kind: 'peak', hz: 650, q: 0.7 }, { kind: 'high', hz: 2600 }];
+/** O que foi guardado de um instrumento, { on, set: { amplificador: [grave, médio, agudo] } }, só com o que vale. on: '' sem amplificador, o som da gravação. */
+export function amps(T, got, kept) {
+  const set = {}, mine = id => T.amps.some(a => a.id === id && (a.by === null || got.includes(a.by)));
+  for (const a of T.amps) { const k = kept?.set?.[a.id]; if (Array.isArray(k) && k.length === 3 && k.every(v => Number.isInteger(v) && v >= 0 && v <= TOP)) set[a.id] = [...k]; }
+  return { on: mine(kept?.on) ? kept.on : '', set };
+}
+export const knobs = (mine, id) => mine.set[id] ?? KNOBS.map(() => MIDDLE);
+/** Um risco para um lado ou para o outro, ou direto num número. */
+export const twist = (mine, id, k, to) => ({ ...mine, set: { ...mine.set, [id]: knobs(mine, id).map((v, i) => (i === k ? clamp(to, 0, TOP) : v)) } });
+/** Os blocos de um amplificador com os botões assim; os botões ficam entre a válvula e o alto-falante. null: nenhum. */
+export function amp(T, id, set) {
+  const a = T.amps.find(x => x.id === id);
+  return a ? { vol: a.vol, chain: [...a.pre, ...TONE.map((t, i) => ({ op: 'eq', ...t, db: (set[i] - MIDDLE) * NOTCH })).filter(t => t.db !== 0), ...a.post] } : null;
+}
+
 /* ------------------------------------------------ a prévia: corda dedilhada, feita aqui, sem gravação de ninguém */
 
 const TUNE = [[0, 1.4, 55], [1.5, 0.3, 58], [1.8, 0.3, 60], [2.1, 1.7, 62], [3.9, 0.3, 60], [4.2, 1.6, 57]];        // segundo, duração, nota
@@ -182,8 +235,8 @@ function reeds(rate) {
 if (typeof registerProcessor === 'function') registerProcessor('pedaleira', class extends AudioWorkletProcessor {
   constructor(o) {
     super();
-    this.board = new Board(sampleRate, o.processorOptions?.chains ?? []); this.held = false; this.bend = 0;
-    this.port.onmessage = ({ data: d }) => { if (d.done) this.done = true; if (d.chains) this.board = new Board(sampleRate, d.chains); if ('held' in d) { this.held = d.held; this.bend = d.bend; } };
+    this.board = new Board(sampleRate, o.processorOptions?.chains ?? [], o.processorOptions?.amp); this.held = false; this.bend = 0;
+    this.port.onmessage = ({ data: d }) => { if (d.done) this.done = true; if (d.chains) this.board = new Board(sampleRate, d.chains, d.amp); if ('held' in d) { this.held = d.held; this.bend = d.bend; } };
   }
   process([[x]], [[a], [b]]) {
     if (this.done) return false;

@@ -145,11 +145,12 @@ final class DeviceSound implements Sound {
         else pool.play(fx.get(name), vol, vol, 1, 0, rate);
     }
 
-    private int bar;                                        // a alavanca que está soando
+    private int bar, back;                                  // a alavanca que está soando, e a volta dela, que ninguém interrompe a não ser stop
     @Override public synchronized void lever(int way, int semis) {
         if (bar != 0) pool.stop(bar);
-        bar = way == 3 ? 0 : pool.play(fx.get(way == 1 ? "alavanca" : "volta"), 0.3f, 0.3f, 1, 0, (float) Math.pow(2, semis / 12.0));
-        if (way == 2) bar = 0;
+        if (way == 3 && back != 0) pool.stop(back);
+        int id = way == 3 ? 0 : pool.play(fx.get(way == 1 ? "alavanca" : "volta"), 0.3f, 0.3f, 1, 0, (float) Math.pow(2, semis / 12.0));
+        bar = way == 1 ? id : 0; if (way > 1) back = id;
     }
 
     /** A reverberação do aparelho entra por cima da música, que segue inteira e no tempo. Nem todo aparelho tem. */

@@ -101,7 +101,8 @@ final class Moons {
         return out;
     }
 
-    private static final int[][] WAIT = {{560, 700, 1050}, {500, 620, 950}};      // Difícil e Expert: ms para dar a volta, dupla, meia e inteira
+    private static final int[][] WAIT = {{640, 700, 1050}, {620, 640, 950}};      // Difícil e Expert: ms para dar a volta, dupla, meia e inteira, contando quem aperta atrasado
+    private static final int FIRST = 3000;                  // nos primeiros ms da música os polegares ainda estão chegando
     private static final int[] MOST = {0, 1000, 1500}, ONE = {170, 150};          // o máximo que se espera pela volta; o mínimo entre duas notas do polegar que ficou sozinho
     private static final int READY = 80;                    // o polegar chega solto
 
@@ -158,7 +159,7 @@ final class Moons {
             Pick.Fit best = null;
             for (int i = 0; i < notes.length; i++) {
                 Rules.Note n = notes[i];
-                if (n.ms < from || n.ms >= to || n.ms - last < APART || n.moon > 0) continue;
+                if (n.ms < from || n.ms >= to || n.ms - last < APART || n.ms < notes[0].ms + FIRST || n.moon > 0) continue;
                 int k = b;
                 while (k > 0 && beats[k] > n.ms + 40) k--;
                 while (k + 1 < beats.length && beats[k + 1] <= n.ms + 40) k++;      // a batida da nota

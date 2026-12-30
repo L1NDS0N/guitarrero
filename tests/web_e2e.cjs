@@ -599,7 +599,7 @@ const cases = {
         pad.axes = k > 0 && k < 1.4 ? [Math.sin(Math.min(1, k) * Math.PI), -Math.cos(Math.min(1, k) * Math.PI), 0, 0] : [0, 0, 0, 0];
       }, 4);
     });
-    await p.waitForFunction(() => { const m = guitarrero.moons; return m.next && m.next.n.ms - guitarrero.now() < 350; }, null, { timeout: 40000 }); await shot(p, 'lua-vem');
+    await p.waitForFunction(() => { const m = guitarrero.moons; return m.next && m.next.n.ms - guitarrero.now() < 1200; }, null, { timeout: 40000 }); await shot(p, 'lua-vem');
     assert.match(await p.evaluate(() => guitarrero.saying), /Gire o manche/);
     await p.waitForFunction(() => guitarrero.moons.hand && guitarrero.moons.part > 0.3, null, { polling: 5 }); await shot(p, 'lua-giro');
     await p.waitForFunction(() => guitarrero.moons.count === 1); await shot(p, 'lua-valeu');
@@ -816,14 +816,15 @@ const cases = {
       f();
       return list.map(m => m.n.turn.filter(t => t).length);
     });
-    assert(kinds.join() === '2,1,2', `luas da música: ${kinds}`);
-    await p.waitForFunction(() => { const m = guitarrero.moons; return m.next && m.next.n.ms - guitarrero.now() < 350; }, null, { timeout: 60000 });
-    assert.match(await p.evaluate(() => guitarrero.saying), /Luas duplas/); await shot(p, 'lua-toque-vem');
-    await p.waitForFunction(() => guitarrero.moons.hand && guitarrero.moons.part > 0.4, null, { polling: 5, timeout: 60000 }); await shot(p, 'lua-toque');      // se a foto demorou e a primeira volta passou, vale a da outra dupla, mais adiante
-    await p.waitForFunction(() => guitarrero.moons.fire === 2, null, { polling: 5, timeout: 60000 }); await shot(p, 'fogo-verde');
-    await p.waitForFunction(() => guitarrero.moons.i === 3, null, { timeout: 60000 });
+    assert(kinds.join() === '1,1,2', `luas da música: ${kinds}`);
+    // A foto trava a tela por mais de meio segundo numa máquina lenta: por isso as duas são da segunda lua, que é para perder mesmo
+    const near = k => p.waitForFunction(k => { const m = guitarrero.moons; return m.i === k && m.next.n.ms - guitarrero.now() < 1100; }, k, { polling: 5, timeout: 60000 });
+    await p.waitForFunction(() => /Meia-lua/.test(guitarrero.saying), null, { polling: 5, timeout: 60000 }); assert.strictEqual(await p.evaluate(() => guitarrero.moons.i), 0, 'o aviso vem antes da primeira');
+    await near(1); await shot(p, 'lua-toque-vem');
+    await p.waitForFunction(() => guitarrero.moons.hand || guitarrero.moons.i === 2, null, { polling: 5, timeout: 60000 }); await shot(p, 'lua-toque');
+    await p.waitForFunction(() => guitarrero.moons.i === 3, null, { timeout: 60000 }); assert.strictEqual(await p.evaluate(() => guitarrero.moons.fire), 2, 'a dupla acende o fogo verde'); await shot(p, 'fogo-verde');
     assert.deepStrictEqual(await p.evaluate(() => guitarrero.moons.list.map(m => m.n.st)), [1, 2, 1], 'a volta vale, e só apertar perde a nota');
-    return [p, 'as duas voltas de cada dupla valem e acendem o fogo verde; só apertar perde a nota'];
+    return [p, 'a volta vale, as duas da dupla acendem o fogo verde, e só apertar perde a nota'];
   },
   async 'slide no toque'() {                                // o dedo aperta, segura e vai para o botão vizinho; quem fica parado perde a chegada
     const p = await open('', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

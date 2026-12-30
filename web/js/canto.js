@@ -56,8 +56,9 @@ export class Canto {
     const more = button(`Segunda voz quando afinar: ${opt.coro ? 'ligada' : 'desligada'}`, 'coro', () => { opt.coro = !opt.coro; this.home.store(); this.draw(); this.box.querySelector('#cantar-coro').focus(); });
     more.setAttribute('role', 'switch'); more.setAttribute('aria-checked', !!opt.coro);
     const two = s.lifts?.includes('voz');
-    row.append(go, button('Só karaokê', 'livre', start(true)), button(late === undefined ? 'Acertar o atraso' : 'Medir de novo', 'medir', () => { this.back = true; this.box.close(); this.home.tune(); }));
+    row.append(button('Só karaokê', 'livre', start(true)), button(late === undefined ? 'Acertar o atraso' : 'Medir de novo', 'medir', () => { this.back = true; this.box.close(); this.home.tune(); }));
     if (two) row.append(more);
+    row.append(go);                                      // nas janelas, o principal fica à direita
     this.box.replaceChildren(leave, title, el('p', 'Cada faixa é uma sílaba: mais alta, mais aguda. O risco é a sua voz, e a faixa acende quando você acerta. Qualquer oitava vale.'),
       el('p', 'Use fone com fio, se tiver: sem fone, a música entra no microfone, e o Bluetooth atrasa.', 'aviso'),
       el('p', `Atraso da voz: ${late === undefined ? 'falta medir, leva dez segundos' : `${late} ms, já descontado`}. Só karaokê: sem microfone nem pontos.`),

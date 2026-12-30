@@ -1854,6 +1854,7 @@ public final class Check {
                 case "pacote": CloudCheck.pack(new File(new File(a[3]).getParentFile(), "pacote.json")); break;
                 case "conta": CloudCheck.screens(); break;
                 case "partes": PartsCheck.all(); break;
+                case "campanha": CampanhaCheck.run(new File(new File(a[3]).getParentFile(), "campanha.json")); CampanhaCheck.screens(); break;
                 case "ranking": PartsCheck.rank(a[3]); break;
                 case "plateia": CrowdCheck.run(new File(new File(a[3]).getParentFile(), "plateia.json")); break;
                 case "outra": RivalCheck.run(new File(new File(a[3]).getParentFile(), "outra.json")); RivalCheck.lan(); break;

@@ -29,10 +29,10 @@ const root = new El('body'), make = (tag, id, cls = '', up = root) => { const e 
 globalThis.document = {
   createElement: tag => new El(tag),
   querySelector: s => root.all().find(e => `#${e.id}` === s),
-  querySelectorAll: s => root.all().filter(e => e.cls.split(' ').includes(s.slice(1))),
+  querySelectorAll: s => root.all().filter(e => s === 'dialog[open]' ? e.tag === 'dialog' && e.open : e.cls.split(' ').includes(s.slice(1))),
 };
 globalThis.matchMedia = () => ({ matches: false });
-const box = make('dialog', 'limpeza'), options = make('dialog', 'opcoes'), studioBox = make('dialog', 'estudio');
+const box = make('dialog', 'limpeza'), options = make('dialog', 'opcoes'), studioBox = make('dialog', 'mais-minhas');
 let vault = 0, back = 0;
 make('button', '', 'abrir-limpeza', options); make('button', '', 'abrir-limpeza', studioBox);
 make('button', 'abrir-nuvem').onclick = () => { vault++; }; make('button', 'abrir-estudio').onclick = () => { back++; };

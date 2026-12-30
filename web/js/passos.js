@@ -74,7 +74,8 @@ export function cover(box, s, picture, now = true) {
  * ([valor, nome, escolhido]), set(chave, valor), sum() o resumo, how() como vai ser tocada, can(), picture, invite(), exit() ao Início.
  */
 export class Passos {
-  at = COVERS; finding = false; #home; #seen; #hits; #aim = null; #soon = 0; #from = COVERS;
+  at = COVERS; finding = false; origin = null;             // origin: volta para quem abriu o perfil, se não foi a fileira
+  #home; #seen; #hits; #aim = null; #soon = 0; #from = COVERS;
   constructor(home) {
     this.#home = home;
     const list = $('#lista'), click = (id, act) => { $(id).onclick = act; };
@@ -94,13 +95,16 @@ export class Passos {
   /** Entra num passo. how: com o foco na escolha de agora. */
   go(at, focus = true) {
     if (at !== COVERS && !this.#home.sel()) at = COVERS;
+    if (at === COVERS) this.origin = null;
     this.at = at; this.finding = false;
     this.draw();
     if (focus) this.focus();
   }
   focus() { ($(this.at === COVERS ? '#lista [aria-current=true]' : this.at === SHEET ? '#tocar' : this.at === PART ? '#op-part [aria-pressed=true]' : '#op-diff [aria-pressed=true]') ?? $('#lista button'))?.focus({ preventScroll: true }); }
   /** Um passo para trás; do primeiro, ao Início. */
-  back() { if (this.finding) this.go(COVERS); else if (this.at === COVERS) this.#home.exit(); else this.go(this.at - 1); }
+  back() { if (this.at === SHEET && this.origin) this.gone(); else if (this.finding) this.go(COVERS); else if (this.at === COVERS) this.#home.exit(); else this.go(this.at - 1); }
+  /** Sai do perfil para onde ele foi aberto. */
+  gone() { const to = this.origin; this.origin = null; if (!to) return this.go(COVERS); this.at = COVERS; this.#home.exit(); to(); }
   /** A barra dos destinos, só com os desenhos: os mesmos botões do Início. */
   rail() {
     $('#rumo').replaceChildren(...[...document.querySelectorAll('#itens .linha')].map((o, i) => {
@@ -165,6 +169,7 @@ export class Passos {
     });
     if (!s) return;
     const n = H.stars(s);
+    $('#abrir-arrumar').hidden = !s.own;
     document.querySelectorAll('.capa-de').forEach(e => { if (at !== COVERS) cover(e.firstElementChild, s, H.picture); });
     document.querySelectorAll('.nome-de').forEach(e => { e.textContent = s.title; });
     document.querySelectorAll('.artista-de').forEach(e => { e.textContent = s.artist; });

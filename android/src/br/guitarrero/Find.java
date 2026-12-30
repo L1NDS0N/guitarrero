@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 
-/** Procurar e letras na escolha da música (#192): só contas sobre os nomes. Igual a web/js/find.js, conferido por HomeCheck.java. */
+/** Procurar, letras e a ordem de Minhas Músicas (#192): só contas sobre os nomes. Igual a web/js/find.js, conferido por HomeCheck.java. */
 final class Find {
     /** Um achado: um artista de duas músicas ou mais, com as posições delas, ou uma música (artist nulo), na posição at. */
     static final class Hit { String artist; List<Integer> of; int at; }
@@ -48,4 +48,37 @@ final class Find {
     static List<String> letters(List<String> all) { TreeSet<String> l = new TreeSet<>(); for (String s : all) l.add(initial(s)); return new ArrayList<>(l); }
     /** A posição da primeira música daquela letra na fileira de agora; -1: nenhuma ali, e a letra fica apagada. */
     static int first(List<String> row, String letter) { for (int i = 0; i < row.size(); i++) if (initial(row.get(i)).equals(letter)) return i; return -1; }
+
+    /* Minhas Músicas: em ordem alfabética, ou por artista */
+
+    /** As posições em ordem alfabética do nome, sem ligar para acento nem maiúscula. */
+    static List<Integer> sorted(List<String> names) {
+        final List<String> n = new ArrayList<>();
+        List<Integer> l = new ArrayList<>();
+        for (String s : names) { l.add(n.size()); n.add(plain(s)); }
+        Collections.sort(l, (a, b) -> { int d = n.get(a).compareTo(n.get(b)); return d != 0 ? d : a - b; });
+        return l;
+    }
+    /** Por artista: uma pilha para quem tem duas músicas ou mais, com as grafias parecidas juntas e sem contar os convidados; o resto, e o que não tem artista, vai para alone. songs: [nome, artista]. */
+    static List<Hit> shelf(List<String[]> songs, List<Integer> alone) {
+        List<String> names = new ArrayList<>(), who = new ArrayList<>();
+        for (String[] s : songs) names.add(s[0]);
+        Map<String, Hit> by = new LinkedHashMap<>();
+        List<Integer> order = sorted(names);
+        for (int i : order) { String n = Tags.lead(songs.get(i)[1] == null ? "" : songs.get(i)[1]), k = Tags.fold(n); Hit h = by.get(k); if (h == null) { h = new Hit(); h.artist = n; h.of = new ArrayList<>(); by.put(k, h); } h.of.add(i); }
+        List<Hit> piles = new ArrayList<>(), out = new ArrayList<>();
+        List<Integer> stacked = new ArrayList<>();
+        for (Map.Entry<String, Hit> e : by.entrySet()) if (!e.getKey().isEmpty() && e.getValue().of.size() > 1) { piles.add(e.getValue()); stacked.addAll(e.getValue().of); }
+        for (int i : order) if (!stacked.contains(i)) alone.add(i);
+        for (Hit h : piles) who.add(h.artist);
+        for (int i : sorted(who)) out.add(piles.get(i));
+        return out;
+    }
+    /** O artista com outro nome; os convidados da música continuam. */
+    static String renamed(String artist, String name) {
+        String s = artist == null ? "" : artist.trim(), n = name.trim();
+        if (n.isEmpty()) return s;
+        n += s.substring(Tags.lead(s).length());
+        return n.substring(0, Math.min(60, n.length())).trim();
+    }
 }

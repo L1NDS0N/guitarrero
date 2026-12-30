@@ -61,8 +61,10 @@ import { drawCue } from './cue.js';
 import { optionsScreen } from './options.js';
 import { reach as nearTaps } from './press.js';
 import { drawHome, dressIcons, resume as lastSong } from './home.js';
-import { leave, setupBack } from './voltar.js';
-import { Passos, COVERS, FACE, HARD } from './passos.js';
+import { front as upper, leave, setupBack } from './voltar.js';
+import { Passos, COVERS, SHEET, FACE, HARD } from './passos.js';
+import { ask, Minhas } from './minhas.js';
+import { renamed } from './find.js';
 
 nearTaps();
 
@@ -160,7 +162,7 @@ function setupSteps() {
     all: () => cat.songs, songs, sel: () => sel, stars: s => bestOf(s)?.stars ?? 0, cats: () => cat.categories, tab: () => tab, can: () => !!sel?.notes[opt.diff] && (steps.at !== COVERS || songs().includes(sel)), picture: studio.picture, invite, exit: () => { maos?.close(); show('menu'); }, calm: () => opt.calm,
     take: (s, byHand) => { sel = s; drawChoice(byHand); },
     turn: id => { tab = id; if (!songs().includes(sel)) sel = songs()[0] ?? sel; drawList(); $('#op-aba [aria-pressed=true]')?.focus({ preventScroll: true }); },
-    sum: () => { const best = bestOf(sel), now = parts?.doing(sel); return `${now ? `Fazendo ${now.toLowerCase()}   ` : ''}${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : notesOf(sel.notes[opt.diff])}`; },
+    sum: () => { const best = bestOf(sel), now = parts?.doing(sel); return `${now ? `Fazendo ${now.toLowerCase()}   ` : ''}${mmss(sel.length_ms)}   ${playing(sel) && `${playing(sel)}   `}${best?.score ? `Recorde ${best.score.toLocaleString('pt-BR')}` : notesOf(sel.notes[opt.diff])}${sel.own && outdated(sel) ? '\nDá para atualizar, em Arrumar' : ''}`; },
     how: () => how(sel),
     parts: () => {
       const now = studio.partOf(sel), l = studio.mapsOf(sel).map(k => {
@@ -225,7 +227,7 @@ addEventListener('keydown', e => {
   if (!onMenu() || e.ctrlKey || e.metaKey || e.altKey) return;
   const go = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
   if (go && !(go[0] && e.target.id === 'busca-texto')) { walk(...go); e.preventDefault(); }
-  if (e.key === 'Escape') back();
+  if (e.key === 'Escape' && screen === 'musicas') { e.preventDefault(); back(); }      // o mesmo Esc não pode fechar a janela que o Voltar abre
 });
 
 function choices(box, names, key, after) {
@@ -641,7 +643,8 @@ function menuPad() {
   }
   if ($('#opcoes').open) return panel.pad(down);
   if ($('#galeria').open && down & 0xf << 12) return walkFaces((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
-  const box = document.querySelector(`dialog[open]`) || document, all = [...box.querySelectorAll('button:not(:disabled), a[href], summary')].filter(e => e.offsetParent);
+  if ($('#estudio').open && !document.querySelector('dialog[open]:not(#estudio)') && down & 0xf << 12) return mine.walk((down >> 15 & 1) - (down >> 14 & 1), (down >> 13 & 1) - (down >> 12 & 1));
+  const box = upper() || document, all = [...box.querySelectorAll('button:not(:disabled), a[href], summary')].filter(e => e.offsetParent);
   let i = all.indexOf(document.activeElement);
   if (down & (1 << 13 | 1 << 15)) all[(i + 1) % all.length]?.focus();
   if (down & (1 << 12 | 1 << 14)) all[(i - 1 + all.length) % all.length]?.focus();
@@ -1231,60 +1234,84 @@ function hold(by) {
 const renoted = (id, diff) => { const s = own.find(x => x.id === id); if (!s) return; Object.assign(s, diff); if (s.hand) forget(id, s); mergeOwn(); };       // só quem edita zera, e o editor avisa antes
 /** Espera acabar o que está andando e toma a vez. A conta e a troca são no mesmo passo: dois pedidos nunca entram juntos. */
 const turn = async () => { while (working) await new Promise(ok => { waiting.push(ok); }); hold(1); };
+/** O recado do Estúdio, na lista e na janela de arrumar. */
+const tell = t => { $('#estudio-aviso').textContent = $('#arrumar-aviso').textContent = t; };
 const band = {
-  turn, free: () => hold(-1), busy: id => redo.on(id), lead: () => cat.lead_ms, find: id => cat.songs.find(s => s.id === id), say: t => { $('#estudio-aviso').textContent = t; },
+  turn, free: () => hold(-1), busy: id => redo.on(id), lead: () => cat.lead_ms, find: id => cat.songs.find(s => s.id === id), say: t => tell(t),
   done: (id, diff) => { const s = own.find(x => x.id === id); if (s) { Object.assign(s, diff); mergeOwn(); } },
-  changed: () => { drawChoice(); if ($('#estudio').open) drawStudio(); }, use: (s, k) => { setPart(s, k); store(); drawList(); }, sings: s => !!canto && (s.own || canSing(s)), sing: s => canto.open(s),
+  changed: () => { drawChoice(); drawStudio(); }, use: (s, k) => { setPart(s, k); store(); drawList(); }, sings: s => !!canto && (s.own || canSing(s)), sing: s => canto.open(s),
 };
-const redo = new Redo({ lead: band.lead, turn, free: band.free, done: band.done }), parts = new Parts(band, $('#partes'));
+const redo = new Redo({ changed: () => mine.draw(), lead: band.lead, turn, free: band.free, done: band.done }), parts = new Parts(band, $('#partes'));
 const editor = new Editor({
   box: $('#editor'), get names() { return cat.difficulties; }, lead: () => cat.lead_ms, offset: () => opt.offset, lanes: () => opt.lanes,
   records: s => Object.keys(opt.best).some(k => k.startsWith(`${mapOf(s)}/`)),
   saved: renoted, test: startTrial, lrc: s => searchLrc(lyricsApi, s, (s.length_ms - cat.lead_ms) / 1000),
-  close: text => { snd.stop(); show('menu'); drawStudio(); $('#estudio-aviso').textContent = text; $('#estudio').showModal(); snd.ambience(true); document.getElementById(`editar-${editor.song.id}`)?.focus(); },
+  close: text => { snd.stop(); show('menu'); openStudio(); const s = own.find(x => x.id === editor.song.id); if (s) openTidy(s); tell(text); snd.ambience(true); $('#arrumar .editar')?.focus(); },
 });
 function openEditor(s) {
-  $('#estudio').close();
+  $('#arrumar').close(); if ($('#estudio').open) $('#estudio').close();
   snd.ambience(false);
   show('editor');
   editor.open(s);
 }
+/** Há algo novo para esta música? As notas que a pessoa editou não contam. */
+const outdated = s => s.notes.some(n => n) && studio.lacks(s).length > (s.hand ? 1 : 0);
+const mine = new Minhas({
+  own: () => own, stars: s => bestOf(s)?.stars ?? 0, picture: studio.picture, lead: () => cat.lead_ms, sel: () => sel, fix: s => openTidy(s),
+  note: s => { const now = redo.doing(s.id) || parts.doing(s); return now ? now.replace(/^./, c => c.toUpperCase()) : !s.notes.some(n => n) ? 'Sem notas' : ''; }, old: outdated,
+  open: s => { $('#estudio').close(); sel = s; if (!songs().includes(s)) tab = 'todas'; drawList(); show('musicas'); steps.go(SHEET); steps.origin = () => openStudio(true); },
+  rename: async (list, name) => { for (const s of list) s.artist = renamed(s.artist, name); await studio.save(...list); mergeOwn(); },
+});
+let tidying = '';                                             // a música da janela de arrumar
+function openStudio(same = false) {
+  if (!working) tell('');
+  mine.rail(); if (!same) mine.reset(); drawStudio();
+  if (!$('#estudio').open) $('#estudio').showModal();
+  mine.tight();
+  (same && $('#estudio-lista [aria-current=true]') || [...document.querySelectorAll('#estudio-primeira, #estudio-modo [aria-pressed=true], #fechar-estudio')].find(b => b.getClientRects().length)).focus({ preventScroll: true });
+}
+function openTidy(s) { tidying = s.id; if (!working) $('#arrumar-aviso').textContent = ''; drawTidy(); if (!$('#arrumar').open) $('#arrumar').showModal(); $('#arrumar-titulo').focus(); }
 function drawStudio() {
-  const last = opt.tab || 'Minhas músicas';
-  tabPicker($('#estudio-aba'), last, v => { opt.tab = v; store(); drawStudio(); });
-  $('#estudio-ordem').value = opt.order;
+  mine.draw(); drawTidy();
+  tabPicker($('#estudio-aba'), opt.tab || 'Minhas músicas', v => { opt.tab = v; store(); drawStudio(); });
+  $('#estudio-ordem').replaceChildren(...Object.entries({ artista: 'Por artista', genero: 'Por gênero', aba: 'Só as minhas' }).map(([k, name]) => { const b = node('button', name); b.type = 'button'; b.dataset.v = k; b.setAttribute('aria-pressed', opt.order === k); b.onclick = () => { opt.order = k; store(); mergeOwn(); $(`#estudio-ordem [data-v=${k}]`).focus(); }; return b; }));
   $('#estudio-partes').textContent = named(picks(opt.parts)).replace(/^./, c => c.toUpperCase());
-  const act = (text, label, go, off) => { const b = node('button', text); b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label); b.onclick = go; return b; };
-  const fields = () => [...document.querySelectorAll('#estudio-lista input')], busy = document.activeElement, at = fields().indexOf(busy);     // o que a pessoa já escrevia noutro campo quando a lista se refaz
-  $('#estudio-lista').replaceChildren(...own.map((s, i) => {
-    const li = node('li', ''), field = (key, label) => {
-      const f = document.createElement('input');
-      f.value = s[key] ?? ''; f.maxLength = key === 'genre' ? 30 : 60; f.setAttribute('aria-label', `${label} de ${s.title}`); f.placeholder = label;
-      f.onchange = async () => { s[key] = f.value.trim() || (key === 'title' ? s.title : ''); await studio.save(s); mergeOwn(); };
-      f.onkeydown = e => { if (e.key === 'Enter') f.blur(); };
-      return f;
-    };
-    const where = document.createElement('select');
-    where.setAttribute('aria-label', `Aba de ${s.title}`);
-    tabPicker(where, s.tab, async v => { s.tab = v; await studio.save(s); mergeOwn(); });
-    if (s.place && s.place !== s.tab) where.selectedOptions[0].textContent = `${s.place} (sozinha)`;
-    const swap = d => async () => { [own[i], own[i + d]] = [own[i + d], own[i]]; own.forEach((x, k) => { x.order = k; }); await studio.save(...own); mergeOwn(); };
-    const kill = act('Apagar', `Apagar ${s.title}`, async () => {
-      if (kill.textContent === 'Apagar') { kill.textContent = 'Apagar mesmo?'; return; }
-      await studio.remove(s.id);
-      forget(s.id); redo.drop(s.id);
-      try { localStorage.removeItem(`letra:${s.id}`); } catch { /* sem letra guardada */ }
-      own = own.filter(x => x !== s);
-      mergeOwn();
-    });
-    const bar = node('div', '', 'botoes');
-    const edit = act('Editar notas', `Editar as notas de ${s.title}`, () => openEditor(s), working);
-    edit.id = `editar-${s.id}`;
-    const other = redo.other(s);
-    bar.append(edit, ...other ? [act(other[0], `${other[0]}: ${s.title}`, other[1], working)] : [], act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
-    li.append(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), parts.row(s), redo.row(s), bar);
-    return li;
-  }));
+}
+/** Tudo o que se muda numa música. Cada campo vale ao sair dele. */
+function drawTidy() {
+  const s = own.find(x => x.id === tidying), i = own.indexOf(s), box = $('#arrumar-corpo');
+  if (!s) { if ($('#arrumar').open) $('#arrumar').close(); return box.replaceChildren(); }
+  const act = (text, go, off, label = `${text} ${s.title}`) => { const b = node('button', text); b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label); b.onclick = go; return b; };
+  const fields = () => [...box.querySelectorAll('input')], busy = document.activeElement, at = fields().indexOf(busy);     // o que a pessoa já escrevia noutro campo quando a janela se refaz
+  const line = (name, e) => { const l = node('label', ''); l.append(node('span', name), e); return l; }, field = (key, label) => {
+    const f = document.createElement('input');
+    f.value = s[key] ?? ''; f.maxLength = key === 'genre' ? 30 : 60; f.setAttribute('aria-label', `${label} de ${s.title}`);
+    f.onchange = async () => { s[key] = f.value.trim() || (key === 'title' ? s.title : ''); await studio.save(s); mergeOwn(); };
+    f.onkeydown = e => { if (e.key === 'Enter') f.blur(); };
+    return line(label, f);
+  };
+  const where = document.createElement('select');
+  where.setAttribute('aria-label', `Aba de ${s.title}`);
+  const tabs = line('Aba', where);
+  tabPicker(where, s.tab, async v => { s.tab = v; await studio.save(s); mergeOwn(); });
+  if (s.place && s.place !== s.tab) where.selectedOptions[0].textContent = `${s.place} (sozinha)`;
+  const swap = d => async () => { [own[i], own[i + d]] = [own[i + d], own[i]]; own.forEach((x, k) => { x.order = k; }); await studio.save(...own); mergeOwn(); };
+  const kill = async () => {
+    if (!await ask({ title: 'Apagar a música?', text: `${s.title} sai deste aparelho, com as notas e os recordes dela. Não dá para desfazer.`, yes: 'Apagar' })) return;
+    await studio.remove(s.id);
+    forget(s.id); redo.drop(s.id);
+    try { localStorage.removeItem(`letra:${s.id}`); } catch { /* sem letra guardada */ }
+    own = own.filter(x => x !== s);
+    const seen = screen === 'musicas' && sel?.id === s.id;
+    mergeOwn();
+    if (seen) steps.gone(); else $(own.length ? '#estudio-lista button' : '#estudio-primeira')?.focus();
+  };
+  const bar = node('div', '', 'botoes'), other = redo.other(s), edit = act('Editar notas', () => openEditor(s), working, `Editar as notas de ${s.title}`);
+  edit.id = `editar-${s.id}`; edit.className = 'editar';
+  bar.append(edit, ...other ? [act(other[0], other[1], working, `${other[0]}: ${s.title}`)] : [], act('Subir', swap(-1), !i), act('Descer', swap(1), i === own.length - 1), act('Apagar', kill));
+  const go = act('Tocar', () => { $('#arrumar').close(); if ($('#estudio').open) $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]);
+  go.className = 'principal';
+  box.replaceChildren(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), tabs, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), parts.row(s), redo.row(s), bar, go);
   const f = at < 0 ? null : fields()[at];
   if (!f) return;
   f.focus();
@@ -1304,7 +1331,7 @@ async function takeIn(f, step, signal, meta, want, empty = false) {
   } catch (e) { throw new Error(studio.why(e.code)); } finally { hold(-1); }
 }
 async function addFiles(files, empty) {
-  const say = t => { $('#estudio-aviso').textContent = t; }, bad = [];
+  const say = tell, bad = [];
   let good = 0, plain = 0;
   hold(1);
   const want = empty ? undefined : opt.parts ? picks(opt.parts) : await choose($('#estudio-instrumentos'), ['guitarra'], true);
@@ -1324,24 +1351,27 @@ async function addFiles(files, empty) {
   say([good && `${good === 1 ? '1 música pronta' : `${good} músicas prontas`} para ${empty ? 'editar' : 'tocar'}.`, plain && 'Não consegui separar os instrumentos desta vez, e as notas seguem a banda inteira. Com internet, toque em Atualizar música.', ...bad].filter(Boolean).join(' '));
 }
 async function setupStudio() {
-  $('#abrir-estudio').onclick = () => { drawStudio(); $('#estudio').showModal(); tips.offer($('#estudio'), [...heard ? ['acorde'] : [], ...own.length ? ['notas'] : [], ...forDisc().length > 2 ? ['disco'] : []]); };
-  $('#fechar-estudio').onclick = () => $('#estudio').close();
-  $('#estudio-ordem').onchange = e => { opt.order = e.target.value; store(); mergeOwn(); };
+  $('#abrir-estudio').onclick = () => { openStudio(); tips.offer($('#estudio'), [...heard ? ['acorde'] : [], ...own.length ? ['notas'] : [], ...forDisc().length > 2 ? ['disco'] : []]); };
+  $('#fechar-estudio').onclick = () => { if (!mine.back()) $('#estudio').close(); };
+  $('#estudio-mais').onclick = () => { $('#mais-minhas').showModal(); $('#mais-titulo').focus(); }; $('#fechar-mais').onclick = () => $('#mais-minhas').close();
+  $('#fechar-arrumar').onclick = () => $('#arrumar').close(); $('#abrir-arrumar').onclick = () => openTidy(sel); $('#estudio-primeira').onclick = () => $('#estudio-escolher').click();
+  new ResizeObserver(() => mine.tight()).observe($('#estudio > header'));
   $('#estudio-partes').onclick = async () => { const l = await choose($('#estudio-instrumentos'), picks(opt.parts)); if (l) { opt.parts = l; store(); drawStudio(); } $('#estudio-partes').focus(); };
   let blank = false;
   $('#estudio-escolher').onclick = () => { blank = false; $('#estudio-arquivos').click(); };
-  $('#estudio-branco').onclick = () => { blank = true; $('#estudio-arquivos').click(); };
+  $('#estudio-branco').onclick = () => { $('#mais-minhas').close(); blank = true; $('#estudio-arquivos').click(); };
   $('#estudio-arquivos').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f, blank); };
   $('#estudio-guardar').onclick = async () => {
-    const say = t => { $('#estudio-aviso').textContent = t; };
+    $('#mais-minhas').close();
+    const say = tell;
     say('Juntando as músicas...');
     hold(1);                                                // apagar no meio deixaria a cópia sem a música
     try { save(await studio.backup(own), 'minhas-musicas-guitarrero.zip'); say('Cópia pronta: guarde o arquivo baixado.'); } catch (e) { say(studio.why(e.code)); }
     hold(-1);
   };
-  $('#estudio-trazer').onclick = () => $('#estudio-copia').click();
+  $('#estudio-trazer').onclick = () => { $('#mais-minhas').close(); $('#estudio-copia').click(); };
   $('#estudio-copia').onchange = async e => {
-    const f = e.target.files[0], say = t => { $('#estudio-aviso').textContent = t; };
+    const f = e.target.files[0], say = tell;
     e.target.value = '';
     if (!f) return;
     say('Abrindo a cópia...');
@@ -1357,7 +1387,7 @@ async function setupStudio() {
   setupTuner();
   setupFix();
   own = await studio.list();
-  studio.fill(own).then(n => { if (n && !document.activeElement?.closest('#estudio-lista')) mergeOwn(); });
+  studio.fill(own).then(n => { if (n && !document.activeElement?.closest('#arrumar')) mergeOwn(); });
   mergeOwn();
 }
 
@@ -1421,8 +1451,8 @@ async function makeDisc() {
   lock(false);
 }
 function setupDisc() {
-  $('#abrir-disco').onclick = () => { $('#estudio').close(); if (!burning && !burnt) { drawDisc(); $('#disco-aviso').textContent = ''; } $('#disco').showModal(); };
-  $('#fechar-disco').onclick = () => { $('#disco').close(); drawStudio(); $('#estudio').showModal(); };
+  $('#abrir-disco').onclick = () => { $('#mais-minhas').close(); $('#estudio').close(); if (!burning && !burnt) { drawDisc(); $('#disco-aviso').textContent = ''; } $('#disco').showModal(); };
+  $('#fechar-disco').onclick = () => { $('#disco').close(); openStudio(true); };
   $('#disco-nome').oninput = dropDisc;
   $('#disco-fazer').onclick = makeDisc;
   burner.clean();                                           // sobra de um disco de outra visita

@@ -79,6 +79,8 @@ Piloto das cenas que vão contar a história do jogo. Ainda em produção, fora 
 No menu: Esquerda e Direita mudam a dificuldade, Quadrado muda a velocidade, L1 e R1 trocam a categoria do disco e
 Triângulo escolhe quem é o segundo jogador e, no Jogo Rápido, se você toca guitarra ou baixo. No Co-op, os dois apertam Select juntos para o Star Power.
 
+**Manobras do manche:** com um controle analógico, no console com a luz vermelha acesa (botão Analog) e no RetroArch com o tipo de dispositivo **analog**, algumas notas pedem o manche: empurre para o lado da seta, vá e volte no ritmo ou abra os dois. Acertar enche um pouco a garrafa; errar não tira nada. Só para quem toca sozinho, e dá para desligar na pausa.
+
 ## No navegador
 
 A pasta `web/` é um site estático, com 2, 3, 4, 5 ou 6 trilhas (começa em 4, no Médio), teclado, controle e toque. Cada música só é baixada

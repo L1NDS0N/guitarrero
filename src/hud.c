@@ -346,6 +346,37 @@ static void draw_dale(const Player *p, int x, int y) {
 	for (int i = 0; i < 3; i++) spr_draw(z, SPR_HIT_SP0 + ((frame_no / 5 + i * 3) & 3), x - 4 + i * 19, y - 15 + (i & 1) * -3, 22, 28, RGB(110, 110, 110), F_ADD);
 }
 
+// O manche visto de frente, ao lado da esteira: mostra o gesto e, com a pessoa mexendo, onde ele está; valeu, brilha; passou, se apaga
+static void draw_stick(int x, int y, int off, int d, int k, int gray) {   // off: de -4096 a 4096
+	int z = Z_UI + 3, bx = x + (off * 13 >> 12);
+	if (d && !gray) lean_arrow(z, x + d * 38, y, 9, d, k);
+	spr_at(z, H_GEM0 + 2, bx - 13, y - 9, 26, 17, rgb_scale(gray ? RGB(70, 66, 70) : WHITE, k));
+	spr_at(z, H_STUD, x - 7, y - 4, 14, 9, rgb_scale(RGB(36, 24, 30), k));
+	spr_at(z, H_WHEEL, x - 28, y - 17, 56, 34, rgb_scale(gray ? RGB(70, 68, 72) : WHITE, k));
+}
+static void draw_trick(void) {
+	const Tricks *t = &tricks;
+	int gone = t->last >= 0 ? g.now - t->last_t : 9999, ok = t->last_ok;
+	const Trick *m = t->on && t->last >= 0 && gone < (ok ? 700 : 260) ? &t->list[t->last] : 0;
+	int past = m != 0, ms = 0;
+	if (!m) {
+		if (!t->on || t->i >= t->n) return;
+		m = &t->list[t->i];
+		ms = g.now - (int) pl[0].notes[m->note].ms;
+		if (ms < -T_SHOW) return;
+	}
+	int k = past ? 4096 - gone * 4096 / (ok ? 700 : 260) : clampi((ms + T_SHOW) * 25, 0, 4096);
+	for (int s = -1; s <= 1; s += 2) {
+		if (m->kind != T_WIDE && s != m->dir) continue;
+		int x = s < 0 ? 154 : 358, y = 92, a = stick[0] < 0 ? -stick[0] : stick[0], b = stick[1] < 0 ? -stick[1] : stick[1];
+		int hand = m->kind == T_WIDE ? stick[s > 0] : b > a ? stick[1] : stick[0];
+		int show = m->kind == T_PUMP ? s * icos((ms + 4000) * 16 % (2 * m->beat) * 2048 / m->beat) : s * (isin(((ms + 1000) % 700) * 2048 / 700));   // o gesto pedido, repetido
+		int off = past ? s * 4096 : hand > 32 || hand < -32 ? hand * 32 : show;
+		if (past ? ok : t->part > 300) spr_draw(Z_UI + 2, SPR_GLOW, x - 52, y - 34, 104, 68, rgb_scale(pl[0].sp_on ? RGB(40, 110, 170) : RGB(180, 96, 24), (past ? k : t->part) * 3 >> 2), F_ADD);
+		draw_stick(x, y, off, m->kind == T_PUMP && !past ? (show < 0 ? -1 : 1) : s, k, past && !ok);
+	}
+}
+
 // Três ganchos com os ataques guardados; o de baixo é o próximo a sair.
 static void draw_powers(Player *p, int x) {
 	for (int i = 0; i < 3; i++) {
@@ -504,6 +535,7 @@ void hud_draw(void) {
 		draw_jar(&pl[0], &hud[0], low);
 		draw_ze(&pl[0], &hud[0], 447, 155 + up);
 		draw_dale(&pl[0], 344, 120);
+		draw_trick();
 		K = 4096;
 		draw_scale(&pl[0], &hud[0], 446, 202 + low);
 	} else {

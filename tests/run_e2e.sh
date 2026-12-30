@@ -9,6 +9,7 @@ export LYRICS=off                              # o teste não depende da interne
 rm -rf "$OUT"; mkdir -p "$OUT/ra"
 fail=0; bad() { echo "FALHOU: $*"; fail=1; }
 
+node tests/tricks_test.mjs || bad "manobras do manche"
 make -s test-cena >"$OUT/cena.log" 2>&1 || bad "visitas dos bichos e das lendas"; grep -E "visitas|FALHOU" "$OUT/cena.log"
 
 JOBS="${E2E_JOBS:-$(nproc)}"; declare -A pid
@@ -74,6 +75,7 @@ spawn dupla python3 tests/human.py dupla "$GAME" "$SONGS"
 robo coop "$AUTO" --frames 5300 --shot 1100,1500,3000 --press "270:down,300:x,400:x"
 robo lobo "$AUTO" --frames 4700 --shot 370,1500,2200,3000,4250 --card "$OUT/lobo.mcr" --press "270:up,280:up,300:x,350:up,400:x"
 robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr" --press "270:up,300:x,350:up,400:x"
+spawn manche python3 tests/human.py manche "$GAME" "$SONGS"
 spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
 robo casa build/auto/casa_auto.cue --frames 10500 --shot 380,1300,4000,8000 --card "$OUT/casa.mcr" --press "270:up,280:up,300:x,400:x"      # o disco publicado, com uma música só, pela carreira
 robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
@@ -126,7 +128,7 @@ echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/v
 has vol2 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='
 has vol5 'BOOT\] 4 musicas, 3 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=1' '\[SOM\] t='
 has vol6 'BOOT\] 3 musicas, 3 categorias' '\[ABA\] 1 musicas=1' '\[ABA\] 2 musicas=1' '\[SOM\] t='
-echo "== controle"; cat "$OUT"/{solo,baixo,dupla,morte,grito}.log
+echo "== controle"; cat "$OUT"/{solo,baixo,dupla,manche,morte,grito}.log
 echo "== RetroArch"; grep -o '\[BOOT\].*' "$OUT/ra.log" || bad "o jogo não deu boot no RetroArch"
 [ -s "$OUT/ra/menu.png" ] || bad "RetroArch não gerou a foto"
 python3 tests/mosaic.py "$OUT/mosaico.png" "$OUT"/{carreira,coop,lobo,mula,loja,dupla,morte,cordas,cordas2,vol2,vol5,vol6}/*.png || bad "mosaico"

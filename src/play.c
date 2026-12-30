@@ -262,6 +262,11 @@ static int glide(int cur, int to, int shift) {
 	return cur + (d ? d : (to > cur) - (to < cur));
 }
 
+void play_trick(Player *p) {
+	p->sp = clampi(p->sp + SP_MAX / 16, 0, SP_MAX);
+	p->sp_flash = 30;
+}
+
 void play_step(Player *p, uint32_t held, uint32_t down) {
 	uint32_t valid = ~(p->lanes < 6 ? BTN_SQ : 0);   // o Quadrado só toca nas 6 Cordas
 	held &= valid;

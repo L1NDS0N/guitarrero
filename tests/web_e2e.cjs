@@ -3666,7 +3666,7 @@ const online = {
 };
 
 // PARTE=2/4 roda um quarto dos casos, para o CI dividi-los em máquinas (tests/web_partes.cjs). 'contas' são os roteiros sem navegador, logo abaixo
-const SOLO = ['menu', 'perfis gráficos', 'filtros de voz', 'mao'];      // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
+const SOLO = ['menu', 'perfis gráficos', 'filtros de voz', 'voz', 'mao'];      // desenha em alta sem placa de vídeo, e mede milissegundos: vão sozinhos
 const all = ['contas', ...Object.keys(cases)], slice = process.env.PARTE && !ANDROID ? split(all, SOLO, process.env.PARTE) : null, spent = {};
 const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === process.env.CASO);
 

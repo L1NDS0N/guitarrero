@@ -1391,15 +1391,14 @@ final class Game implements Rules.Events {
         }
         a.text(studio.busy ? a.fit(studio.status, 15, 258) : l.get(mainAt)[1], x + 5, y + ROW * SHOW + 38, 15, 0xff96221a, -1, false, false);
         List<Object[]> feet = new ArrayList<>();            // em pé, os torneios e o quintal ficam no pé da tela
-        if (tall() || up.version.isEmpty()) feet.add(new Object[] {"Sobre", (Runnable) this::openAbout});      // deitado, Atualizar abre a mesma tela e fica no lugar dele
-        if (tall()) { if (cups != null) feet.add(new Object[] {"Torneios", (Runnable) this::toCups}); feet.add(new Object[] {folk.name(), (Runnable) folk::open}); }
+        feet.add(new Object[] {up.version.isEmpty() ? "Sobre" : "Atualizar", (Runnable) this::openAbout});      // as duas abrem a mesma tela
         feet.add(new Object[] {story.T.optString("open"), (Runnable) () -> story.open(Screen.MENU)});
-        if (!up.version.isEmpty()) feet.add(new Object[] {"Atualizar", (Runnable) this::openAbout});
+        if (tall()) { if (cups != null) feet.add(new Object[] {"Torneios", (Runnable) this::toCups}); feet.add(new Object[] {folk.name(), (Runnable) folk::open}); }
         if (!tall()) { if (cups != null) cups.badge(); folk.plate(cups == null ? 14 : 132); }
         float fx = 0, share = (161 - 5 * (feet.size() - 1)) / 4f;
         for (int i = 0; i < feet.size(); i++) {
             boolean red = feet.get(i)[0].equals("Atualizar");
-            float fw = !tall() ? red || i > 0 ? 98 : 58 : feet.size() == 4 ? share : (161 - 5f * (feet.size() - 1)) / feet.size();
+            float fw = !tall() ? red || i > 0 && up.version.isEmpty() ? 98 : 58 : feet.size() == 4 ? share : (161 - 5f * (feet.size() - 1)) / feet.size();
             foot((String) feet.get(i)[0], fx, fw, red, (Runnable) feet.get(i)[1]);
             fx += fw + 5;
         }

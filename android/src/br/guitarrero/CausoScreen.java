@@ -21,7 +21,7 @@ final class CausoScreen {
     private final Game g;
     private final Art a;
     Causo c;                                                // a cena que está passando; null: a lista
-    private int k, step;
+    private int k, step, light;                             // light: a cor da luz do palco, 0xrrggbb
     private Game.Screen from = Game.Screen.MENU;
     private Runnable done;
     private long last;
@@ -57,7 +57,7 @@ final class CausoScreen {
         final int me = run;
         fetch(() -> {
             Bitmap[] l = new Bitmap[scenes.length()];
-            for (int i = 0; i < l.length && me == run; i++) { try { l[i] = g.host.story(scenes.optJSONObject(i).optString("place"), 4); } catch (IOException e) { g.host.log("história: " + e); } if (me == run) small = l.clone(); }
+            for (int i = 0; i < l.length && me == run; i++) { try { l[i] = g.host.story(scenes.optJSONObject(i).optString("place"), 4); } catch (IOException | OutOfMemoryError e) { g.host.log("história: " + e); } if (me == run) small = l.clone(); }
         });
     }
     void back() {
@@ -69,6 +69,8 @@ final class CausoScreen {
     void play(int k, Runnable done) {
         stop();
         this.k = k; this.done = done; c = new Causo(scenes.optJSONObject(k)); last = 0; plain = false;
+        JSONArray l = c.scene.optJSONArray("light");
+        light = l.optInt(0) << 16 | l.optInt(1) << 8 | l.optInt(2);
         g.go(Game.Screen.SCENE);
         load();
     }
@@ -96,19 +98,9 @@ final class CausoScreen {
             try {
                 Bitmap b = g.host.story(scene.optString("place"), 1), s = g.host.story("bonecos", 1);
                 if (b == null || s == null) throw new IOException("sem desenho");
-                s = tint(s, scene.optJSONArray("light"));
                 if (me == run) { back = b; sheet = s; }
-            } catch (IOException e) { g.host.log("história: " + e); if (me == run) failed = true; }
+            } catch (IOException | OutOfMemoryError e) { g.host.log("história: " + e); if (me == run) failed = true; }      // sem memória para os desenhos, resta o texto
         });
-    }
-    /** A folha na luz do palco: a cor multiplica o desenho. */
-    private static Bitmap tint(Bitmap b, JSONArray light) {
-        int w = b.getWidth(), h = b.getHeight(), r = light.optInt(0), gr = light.optInt(1), bl = light.optInt(2);
-        if (r + gr + bl == 765) return b;
-        int[] px = new int[w * h];
-        b.getPixels(px, 0, w, 0, 0, w, h);
-        for (int i = 0; i < px.length; i++) { int p = px[i]; if (p >>> 24 != 0) px[i] = p & 0xff000000 | (p >> 16 & 255) * r / 255 << 16 | (p >> 8 & 255) * gr / 255 << 8 | (p & 255) * bl / 255; }
-        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
     }
 
     /* ------------------------------------------------ a cena */
@@ -196,8 +188,10 @@ final class CausoScreen {
         double[] s = calm ? new double[3] : Causo.sway(c.t + c.at * 700, i, talk, age);
         a.c.save();
         a.c.translate(x + (float) s[0] * k, foot + 6 - h + (float) s[1] * k); a.c.rotate((float) Math.toDegrees(s[2]));      // gira em volta de onde as cordas prendem
+        a.light(light);
         a.part(sheet, 1, p[0], p[1], p[2], p[3], -w / 2, 0, w, h, 255);
         if (m != null) a.part(sheet, 1, m[0], m[1], m[2], m[3], -w / 2 + m[4] * q, m[5] * q, m[2] * q, m[3] * q, 255);
+        a.light(0xffffff);
         a.c.restore();
     }
     /** Os botões da #192: claro, e vermelho só no principal. */

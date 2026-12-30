@@ -87,6 +87,8 @@ final class CausoCheck {
         for (int i = 0; i < 60; i++) p.step(16); p.shot("historia-so-texto");
         p.g.key(Game.Key.BACK); p.step(16); must(over[0] && p.g.story.step() == 1, "quem pula segue a campanha");
         p.g.story.play(0, null); wait(p); p.offline = false; p.g.key(Game.Key.OK); p.step(16); wait(p); must(p.g.story.ready(), "tentar de novo");
-        System.out.println("  ok   história: cinco cenas deitado e em pé, vitórias, rever, pular e sem internet");
+        p.full = true; p.g.story.play(0, null); wait(p); must(p.g.story.failed && !p.g.story.ready(), "sem memória, avisa em vez de fechar o jogo");
+        p.g.key(Game.Key.LEFT); p.step(16); must(p.g.story.plain, "sem memória, a história segue só com o texto");
+        System.out.println("  ok   história: cinco cenas deitado e em pé, vitórias, rever, pular, sem internet e sem memória");
     }
 }

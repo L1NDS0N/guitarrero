@@ -176,11 +176,11 @@ final class LifeScreen {
     void draw(float vw) {
         boolean tall = g.upright();
         in = (tall ? UP_W : W) - 32;
-        float x = (vw - in) / 2, y = g.card(in + 32, tall ? UP_H : 348, ""), step = (in + 4) / TABS.length, end = tall ? 96 : 130;
+        float x = (vw - in) / 2, y = g.card(in + 32, tall ? UP_H : 348, ""), step = (in + 4) / TABS.length;
         a.face(g.pic, x + 6, y + 18, 46, prize.wear);
-        g.button(g.who(), x + 66, y + 20, tall ? 138 : 220, 42, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
-        g.button("Sortear", x + (tall ? 210 : 294), y + 20, tall ? 84 : 90, 42, false, false, () -> { String[] n = a.names.draw(g.who()); g.rename(n[0]); g.host.save("pic", g.pic = n[1]); });
-        g.button("Pronto", x + in - end, y + 18, end, 46, true, true, g::toMenu);
+        g.button(g.who(), x + 66, y + 20, in - 66 - 156, 42, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
+        g.button("Sortear", x + in - 148, y + 20, 88, 42, false, false, () -> { String[] n = a.names.draw(g.who()); g.rename(n[0]); g.host.save("pic", g.pic = n[1]); });
+        g.close(x + in + 4, y + 17, g::toMenu);
         g.group(TABS, tab, x, y + 74, step * TABS.length - 4, tall ? 40 : 34, k -> { tab = k; page = 0; shown = -1; });
         float top = y + (tall ? 128 : 118);
         if (tab == 0) journey(x, top, tall); else if (tab == 1) training(x, top, tall); else if (tab == 2) medals(x, top, tall); else if (tab == 3) shelf(x, top, tall); else wardrobe(x, top, tall);

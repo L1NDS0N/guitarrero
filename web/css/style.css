@@ -261,9 +261,10 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 }
 #vida { width: min(680px, calc(100vw - 24px)); height: calc(100dvh - 24px); }
 #vida[open] { display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; }
-#vida header { display: flex; align-items: center; gap: 16px; }
+#vida header { display: flex; align-items: center; gap: 16px; } #vida header .fechar { position: static; float: none; flex: none; align-self: center; margin: 0; min-height: 48px; padding-block: 0; }
 #vida header .nome { flex: 1; min-width: 0; display: grid; gap: 4px; }
 #vida header .linha { display: flex; gap: 8px; }
+@media (max-width: 480px) { #vida header { flex-wrap: wrap; } #vida header .nome { display: contents; } #vida h2 { flex: 1; } #vida header .fechar { order: 1; } #vida header .linha { order: 2; flex: 1 0 100%; } }
 #vida header input { flex: 1; min-width: 0; }
 #vida .opcoes button { flex: 1 1 auto; }
 #vida .miolo { overflow: auto; overscroll-behavior: contain; min-height: 0; display: grid; align-content: start; gap: 10px; padding-right: 6px; outline-offset: -3px; }

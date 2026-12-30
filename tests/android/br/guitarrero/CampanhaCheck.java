@@ -54,6 +54,8 @@ final class CampanhaCheck {
     private static boolean has(Phone p, String s) { return PedalCheck.has(p, s); }
     /** Toca na linha i: elas são os primeiros botões da tela. */
     private static void row(Phone p, int i) { float[] b = p.g.places().get(i); p.tap((b[0] + b[2] / 2) * p.g.zoom, (b[1] + b[3] / 2 + p.g.lift()) * p.g.zoom); p.step(16); }
+    /** Já na música, sem nada no meio: numa máquina rápida ela carrega no mesmo quadro e já começa. */
+    private static boolean song(Phone p) { return p.g.screen == Game.Screen.LOADING || p.g.screen == Game.Screen.PLAY; }
     private static JSONObject data(Map<String, String> prefs) { return new JSONObject(prefs.get("campanha")); }
     /** O robô toca, e a vitória conta como de gente. */
     private static void play(Phone p) throws Exception { p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "começar"); p.g.auto = false; while (p.g.screen == Game.Screen.PLAY) p.step(33); must(p.g.screen == Game.Screen.END, "acabar: " + p.g.screen); p.g.auto = true; for (int i = 0; i < 50; i++) p.step(16); }
@@ -142,10 +144,10 @@ final class CampanhaCheck {
                     p.g.key(Game.Key.BACK); p.step(16);
                 }
                 String id = p.g.campanha.list().get(i);
-                must(p.g.song.id.equals(id) && p.g.screen == Game.Screen.LOADING, "da cena direto à música " + i + ": " + p.g.song.title + " " + p.g.screen);
+                must(p.g.song.id.equals(id) && song(p), "da cena direto à música " + i + ": " + p.g.song.title + " " + p.g.screen);
                 if (i == 1) {                               // perder não abre cena, e tocar de novo pela campanha não repete a de antes
                     p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "começar"); p.g.pause(); p.step(16); press(p, "Sair"); int was = p.g.story.step(); press(p, "Tocar");
-                    must(p.g.screen == Game.Screen.LOADING && p.g.story.step() == was, "a cena se repetiu: " + p.g.screen);
+                    must(song(p) && p.g.story.step() == was, "a cena se repetiu: " + p.g.screen);
                 }
                 p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "começar"); for (int k = 0; k < 20; k++) p.step(16);
                 for (Rules.Note x : p.g.rules.notes) x.st = 1;
@@ -163,13 +165,13 @@ final class CampanhaCheck {
             List<String> l = q.g.campanha.list();
             Studio.Item x = q.g.studio.find(l.get(1)), y = new Studio.Item();
             y.id = x.id; y.chart = x.chart; y.part = "baixo"; y.notes = new int[] {9, 9, 9, 0}; x.others.put("baixo", y);
-            press(q, "Campanha"); q.g.song(l.get(0)).part = "baixo"; press(q, "Tocar"); must(q.g.screen == Game.Screen.LOADING && q.g.song.id.equals(l.get(0)), "completa, toca direto: " + q.g.screen);
+            press(q, "Campanha"); q.g.song(l.get(0)).part = "baixo"; press(q, "Tocar"); must(song(q) && q.g.song.id.equals(l.get(0)), "completa, toca direto: " + q.g.screen);
             q.until(() -> q.g.screen == Game.Screen.PLAY, 16, "começar"); for (int k = 0; k < 20; k++) q.step(16);
             for (Rules.Note k : q.g.rules.notes) k.st = 1;
             q.snd.pos = 1e7; q.until(() -> q.g.screen == Game.Screen.END, 16, "acabar"); for (int k = 0; k < 80; k++) q.step(16);
             must(q.g.tips.showing().equals("treino") && q.g.story.step() == 2, "completa, a cena vem por convite: " + q.g.tips.showing() + " " + q.g.story.step());
             PedalCheck.press(q, "Depois"); q.step(16); press(q, "Tocar a próxima");
-            must(q.g.screen == Game.Screen.LOADING && q.g.story.step() == 2, "a cena recusada passou sozinha: " + q.g.screen);
+            must(song(q) && q.g.story.step() == 2, "a cena recusada passou sozinha: " + q.g.screen);
             must(q.g.studio.find(l.get(1)).part.equals("guitarra") && q.g.campanha.list().size() == 4, "a próxima saiu da campanha: " + q.g.campanha.list());
         }
         System.out.println("  ok   campanha: cinco cenas entre as músicas, com quatro e com oito");
@@ -191,7 +193,7 @@ final class CampanhaCheck {
         p.g.key(Game.Key.LEFT); p.step(16); must(p.g.focus == p.g.places().size() - 1, "o controle começa em Tocar: " + p.g.focus);
         p.g.key(Game.Key.OK); p.step(16); play(p); p.g.key(Game.Key.LEFT); p.step(16); p.shot("campanha-controle-fim"); p.g.key(Game.Key.BACK); p.step(16); p.step(16);
         must(p.g.screen == Game.Screen.CAMPAIGN && p.g.focus == p.g.places().size() - 1, "de volta, o foco em Tocar: " + p.g.focus);
-        p.shot("campanha-controle"); p.g.key(Game.Key.OK); p.step(16); must(p.g.screen == Game.Screen.LOADING && p.g.song.title.startsWith("B "), "o botão toca a segunda: " + p.g.song.title);
+        p.shot("campanha-controle"); p.g.key(Game.Key.OK); p.step(16); must(song(p) && p.g.song.title.startsWith("B "), "o botão toca a segunda: " + p.g.song.title);
         System.out.println("  ok   campanha: pelo controle, e com a lista rolada pelo dedo");
     }
 }

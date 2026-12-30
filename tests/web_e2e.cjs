@@ -3056,6 +3056,7 @@ const cases = {
       return out;
     });
     assert.deepStrictEqual([got.gap, got.two, got.whole, got.most <= 3, got.sum <= 1, got.mute], [1, 2, true, true, true, [1, 0]], JSON.stringify(got));
+    await p.reload(); await begin(p, 'Coco do Lobisomem', 'Expert', 4); await at(p, 1500);       // partida nova: numa máquina cheia a de cima já podia ter chegado ao fim, e Escape não seria mais a pausa
     await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); snd.star(); });
     await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await p.waitForFunction(() => shots.every(s => !s.on), null, { timeout: 700 });

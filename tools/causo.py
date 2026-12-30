@@ -1,6 +1,6 @@
 """Os bonecos da história da carreira (issue 168): a gente de Pedra do Causo, só para a web e o Android. Os palcos são de palcos.py.
 
-À mão: python3 tools/causo.py (uns 15 minutos em 4 núcleos); grava web/assets/causo/bonecos.webp e shared/causo-bonecos.json.
+À mão: python3 tools/causo.py (uns 15 minutos em 4 núcleos); grava web/assets/causo/bonecos-<soma>.webp, shared/causo-bonecos.json e shared/causo-arquivos.json.
 Prova: python3 tools/causo.py prova saida.png 1 vo vo_fala (1 = amostras por lado).
 
 A gente é a da foto da turma (troupe.py), um boneco por recorte, na luz do fim da tarde. Cada um tem a pose de quem ouve e a de quem fala (_fala, ou _pa, com a pá na mão);

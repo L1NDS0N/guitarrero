@@ -18,7 +18,7 @@ final class Nets {
 
     /** O arquivo, do aparelho ou da internet: "voz" é ouvido/voz.net; com barra, o nome é o próprio endereço. Quem lê até o fim o deixa guardado; se a soma não bate, a leitura falha. */
     static InputStream open(File dir, String what, long size, String sum) throws IOException {
-        String path = what.indexOf('/') < 0 ? "ouvido/" + what + ".net" : what, name = what.substring(what.lastIndexOf('/') + 1);
+        String path = what.indexOf('/') < 0 ? "ouvido/" + what + ".net" : what, name = what.substring(what.lastIndexOf('/') + 1).replaceFirst("-[0-9a-f]{8}\\.", ".");      // rua-e37ac21c.webp fica como rua.webp: o de antes é apagado abaixo
         File have = new File(dir, name + "." + sum.substring(0, 12));
         if (have.length() == size) return new FileInputStream(have);
         dir.mkdirs();

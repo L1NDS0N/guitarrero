@@ -304,9 +304,17 @@ def paint(name, n, out):
 
 
 def files():
-    """Tamanho e soma de cada desenho, para o Android conferir o que baixou (Nets.java)."""
-    at = ROOT / "web/assets/causo"
-    (at / "arquivos.json").write_text(json.dumps({p.name: {"size": p.stat().st_size, "sha": hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(at.glob("*.webp"))}, separators=(",", ":")) + "\n")
+    """Dá a cada desenho novo (rua.webp) o nome com a soma dele (rua-e37ac21c.webp) e anota em shared/causo-arquivos.json, que a web e o Android leem.
+    O de antes fica no site: o aplicativo já instalado e a página em cache ainda pedem por ele."""
+    at, note = ROOT / "web/assets/causo", ROOT / "shared/causo-arquivos.json"
+    now = json.loads(note.read_text()) if note.exists() else {}
+    for p in at.glob("*.webp"):
+        if "-" in p.stem: continue
+        b = p.read_bytes()
+        sha = hashlib.sha256(b).hexdigest()
+        now[p.stem] = dict(file=f"{p.stem}-{sha[:8]}.webp", size=len(b), sha=sha)
+        p.replace(at / now[p.stem]["file"])
+    note.write_text(json.dumps(dict(sorted(now.items())), separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":

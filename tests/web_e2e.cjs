@@ -30,7 +30,7 @@ const server = http.createServer((q, r) => {
 
 function data() {                                           // notas válidas e cópia igual à fonte
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json')));
-  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', 'pedais.json', 'quintal.json', 'treino.json', 'causo.json', 'causo-bonecos.json', ...cat.songs.map(s => s.chart)])
+  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', 'pedais.json', 'quintal.json', 'treino.json', 'causo.json', 'causo-bonecos.json', 'causo-arquivos.json', ...cat.songs.map(s => s.chart)])
     assert.deepStrictEqual(fs.readFileSync(path.join(ROOT, 'shared', f)), fs.readFileSync(path.join(WEB, 'data', f)), `${f}: web/data diferente de shared`);
   for (const s of cat.songs) {
     const ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', s.chart)));
@@ -1869,7 +1869,7 @@ const cases = {
     await c.click('#abrir-historia'); await shot(c, 'historia-computador'); assert.deepStrictEqual(await tidy(c, '#historia'), [], 'lista no computador'); assert(await c.evaluate(() => { const l = document.querySelector('.cenas'); return l.scrollWidth <= l.clientWidth + 1; }), 'as cinco cenas cabem lado a lado'); await c.keyboard.press('Enter'); assert.strictEqual(await now(c), 'cena', 'o foco já está na cena nova'); await ready(c);
     await c.keyboard.press('ArrowRight'); await c.keyboard.press('ArrowRight'); assert.strictEqual(await at(c), 1); await c.keyboard.press('ArrowLeft'); assert.strictEqual(await at(c), 0); await c.keyboard.press('Escape'); assert.strictEqual(await now(c), 'historia');
     await pad(15); await pad(0); assert.strictEqual(await now(c), 'cena'); await ready(c); await pad(0); await pad(0); assert.strictEqual(await at(c), 1); await pad(14); assert.strictEqual(await at(c), 0); await pad(1); await pad(1); assert.strictEqual(await now(c), 'menu');
-    const f = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, before: q => q.route('**/assets/causo/bonecos.webp', r => r.abort()) });
+    const f = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, before: q => q.route('**/assets/causo/bonecos-*.webp', r => r.abort()) });
     await f.evaluate(() => guitarrero.historia.play(0)); await f.waitForSelector('#cena .longo'); await shot(f, 'historia-sem-desenho'); assert.deepStrictEqual(await tidy(f, '#cena'), [], 'sem desenho');
     await f.tap('#cena .longo'); await f.tap('#cena .principal'); await f.tap('#cena .principal'); assert.strictEqual(await at(f), 1, 'a história segue só com o texto'); await shot(f, 'historia-so-texto');
     return [p, 'cinco cenas; a vitória abre a seguinte; toque, teclado, controle, em pé e sem os desenhos'];

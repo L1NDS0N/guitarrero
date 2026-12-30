@@ -1601,9 +1601,9 @@ function setupTreino(T) {
 }
 
 /** A história da carreira: a lista pelo menu, e a cena nova pelo resultado. */
-function setupHistoria(texts, dolls) {
+function setupHistoria(texts, dolls, files) {
   historyTexts = texts;
-  historia = new Historia({ T: texts, dolls, opt, store, show, calm: () => opt.calm });
+  historia = new Historia({ T: texts, dolls, files, opt, store, show, calm: () => opt.calm });
   const b = node('button', texts.open);
   b.type = 'button'; b.id = 'abrir-historia'; b.onclick = () => historia.open();
   $('#abrir-quintal').before(b);                            // o Quintal segue colado no menu, a uma seta de distância
@@ -1657,7 +1657,7 @@ try {
   const hello = fetch(`${DATA}apresenta.json`).then(r => r.json());
   const yardTexts = fetch(`${DATA}quintal.json`).then(r => r.json());
   const life = fetch(`${DATA}vida.json`).then(r => r.json());
-  const drills = fetch(`${DATA}treino.json`).then(r => r.json()), stomps = fetch(`${DATA}pedais.json`).then(r => r.json()), story = Promise.all(['causo', 'causo-bonecos'].map(f => fetch(`${DATA}${f}.json`).then(r => r.json())));
+  const drills = fetch(`${DATA}treino.json`).then(r => r.json()), stomps = fetch(`${DATA}pedais.json`).then(r => r.json()), story = Promise.all(['causo', 'causo-bonecos', 'causo-arquivos'].map(f => fetch(`${DATA}${f}.json`).then(r => r.json())));
   const nicks = fetch(`${DATA}nomes.json`).then(r => r.json()).then(perfil.setNames);
   [cat] = await Promise.all([fetch(`${DATA}catalog.json`).then(r => r.json()), loadArt(gpu($('#quintal'), sharp)).then(() => loadYard($('#quintal'))),
     ...['Germania One', 'Sancreek'].map(f => document.fonts.load(`20px "${f}"`))]);

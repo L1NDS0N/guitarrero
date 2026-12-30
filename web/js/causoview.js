@@ -10,11 +10,11 @@ const el = (tag, cls = '', text = '') => { const e = document.createElement(tag)
 const button = (text, cls, go) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
 
 export class Historia {
-  #home; #T; #dolls; #list; #box; #scene = null; #k = 0; #from = 'menu'; #done = null; #last = 0; #art = null; #failed = false; #parts = {}; #run = 0; #was = '';
+  #home; #T; #dolls; #files; #list; #box; #scene = null; #k = 0; #from = 'menu'; #done = null; #last = 0; #art = null; #failed = false; #parts = {}; #run = 0; #was = '';
 
-  /** home: { T, dolls, opt, store, show, calm(), songs() }. T e dolls são de causo.json e causo-bonecos.json; songs() leva a escolher uma música. */
+  /** home: { T, dolls, files, opt, store, show, calm() }. T, dolls e files são de causo.json, causo-bonecos.json e causo-arquivos.json. */
   constructor(home) {
-    this.#home = home; this.#T = home.T; this.#dolls = home.dolls;
+    this.#home = home; this.#T = home.T; this.#dolls = home.dolls; this.#files = home.files;
     home.opt.causo = tidy(home.opt.causo, this.#T.scenes.length);
     this.#list = document.querySelector('#historia'); this.#box = document.querySelector('#cena');
     this.#build();
@@ -54,8 +54,9 @@ export class Historia {
   }
 
   /* ------------------------------------------------ os desenhos */
+  #file(name) { return `assets/causo/${this.#files[name].file}`; }      // o nome traz a soma do desenho: trocar um não mexe com o que já está em cache
   async #load() {
-    const run = ++this.#run, scene = this.#scene.scene, get = async f => { const r = await fetch(`assets/causo/${f}.webp`); if (!r.ok) throw new Error(f); return createImageBitmap(await r.blob()); };
+    const run = ++this.#run, scene = this.#scene.scene, get = async f => { const r = await fetch(this.#file(f)); if (!r.ok) throw new Error(f); return createImageBitmap(await r.blob()); };
     this.#art = null; this.#failed = false; this.#say();
     try {
       const [back, sheet] = await Promise.all([get(scene.place), get('bonecos')]);
@@ -158,7 +159,7 @@ export class Historia {
     const T = this.#T, row = el('ol', 'cenas'), step = this.step;
     for (const [k, s] of T.scenes.entries()) {
       const li = el('li'), can = open(step, k), b = button('', '', () => this.play(k)), state = can ? seen(step, k) ? T.again : T.watch : step >= 2 * k - 1 ? T.locked : T.first;
-      b.disabled = !can; b.dataset.cena = s.id; b.style.setProperty('--foto', `url(${new URL(`assets/causo/${s.place}.webp`, document.baseURI)})`);
+      b.disabled = !can; b.dataset.cena = s.id; b.style.setProperty('--foto', `url(${new URL(this.#file(s.place), document.baseURI)})`);
       if (can && !seen(step, k)) b.className = 'nova';
       b.append(el('strong', '', `${k + 1}. ${s.name}`), el('span', '', state));
       li.append(b); row.append(li);
@@ -170,11 +171,12 @@ export class Historia {
   #key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     const now = document.body.dataset.tela;
+    if (e.repeat && (now === 'historia' || now === 'cena') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }      // segurar a tecla não aperta de novo o botão com foco
     if (now === 'historia') {
       const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
       if (e.key === 'Escape') this.back(); else if (by) this.#walk(by); else return;
     } else if (now === 'cena') {
-      if (e.repeat) { if (e.key === ' ') e.preventDefault(); return; }
+      if (e.repeat) return;
       if (e.key === 'Escape') this.back();
       else if (e.key === 'ArrowLeft') this.#before();
       else if (e.key === 'ArrowRight' || (e.key === 'Enter' || e.key === ' ') && e.target.tagName !== 'BUTTON') this.next();

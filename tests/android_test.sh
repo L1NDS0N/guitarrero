@@ -13,7 +13,7 @@ if [ ! -f "$J" ]; then
   mv "$J.new" "$J"
 fi
 python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'turma', 'retratos', 'hud', 'vida', 'pedais', 'luas', 'bateria', 'opcoes', 'feira')]"      # o Java2D não lê WebP
-mkdir -p "$T/causo"; python3 -c "from PIL import Image; import glob, os; [Image.open(f).convert('RGBA').save('$T/causo/' + os.path.basename(f)[:-5] + '.png') for f in glob.glob('web/assets/causo/*.webp')]"
+mkdir -p "$T/causo"; python3 -c "from PIL import Image; import json; [Image.open('web/assets/causo/' + e['file']).convert('RGBA').save(f'$T/causo/{n}.png') for n, e in json.load(open('shared/causo-arquivos.json')).items()]"
 # Os testes tocam as músicas de tests/songs; a que vai no APK é conferida à parte (publicada)
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done

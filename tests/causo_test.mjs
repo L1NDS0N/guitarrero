@@ -1,14 +1,21 @@
 // A história da carreira (#168): as cinco cenas têm texto, gente e desenho para tudo, cabem no tempo, e o roteiro que Causo.java repete. node tests/causo_test.mjs [saida.json]
 import assert from 'node:assert';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { Causo, DROP, lasts, open, seen, sway, tidy, watched, won } from '../web/js/causo.js';
 
-const read = f => JSON.parse(fs.readFileSync(new URL(`../shared/${f}`, import.meta.url))), T = read('causo.json'), dolls = read('causo-bonecos.json'), N = T.scenes.length;
+const read = f => JSON.parse(fs.readFileSync(new URL(`../shared/${f}`, import.meta.url))), T = read('causo.json'), dolls = read('causo-bonecos.json'), files = read('causo-arquivos.json'), N = T.scenes.length;
 const text = s => s.say ?? s.note ?? s.verse.join('\n');
 
 assert.strictEqual(N, 5);
+// O nome de cada desenho traz a soma dele: trocar um muda o endereço, e o aplicativo instalado e a página em cache seguem com o de antes
+assert(files.bonecos);
+for (const [k, { file, size, sha }] of Object.entries(files)) {
+  const b = fs.readFileSync(new URL(`../web/assets/causo/${file}`, import.meta.url)), sum = crypto.createHash('sha256').update(b).digest('hex');
+  assert.deepStrictEqual([file, size, sha], [`${k}-${sum.slice(0, 8)}.webp`, b.length, sum], `${k}: causo-arquivos.json não é deste desenho; rode palcos.files()`);
+}
 for (const s of T.scenes) {
-  assert(fs.existsSync(new URL(`../web/assets/causo/${s.place}.webp`, import.meta.url)), `${s.id}: falta o palco ${s.place}`);
+  assert(files[s.place], `${s.id}: falta o palco ${s.place}`);
   assert(s.steps[0].verse, `${s.id}: começa com o cordel de Pitoco`);
   const ms = lasts(s);
   assert(ms >= 30000 && ms <= 110000, `${s.id}: ${Math.round(ms / 1000)} s, fora de 30 s a 1 min 50 s`);

@@ -2681,10 +2681,13 @@ const cases = {
     const k = await p.evaluate(() => shots.map(s => ({ ...s }))), one = n => k.filter(s => s.of === n);
     assert(one('ambience').length === 1 && one('ambience')[0].loop && one('ambience')[0].vol <= 0.06, `grilos: ${JSON.stringify(one('ambience'))}`);
     assert(one('fogueira').length === 1 && one('fogueira')[0].loop && k.every(s => s.vol < 0.31) && !one('coruja')[0].loop, JSON.stringify(k));
+    const away = on => p.evaluate(on => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); return shots.filter(s => s.loop && !s.cut).length; }, on);
+    assert.deepStrictEqual([await away(true), await away(false)], [0, 2], 'a noite se cala com a página escondida, e volta com ela');
     await begin(p, 'Coco do Lobisomem', 'Expert', 4);
+    assert.deepStrictEqual([await away(true), await away(false)], [0, 0], 'voltar à página no meio da música não liga a noite');
     const left = await p.evaluate(async () => { const was = shots.length; await new Promise(r => setTimeout(r, 3000)); return [shots.filter(s => s.loop && !s.cut).length, shots.length - was]; });
     assert.deepStrictEqual(left, [0, 0], 'som da noite com a música tocando');
-    return [p, 'grilos quase mudos, fogueira e bichos; calam quando a música começa'];
+    return [p, 'grilos quase mudos, fogueira e bichos; calam quando a música começa e com a página escondida'];
   },
   async 'sons do erro'() {                                  // a corda só soa quando arrebenta, um grito não corta o outro, o quarto espera, e a pausa cala tudo
     const p = await open('?auto', { before: p => p.addInitScript(sizes => {

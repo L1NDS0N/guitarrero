@@ -118,14 +118,15 @@ export function lower(on) { under?.gain.setTargetAtTime(on ? 0.45 : 1, ctx.curre
 // A noite, só no menu (#51): os grilos quase não se ouvem, a fogueira estala, e de vez em quando, de um lado qualquer, vem a rasga-mortalha
 // ou um "tô fraco!". Igual em DeviceSound.java; sons em tools/night_sfx.py
 export const NIGHT = { ambience: 0.05, fogueira: 0.3 }, BEASTS = { coruja: 0.12, angola: 0.1 };
-let dark = false, visit = 0, beast = Math.random() < 0.5 ? 'coruja' : 'angola';
+let want = false, dark = false, visit = 0, beast = Math.random() < 0.5 ? 'coruja' : 'angola';
 export function ambience(on) {
-  dark = on;
-  if (!on) { for (const a of amb) a.s.stop(); amb = []; clearTimeout(visit); visit = 0; return; }
+  want = on; dark = on && !document.hidden;                 // com a página escondida, a noite espera
+  if (!dark) { for (const a of amb) a.s.stop(); amb = []; clearTimeout(visit); visit = 0; return; }
   if (!ctx) return;
   for (const n in NIGHT) if (!amb.some(a => a.of === n)) { const a = shot(n, 1, NIGHT[n], true); if (a) amb.push({ ...a, of: n }); }
   if (!visit) visit = setTimeout(call, 8000 + Math.random() * 12000);
 }
+globalThis.document?.addEventListener('visibilitychange', () => ambience(want));
 function call() {
   if (!dark) return;
   const a = shot(beast, 0.95 + Math.random() * 0.1, BEASTS[beast]), side = ctx.createStereoPanner();

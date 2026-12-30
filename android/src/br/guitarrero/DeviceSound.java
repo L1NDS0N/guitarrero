@@ -28,6 +28,7 @@ final class DeviceSound implements Sound {
     private boolean learned;
     private boolean open;                                   // a música está aberta
     private EnvironmentalReverb hall;
+    private boolean want, away;                             // a noite foi pedida; o jogo está fora da tela
     private int crickets, fire, near;                       // a noite do menu: os dois laços e o bicho da vez
     private String beast = Math.random() < 0.5 ? "coruja" : "angola";
     private final android.os.Handler night = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -57,6 +58,7 @@ final class DeviceSound implements Sound {
         pool = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(game).build();
         for (String n : new String[] {"miss", "miss2", "go", "ambience", "starpower", "gameover", "snap", "wrong", "fim", "cem", "fogueira", "coruja", "angola"})
             try (AssetFileDescriptor f = ctx.getAssets().openFd("sfx/" + n + ".ogg")) { fx.put(n, pool.load(f, 1)); }
+        pool.setOnLoadCompleteListener((p, id, bad) -> dusk());        // o menu pode abrir antes de os sons chegarem
     }
 
     @Override public synchronized void load(String asset, File file, int silence, Lift own) throws IOException {
@@ -80,7 +82,7 @@ final class DeviceSound implements Sound {
     }
 
     private void free() { playing = open = false; if (mp != null) mp.release(); if (mix != null) mix.release(); mp = null; mix = null; }
-    synchronized void release() { free(); night.removeCallbacksAndMessages(null); hear(null, ""); if (hall != null) hall.release(); pool.release(); }
+    synchronized void release() { free(); want = false; night.removeCallbacksAndMessages(null); hear(null, ""); if (hall != null) hall.release(); pool.release(); }
 
     @Override public synchronized void start(int ms) { start(ms, 1); }
     @Override public synchronized void start(int ms, float speed) {
@@ -162,18 +164,23 @@ final class DeviceSound implements Sound {
     }
 
     /** A noite, só no menu: grilos quase imperceptíveis, fogueira, e de vez em quando um bicho, de um lado qualquer. Igual a web/js/sound.js. */
-    @Override public synchronized void ambience(boolean on) {
-        if (!on) {
+    @Override public synchronized void ambience(boolean on) { want = on; dusk(); }
+    /** O jogo saiu da tela, ou voltou: a noite se cala, e volta se ainda for a hora dela. */
+    synchronized void away(boolean on) { away = on; dusk(); }
+    private synchronized void dusk() {
+        boolean was = crickets != 0 || fire != 0;
+        if (!want || away) {
             for (int id : new int[] {crickets, fire, near}) if (id != 0) pool.stop(id);
             crickets = fire = near = 0; night.removeCallbacksAndMessages(null);
+            if (was) Log.i("Guitarrero", "NOITE calada");
             return;
         }
-        boolean was = crickets != 0 || fire != 0;
         if (crickets == 0) crickets = pool.play(fx.get("ambience"), 0.05f, 0.05f, 0, -1, 1);
         if (fire == 0) fire = pool.play(fx.get("fogueira"), 0.3f, 0.3f, 0, -1, 1);
-        if (!was) { night.removeCallbacksAndMessages(null); night.postDelayed(this::call, 8000 + (long) (Math.random() * 12000)); }
+        if (!was && (crickets != 0 || fire != 0)) { Log.i("Guitarrero", "NOITE ligada"); night.postDelayed(this::call, 8000 + (long) (Math.random() * 12000)); }
     }
     private synchronized void call() {
+        if (!want || away) return;                          // já esperava a vez quando a música começou
         float vol = beast.equals("coruja") ? 0.12f : 0.1f, side = (float) (Math.random() * 1.6 - 0.8);
         near = pool.play(fx.get(beast), vol * Math.min(1, 1 - side), vol * Math.min(1, 1 + side), 0, 0, 0.95f + (float) Math.random() * 0.1f);
         beast = beast.equals("coruja") ? "angola" : "coruja";

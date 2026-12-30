@@ -655,8 +655,9 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 /* Frases: ao lado do botão dos memes; no celular em pé, embaixo dele. A lista abre longe da esteira e dos botões de tocar */
 #frases { position: fixed; top: calc(50dvh - var(--u) * 84); right: calc(var(--u) * 110 + 66px + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 6px; font-size: .85rem; opacity: .85; touch-action: none; }
 body[data-pinos] #frases { right: calc(var(--u) * 150 + 66px + env(safe-area-inset-right)); }
-body[data-botoes] #frases { top: calc(50dvh - var(--u) * 35); right: calc(var(--u) * 167 - 28px + env(safe-area-inset-right)); }      /* embaixo do dos memes, na coluna que os botões de tocar deixam livre (KEEP, em arrange.js) */
+@media (min-aspect-ratio: 1/1) { body[data-botoes] #frases { top: calc(50dvh - var(--u) * 35); right: calc(var(--u) * 167 - 28px + env(safe-area-inset-right)); } }      /* embaixo do dos memes, na coluna que os botões de tocar deixam livre (KEEP, em arrange.js) */
 #frases-lista:not([hidden]) { position: fixed; z-index: 1; top: calc(50dvh - var(--u) * 108); right: calc(4px + env(safe-area-inset-right)); width: calc(var(--u) * 100 + 58px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } #frases-lista button { min-height: 36px; padding: 0 2px; font-size: .85rem; white-space: nowrap; touch-action: none; }
+@media (min-aspect-ratio: 1/1) { body[data-botoes] #frases-lista { width: calc(var(--u) * 167 - 38px); } body[data-botoes] #frases-lista button { padding: 0; font-size: .75rem; } }      /* à direita do botão que a abre */
 #balao:not([hidden]) { position: fixed; z-index: 2; top: calc(50dvh - var(--u) * 52); left: max(calc(var(--u) * 112), env(safe-area-inset-left)); max-width: min(calc(var(--u) * 160), 60vw); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 2px solid #2a1510; border-radius: 3px 14px 14px 14px; background: #f7e7bd; color: #2a1510; overflow-wrap: anywhere; pointer-events: none; }
 body:is([data-pinos], [data-botoes]) #balao { top: auto; bottom: calc(50dvh + var(--u) * 6); left: calc(var(--u) * 70 + env(safe-area-inset-left)); }      /* esteira larga: acima do placar dos outros */
 body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: 50%; max-width: min(480px, 92vw); transform: translateX(-50%); } #balao .rosto { width: 34px; flex: none; }
@@ -775,7 +776,7 @@ body[data-tela="jogo"] #meme-toca { left: auto; translate: none; bottom: auto; t
 #meme-lista { position: fixed; z-index: 1; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 100 + env(safe-area-inset-right)); width: calc(var(--u) * 132); display: grid; gap: 3px; }
 #meme-lista button { min-height: 36px; padding: 2px 6px; font-size: .8rem; line-height: 1.05; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; touch-action: none; }
 #meme-lista p { margin: 0; padding: 4px 6px; font-size: .8rem; line-height: 1.1; color: var(--cal); background: rgba(20, 8, 6, .8); }
-body[data-botoes] #meme { right: calc(var(--u) * 167 - 28px + env(safe-area-inset-right)); }
+@media (min-aspect-ratio: 1/1) { body[data-botoes] #meme { right: calc(var(--u) * 167 - 28px + env(safe-area-inset-right)); } }
 body[data-pinos] #meme { right: calc(var(--u) * 150 + env(safe-area-inset-right)); }      /* a esteira larga sobe a plaquinha da garrafa para ali */
 body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 @media (max-aspect-ratio: 1/1) {                               /* em pé, sobra lugar em cima do palco */

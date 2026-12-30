@@ -451,8 +451,8 @@ const cases = {
     assert(seen[3][2] < seen[0][2] * 0.8 && seen[3][3] <= seen[0][3], `o Mínimo não ficou mais rápido: ${told}`);
     return [p, told];
   },
-  async inteira() {                                         // carregamento sob demanda e música até o fim
-    const p = await open('?auto');
+  async inteira() {                                         // carregamento sob demanda e música até o fim; sem a prévia, que baixa a música em que se para
+    const p = await open('?auto', { kept: { ...SEEN, sample: false } });
     await shot(p, 'menu');
     assert(!p.urls.some(u => /songs\/|charts\//.test(u)), 'baixou música antes da escolha');
     await begin(p, 'Frevo do Saci', 'Expert', 6, '1.5x');

@@ -347,10 +347,12 @@ const OPTIONS = [                                           // chave, nome, lege
   ['memes', 'Receber memes', 'Sons do MyInstants que a outra pessoa mandar. Eles tocam direto do site, que vê a sua internet.'],
   ['memeOut', 'Mandar memes', 'O botão de memes na sala e na partida.'],
   ['moves', 'Manobras', 'Puxe, balance ou empurre o manche quando a seta pedir, e a garrafa enche. Errar não tira nada.'],
-  ...touch ? [['pins', 'Tocar nos pinos', 'Com o celular deitado, a esteira cresce e o dedo aperta o próprio pino. Em pé, é sempre assim.'], ['up', 'Tela em pé', 'Para tocar com o celular em pé. Desligada, o jogo fica sempre deitado, mesmo se o aparelho virar.'], ['split', 'Só com os polegares', 'Duas notas juntas ficam uma de cada lado da tela, uma para cada polegar.'], ['slide', 'Slide', 'No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar.'], ['tie', 'Hammer-on e pull-off', 'No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira.'], ['moon', 'Luas', 'A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche.'], ['arrow', 'Setas', 'No Difícil e no Expert, algumas notas pedem para arrastar o dedo para onde a seta aponta.'], ['pulls', 'Notas de arrastar', 'No Fácil e no Médio, algumas notas pedem para arrastar o dedo para onde a seta aponta.']] : [],
+  ...touch ? [['pins', 'Tocar nos pinos', 'Com o celular deitado, a esteira cresce e o dedo aperta o próprio pino. Em pé, é sempre assim.'], ['up', 'Tela em pé', 'Para tocar com o celular em pé. Desligada, o jogo fica sempre deitado, mesmo se o aparelho virar.'], ['split', 'Só com os polegares', 'Duas notas juntas ficam uma de cada lado da tela, uma para cada polegar.'], ['slide', 'Slide', 'No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar.'], ['tie', 'Hammer-on e pull-off', 'No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira.'], ['moon', 'Luas', 'A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche.']] : [],
 ];
 /** O cenário escolhido, na cena e no nome do botão que a mostra inteira (folk.js). */
 function venueNow() { venue(opt.place); $('#abrir-quintal b').textContent = yardGL() ? PLACES[opt.place] ?? PLACES[0] : PLACES[0]; }
+// Notas com seta (#192): uma linha só na tela; guardadas continuam as duas de sempre, arrow (Difícil e Expert) e pulls (Fácil e Médio). A última só vem de quem já a tinha assim
+const HEADS = ['Desligado', 'Difícil e Expert', 'Em todas', 'Fácil e Médio'], heads = () => (opt.pulls ? opt.arrow ? 2 : 3 : +opt.arrow);
 let panel = null;                                           // a tela (options.js)
 // Perfil gráfico (issue #133): a escolha da pessoa vale sempre; no Automático (-1), quem troca é pace.js. Fica neste aparelho.
 const GRAPHICS = [['Alto', 'Tudo no máximo'], ['Médio', 'Quase igual, e pesa menos'], ['Leve', 'Para celular mais fraco'], ['Mínimo', 'O mais leve de todos']];
@@ -380,15 +382,16 @@ function drawOptions() {
 }
 function setupOptions() {
   const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
-  const here = { pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
+  const here = { arrow: () => touch, pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
-    state: k => (k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
+    state: k => (k === 'rival' ? view.state() : k === 'place' ? [PLACES[opt.place] ?? PLACES[0], true] : k === 'graficos' ? [GRAPHICS[opt.graficos]?.[0] ?? 'Automático', true, GRAPHICS[opt.graficos]?.[0] ?? `Automático, agora ${GRAPHICS[detail][0]}`] : k === 'shake' ? [motion.level(), motion.tilt.sense > 0] : k === 'lean' ? [motion.slack(), true] : k === 'arrow' ? [HEADS[heads()], heads() > 0] : k === 'hand' ? [!opt.hand ? 'Desligado' : opt.handMode === 'libras' ? 'Libras' : 'Pinça', opt.hand] : OPTIONS.some(o => o[0] === k) ? onOff(opt[k]) : null),
     tip: () => { if (menu()) tips.offer($('#opcoes'), ['opcoes']); },
     act: k => {
       if (k === 'shake') return motion.next();
       if (k === 'lean') return motion.ease();
+      if (k === 'arrow') { const to = heads() === 3 ? 2 : (heads() + 1) % 3; opt.arrow = to > 0; opt.pulls = to > 1; store(); return panel.draw(); }
       if (k === 'rival') return view.next();
       if (k === 'place') { opt.place = (opt.place + 1) % PLACES.length; store(); venueNow(); return panel.draw(); }
       if (k === 'graficos') return setGraphics(opt.graficos < LEVELS - 1 ? opt.graficos + 1 : -1);      // Automático, Alto, Médio, Leve, Mínimo e de novo

@@ -632,7 +632,7 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 .ajuste { position: relative; display: flex; align-items: stretch; justify-content: space-between; width: 100%; padding: 0 0 0 calc(var(--u) * 6) !important; text-align: left; cursor: pointer; }
 .ajuste > span { flex: 1; min-width: 0; align-self: center; }
 .ajuste > button { flex: none; display: flex; align-items: center; padding: 0 calc(var(--u) * 5) !important; }
-.ajuste b { font-weight: 400; font-size: calc(var(--u) * 15); min-width: calc(var(--u) * 76); padding: calc(var(--u) * 5) 0; text-align: center; background: rgba(42, 21, 16, .27); }
+.ajuste b { font-weight: 400; font-size: calc(var(--u) * 15); min-width: calc(var(--u) * 76); padding: calc(var(--u) * 5) calc(var(--u) * 4); text-align: center; background: rgba(42, 21, 16, .27); }
 .ajuste > b { align-self: center; margin-right: calc(var(--u) * 5); }
 .ajuste b.sim { color: var(--cal); background: var(--lacre); }
 .ajuste b:empty { min-width: 0; background: none; font-size: calc(var(--u) * 24); color: var(--urucum); }
@@ -651,7 +651,7 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 #opcoes-ajuste { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 8); }
 #opcoes-foto[hidden] + #opcoes-ajuste { margin-top: auto; }
 #opcoes-agora small { display: block; font-size: calc(var(--u) * 14); color: #96221a; }
-#opcoes-valor { font-weight: 400; font-size: calc(var(--u) * 20); white-space: nowrap; }
+#opcoes-agora { min-width: 0; } #opcoes-valor { display: block; font-weight: 400; font-size: calc(var(--u) * 20); line-height: 1; }
 #opcoes #opcoes-mudar { flex: 0 0 calc(var(--u) * 104); height: calc(var(--u) * 42); margin-left: auto; color: var(--cal); background: var(--lacre); border: calc(var(--u) * 1.5) solid var(--tinta); font: 400 calc(var(--u) * 19)/1 Sancreek; box-shadow: inset 0 0 0 3px var(--lacre), inset 0 0 0 4px var(--filete); }
 #opcoes #opcoes-mudar:hover { background: #cb351f; }
 #opcoes-quando { min-height: calc(var(--u) * 37); padding-top: calc(var(--u) * 5); border-top: 1px solid rgba(42, 21, 16, .4); font-size: calc(var(--u) * 13); opacity: .85; }

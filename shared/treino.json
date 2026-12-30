@@ -2,7 +2,7 @@
  "menu": ["Treino", "Hammer-on, slide, luas: um de cada vez"],
  "title": "Treino", "about": "Escolha um. Aqui não tem ponto, e ninguém perde.", "desk": "Os gestos dos dedos são da tela de toque: abra o jogo no celular.",
  "beat": 500,
- "keys": {"tie": "Hammer-on e pull-off", "slide": "Slide", "arrow": "Setinhas", "moon": "Luas", "shake": "Sacudir e inclinar", "pins": "Tocar nos pinos", "up": "Tela em pé"},
+ "keys": {"tie": "Hammer-on e pull-off", "slide": "Slide", "arrow": "Notas com seta", "moon": "Luas", "shake": "Sacudir e inclinar", "pins": "Tocar nos pinos", "up": "Tela em pé"},
  "where": {"dedos": "Nas partidas, no Difícil e no Expert", "celular": "Nas partidas"},
  "stages": ["Veja", "Com calma", "No tempo"],
  "go": "Minha vez", "back": "Ver de novo", "out": "Sair", "all": "Outros", "next": "Próximo: @", "again": "De novo", "close": "Pronto", "song": "Voltar à música",

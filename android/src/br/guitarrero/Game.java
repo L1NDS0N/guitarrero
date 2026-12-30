@@ -260,9 +260,10 @@ final class Game implements Rules.Events {
         if (vault != null && wan != null && Cloud.safe(server)) cloudScreen = new CloudScreen(this, a, cloud = new Cloud(host, server, vault, progress()));
     }
     private void settings() {
-        List<String> off = java.util.Arrays.asList("silent", "pulls", "calm", "pins", "up", "take");       // desligadas de fábrica
+        List<String> off = java.util.Arrays.asList("silent", "calm", "pins", "up", "take");       // desligadas de fábrica
         for (int i = 0; i < OPTIONS.length; i++) opt(i, host.load(OPTIONS[i][0], off.contains(OPTIONS[i][0]) ? "0" : "1").equals("1"));
         tilt.sense = num("shake", Tilt.NORMAL, SHAKE.length - 1);
+        arrows = num("arrow", 1, 1) > 0; pulls = num("pulls", 0, 1) > 0;
         tilt.lithe = num("lean", Tilt.LOOSE, SLACK.length - 1);
         diff = num("diff", 1, 3); lanes = Math.max(2, num("lanes", 4, 6)); speed = num("speed", 0, 2);
         view = num("rival", Rival.COMPACT, Rival.OFF);
@@ -425,10 +426,11 @@ final class Game implements Rules.Events {
     void back(Screen from) { if (from == Screen.MENU) { menu(); return; } fit(lanes); if (from == Screen.PAUSE) showLyrics(); go(from); }
     /** As mesmas chaves das Opções, pelo nome em que se guardam; "shake" tem níveis, e ligar é o normal. */
     private int option(String key) { for (int i = 0; i < OPTIONS.length; i++) if (OPTIONS[i][0].equals(key)) return i; return -1; }
-    boolean has(String key) { return key.equals("shake") || option(key) >= 0; }
-    boolean isOn(String key) { return key.equals("shake") ? tilt.sense != Tilt.OFF : !has(key) || opt(option(key)); }
+    boolean has(String key) { return key.equals("shake") || key.equals("arrow") || option(key) >= 0; }
+    boolean isOn(String key) { return key.equals("shake") ? tilt.sense != Tilt.OFF : key.equals("arrow") ? arrows : !has(key) || opt(option(key)); }
     void turn(String key, boolean on) {
         if (key.equals("shake")) { set("shake", tilt.sense = on ? Tilt.NORMAL : Tilt.OFF); return; }
+        if (key.equals("arrow")) { set("arrow", (arrows = on) ? 1 : 0); return; }
         opt(option(key), on); host.save(key, on ? "1" : "0");
         if (key.equals("pins")) fit(lanes);
     }
@@ -1576,7 +1578,7 @@ final class Game implements Rules.Events {
         {"buzz", "Vibração", "Vibra na batida, no erro e nas viradas."},
         {"hum", "Vibração na cachaça", "Vibra sem parar enquanto o fogo está azul."},
         {"split", "Só com os polegares", "Duas notas juntas ficam uma de cada lado da tela, uma para cada polegar."},
-        {"pulls", "Notas de arrastar", "No Fácil e no Médio, algumas notas pedem para arrastar o dedo para onde a seta aponta."},
+        {"cry", "Gritos no erro", "A turma grita quando você erra. Desligado, fica só o som da corda."},
         {"calm", "Menos movimento", "Tira a entrada da música, a cortina e o balanço."},
         {"pins", "Tocar nos pinos", "Com o celular deitado, a esteira cresce e o dedo aperta o próprio pino. Em pé, é sempre assim."},
         {"up", "Tela em pé", "Para tocar com o celular em pé. Desligada, o jogo fica sempre deitado, mesmo se o aparelho virar."},
@@ -1589,9 +1591,7 @@ final class Game implements Rules.Events {
         {"moves", "Manobras", "Puxe, balance ou empurre o manche quando a seta pedir, e a garrafa enche. Errar não tira nada."},
         {"slide", "Slide", "No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar."},
         {"tie", "Hammer-on e pull-off", "No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira."},
-        {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."},
-        {"cry", "Gritos no erro", "A turma grita quando você erra. Desligado, fica só o som da corda."},
-        {"arrow", "Setas", "No Difícil e no Expert, algumas notas pedem para arrastar o dedo para onde a seta aponta."}};
+        {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."}};
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // perfis gráficos, iguais aos da web
     private volatile boolean upOn;                          // a pessoa quis a tela em pé: o jogo abre deitado
@@ -1603,7 +1603,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? pulls : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : i == 23 ? cry : arrows; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : moonsOn; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1614,7 +1614,7 @@ final class Game implements Rules.Events {
         else if (i == 6) feel.on = v;
         else if (i == 7) feel.hum = v;
         else if (i == 8) thumbs = v;
-        else if (i == 9) pulls = v;
+        else if (i == 9) cry = v;
         else if (i == 10) calm = v;
         else if (i == 11) onPins = v;
         else if (i == 12) upOn = v;
@@ -1627,9 +1627,7 @@ final class Game implements Rules.Events {
         else if (i == 19) tricks = v;
         else if (i == 20) slides = v;
         else if (i == 21) tiesOn = v;
-        else if (i == 22) moonsOn = v;
-        else if (i == 23) cry = v;
-        else arrows = v;
+        else moonsOn = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     void flip(int i) {
@@ -1646,6 +1644,10 @@ final class Game implements Rules.Events {
     int view() { return view; }
     void nextView() { view((view + 1) % Rival.NAMES.length); }
     void nextPlace() { set("place", yard.place = (yard.place + 1) % Yard.PLACES.length); }
+    // Notas com seta (#192): uma linha só na tela; guardadas continuam as duas de sempre, arrow (Difícil e Expert) e pulls (Fácil e Médio). A última só vem de quem já a tinha assim
+    static final String[] HEADS = {"Desligado", "Difícil e Expert", "Em todas", "Fácil e Médio"};
+    int heads() { return pulls ? arrows ? 2 : 3 : arrows ? 1 : 0; }
+    void nextHeads() { int to = heads() == 3 ? 2 : (heads() + 1) % 3; set("arrow", (arrows = to > 0) ? 1 : 0); set("pulls", (pulls = to > 1) ? 1 : 0); }
     static final String[] SLACK = {"Firme", "Média", "Solta"};                        // Tilt.lithe
     void ease() { set("lean", tilt.lithe = (tilt.lithe + 1) % SLACK.length); }
     void shake() { set("shake", tilt.sense = (tilt.sense + 1) % SHAKE.length); }

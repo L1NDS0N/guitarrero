@@ -25,7 +25,9 @@ export class Campanha {
   #here() { return this.home.songs().filter(s => s.notes.every(n => n)); }
   get songs() { const all = this.#here(); return list(this.data, all.map(s => s.id)).map(id => all.find(s => s.id === id)); }
 
-  get done() { const l = this.songs.map(s => s.id); return at(this.data, l) === l.length; }
+  /** Onde ela está: a primeira ainda não vencida; o tamanho da lista, se acabou. */
+  get at() { return at(this.data, this.songs.map(s => s.id)); }
+  get done() { return this.at === this.songs.length; }
   /** Ao chegar, do menu ou de uma partida: escolhida, a próxima. */
   enter() {
     this.#picking = false; this.#sel = null; this.#end = true;

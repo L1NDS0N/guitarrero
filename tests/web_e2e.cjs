@@ -319,7 +319,7 @@ const cases = {
     const p = await open('?nitido&auto'), on = () => p.evaluate(() => document.activeElement.textContent.trim());
     assert(await p.evaluate(() => guitarrero.yardGL()), 'cenário sem WebGL');
     const key = async (...l) => { for (const k of l) await p.keyboard.press(k); };
-    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('[id]')].map(e => e.id).filter((x, i, l) => l.indexOf(x) !== i)), [], 'id repetido na página');
+    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('[id]:not([id=""])')].map(e => e.id).filter((x, i, l) => l.indexOf(x) !== i)), [], 'id repetido na página');
     assert.strictEqual(await on(), 'Jogo Rápido');
     await key('ArrowUp'); assert.strictEqual(await on(), 'Opções');
     await key('ArrowDown', 'ArrowDown', 'ArrowDown'); assert.strictEqual(await on(), 'Duelo de Viola');

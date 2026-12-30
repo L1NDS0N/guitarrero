@@ -111,6 +111,6 @@ final class PreviewCheck {
         for (int i = 0; i < p.g.buttons.size(); i++) if (Steps.BAR.equals(p.g.buttons.get(i).text)) p.g.focus = i;
         int was = p.g.previa.pos(); p.g.key(Game.Key.RIGHT); p.step(16); must(p.g.previa.pos() > was + 4900, "a seta avança 5 s"); p.shot("previa-controle");
         p.g.key(Game.Key.DOWN); p.step(16); must(!Steps.BAR.equals(p.g.buttons.get(p.g.focus).text), "e para baixo sai da barra");
-        p.g.key(Game.Key.BACK); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU && !p.snd.peeking && !p.snd.hushed, "no Início ela para");
+        for (int i = 0; i < 2; i++) { p.g.key(Game.Key.BACK); p.step(16); } p.step(16); must(p.g.screen == Game.Screen.MENU && !p.snd.peeking && !p.snd.hushed, "no Início ela para");
     }
 }

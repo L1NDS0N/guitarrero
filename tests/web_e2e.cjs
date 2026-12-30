@@ -3725,7 +3725,8 @@ const cases = {
     await begin(p, 'Coco do Lobisomem', 'Médio', 5);
     await p.evaluate(() => { window.lean = setInterval(() => { const g = guitarrero.play; g.sp = Math.min(g.sp, 1000); hand.roll = g.hold.some(Boolean) ? 30 : 0; }, 16); });      // a cada nota longa, inclina de novo
     await p.waitForFunction(() => guitarrero.play.bend > 0.5, null, { polling: 30, timeout: 60000 }); await shot(p, 'gestos-ondula');
-    await p.evaluate(() => { clearInterval(lean); hand.roll = 0; });
+    // A garrafa numa partida nova: em máquina lenta a ondulação pode vir numa nota do fim, e a música acabava no meio do que falta
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu'); await begin(p, 'Coco do Lobisomem', 'Médio', 5); await p.waitForFunction(() => guitarrero.play.now > 500);
     await full(); await p.waitForTimeout(600);
     assert.deepStrictEqual(await p.evaluate(() => [guitarrero.motion.by, guitarrero.play.spOn]), ['sacode', false]); await shot(p, 'gestos-sacode');
     await p.evaluate(() => { hand.roll = -20; }); await p.waitForTimeout(500); assert(!await p.evaluate(() => guitarrero.play.spOn), 'inclinar quebrou a garrafa');

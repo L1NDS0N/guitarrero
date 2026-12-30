@@ -39,6 +39,7 @@ const whole = all('um'), [, four] = run('quatro', 4, 2, 0, '-');
 assert(whole.equals(all('quatro')), 'o número de núcleos mudou o som');
 run('joga', 3, count, 0, 'joga'); assert(whole.equals(all('joga')), 'com alguém jogando, o som mudou');
 run('quatro', 4, 2, 0, 'para');
+run('quatro', 3, 2, 0, 'cai');                             // uma thread falhou: as outras não ficam esperando por ela, e o jogo cai logo no WebAssembly
 if (count > 1) { fs.copyFileSync(`${D}/um.0`, `${D}/meio.0`); fs.copyFileSync(`${D}/um.0.16`, `${D}/meio.0.16`); run('meio', 2, 2, 1, '-'); }
 
 const { until } = spans(n), after = names.map(() => new Float32Array(n >> 1)), again = after.map(a => a.slice());

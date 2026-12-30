@@ -178,8 +178,9 @@ final class WebEar {
                 @Override public void ease() { android.os.Process.setThreadPriority(4); }      // abaixo da tela, mas fora do segundo plano, que só tem os núcleos fracos
                 @Override public boolean busy() { return desk.playing(); }
                 @Override public void piece(int i, byte[] whole, byte[] thin) throws InterruptedException {
-                    risk(act).delete();
+                    if (stopped) return;                    // a pasta dos trechos já pode ser da música seguinte
                     half.put(i, thin);
+                    if (half.piece(i).isFile()) risk(act).delete();      // sem lugar para guardar, a volta é do começo: a conta de quedas segue
                     synchronized (ready) {
                         while (ready.size() > 3 && !stopped && end.getCount() > 0) ready.wait(500);      // a página ficou para trás
                         ready.put(i, whole); ready.notifyAll();

@@ -1,7 +1,6 @@
 package br.guitarrero;
 
-import java.util.concurrent.BrokenBarrierException;
-import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Phaser;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -13,7 +12,7 @@ final class Motor {
     interface Out { void ease(); boolean busy(); void piece(int i, byte[] whole, byte[] thin) throws InterruptedException; void at(double v); void over(boolean ok); }
 
     private static native long song(int samples, int nets, float gain, byte[] tab);
-    private static native void sound(long song, int at, byte[] pcm);
+    private static native boolean sound(long song, int at, byte[] pcm);
     private static native long net(byte[] file);
     private static native long job(long song, int most);
     private static native void place(long job, int i, long net);
@@ -23,8 +22,8 @@ final class Motor {
     private static native int next(long job, int s);
     private static native int phase(long job, int f);
     private static native boolean chunk(long job, long desk, int f, int k);
-    private static native void pack(long job, int i, byte[] whole, byte[] thin);
-    private static native void resume(long song, byte[] thin);
+    private static native boolean pack(long job, int i, byte[] whole, byte[] thin);
+    private static native boolean resume(long song, byte[] thin);
     private static native void shut(long net);
     private static native void free(long p);
     private static final boolean HERE = load();
@@ -56,7 +55,7 @@ final class Motor {
         count = count(song);
     }
     /** Amostras de 16 bits a partir de "at", esquerda e direita intercaladas. */
-    synchronized void sound(int at, byte[] pcm) { if (at >= 0 && !going && !gone) sound(song, at, pcm); }
+    synchronized void sound(int at, byte[] pcm) { if (at >= 0 && !going && !gone && !sound(song, at, pcm)) bad = true; }
     /** O arquivo da rede i. */
     synchronized boolean net(int i, byte[] file) { return !gone && (net[i] = net(file)) != 0; }
     /** Começa no trecho first; thin: o anterior a ele, que já estava pronto. Volta logo: o resto chega por out. */
@@ -65,20 +64,25 @@ final class Motor {
         if (gone) { out.over(false); return; }
         going = true;
         from = first;
-        if (first > 0) resume(song, thin);
+        if (first > 0 && !resume(song, thin)) bad = true;
         job = first < count ? job(song, most) : 0;
         if (job == 0) { close(); out.over(first >= count); return; }
         for (int i = 0; i < nets; i++) place(job, i, net[i]);
         have = next(job, from); total = phase(job, 0);
         left.set(threads);
-        CyclicBarrier gate = new CyclicBarrier(threads, this::turn);
-        for (int i = 0; i < threads; i++) { int id = i; new Thread(() -> work(id, gate), "motor-" + i).start(); }
+        // Quem sai por defeito encerra o encontro de vez: quem chega depois também passa direto, e ninguém espera quem não vem
+        Phaser gate = new Phaser(threads) { @Override protected boolean onAdvance(int phase, int parties) { turn(); return stop; } };
+        for (int i = 0; i < threads; i++) {
+            int id = i;
+            try { new Thread(() -> work(id, gate), "motor-" + i).start(); }
+            catch (OutOfMemoryError e) { stop = true; gate.forceTermination(); leave(threads - i); return; }
+        }
     }
     /** Para, e solta a memória quando a última conta terminar. */
     synchronized void stop() { stop = true; if (!going) close(); }
     private synchronized void close() { if (gone) return; gone = true; for (long n : net) if (n != 0) shut(n); free(song); }
 
-    private void work(int id, CyclicBarrier gate) {
+    private void work(int id, Phaser gate) {
         long desk = desk();
         try {
             if (desk == 0) return;
@@ -86,16 +90,17 @@ final class Motor {
             do {
                 if (id == 0 || !out.busy())                 // com música na esteira, um só: os outros esperam a fase acabar
                     for (int k; !stop && (k = next.getAndIncrement()) < total; ) if (!chunk(job, desk, f, k)) bad = true;
-                gate.await();
+                gate.arriveAndAwaitAdvance();
             } while (!stop);
-        } catch (InterruptedException | BrokenBarrierException e) { stop = true;
         } finally {
             if (!done) stop = true;
-            gate.reset();                                   // quem ainda espera sai também
+            gate.forceTermination();
             free(desk);
-            if (left.decrementAndGet() == 0) { free(job); close(); out.over(done); }
+            leave(1);
         }
     }
+    /** O último a sair solta a memória e avisa. */
+    private void leave(int n) { if (left.addAndGet(-n) == 0) { free(job); close(); out.over(done); } }
     /** Entre uma fase e outra, com todos parados. */
     private void turn() {
         if (bad) stop = true;
@@ -106,7 +111,7 @@ final class Motor {
                 try {
                     int n = length(song, from + i) * nets;
                     byte[] whole = new byte[n * 4], thin = new byte[n * 2];
-                    pack(job, i, whole, thin);
+                    if (!pack(job, i, whole, thin)) { stop = true; return; }
                     out.piece(from + i, whole, thin);
                 } catch (InterruptedException | OutOfMemoryError e) { stop = true; return; }
             }

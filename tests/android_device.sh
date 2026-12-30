@@ -124,6 +124,9 @@ if espera '^ESTUDIO ' $limite; then
   [ "$expert" -ge 260 ] && [ "$expert" -le 330 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 70000 ] && [ "$ms" -le 78000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
   [ $velho = 0 ] || { adb logcat -d -v raw -s Guitarrero:V | grep -a 'ouvido: WebView velho' >/dev/null && [ "$gen" = 1 ] && ok "WebView velho: vale o jeito antigo, na hora" || no "WebView velho: gerador $gen"; }
   [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" -ge 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
+  if [ $separa = 2 ]; then                                  # as redes no motor nativo, sem cair no de reserva (#172)
+    log | grep -q '^OUVIDO motor nativo' && ! log | grep -q 'sem o motor nativo' && ok "separação no motor nativo" || { no "a separação não usou o motor nativo"; adb logcat -d -v time | grep -aE 'ouvido|UnsatisfiedLink|libouvido|FATAL' | cut -c7-240 | tail; }
+  fi
   if [ $separa = 2 ]; then                                  # a faixa do instrumento foi guardada e encaixada; adiante, Parar, e fechar o jogo no meio
     fx=$(adb logcat -d -v raw -s System.out:I System.err:W | tr -d '\r' | grep -a 'Guitarrero: faixa guitarra' | tail -1); echo "       $fx"
     echo "$fx" | grep -qE 'faixa guitarra, [0-9]{6} bytes, desvio -?[0-9.]+ ms' && ok "instrumento mais alto: faixa guardada em Opus" || no "a faixa do instrumento não foi guardada"
@@ -212,7 +215,7 @@ caiu 'sair e voltar'
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 Y=192
 read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = v > 800 ? 800 : v; k = (v - 640) / 160; print 53 + 12 * k - v / 2, 346 + 94 * k - v / 2 }')      # as medidas de OptionsScreen
-toque 100 $Y; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 88; sleep 2; foto controle
+toque 100 $Y; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 131; sleep 2; foto controle
 caiu 'configurar controle'
 
 # Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade

@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, DRILLS, DRILL, PALS, PAPO, CAMPAIGN, STORY, SCENE }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -79,9 +79,9 @@ final class Game implements Rules.Events {
     private boolean onPins;                                 // tocar nos pinos também com a tela deitada
     private boolean placed, upright;                        // a tela já foi medida; e já ficou em pé, como a pessoa quis (hold)
     boolean tall() { return sh > sw; }
-    private boolean pins() { return tall() || drills.pins() || onPins && !usePad && (!byHand || screen == Screen.DRILL); }
+    private boolean pins() { return tall() || drills.pins() || onPins && screen != Screen.ARRANGE && !usePad && (!byHand || screen == Screen.DRILL); }
     /** Mede a esteira para n pistas. */
-    private void fit(int n) { board.pins = pins(); board.size(sw, sh, n); if (screen != Screen.TRAIN && rules != null && rules.kit) board.drums(); }
+    private void fit(int n) { board.pins = pins(); board.kind = num(Arrange.KEY, 0, 2); board.spots = host.load(Arrange.KEY + "/" + n, ""); board.size(sw, sh, n); if (screen != Screen.TRAIN && screen != Screen.ARRANGE && rules != null && rules.kit) board.drums(); }
     volatile Screen screen = Screen.MENU;
     volatile Rules rules;
     volatile Library.Chart chart;
@@ -158,6 +158,7 @@ final class Game implements Rules.Events {
     private final List<Button> buttons = new ArrayList<>();
     /** Lugar de cada botão da tela de agora, para o teste conferir que cabem nela. */
     List<float[]> places() { List<float[]> l = new ArrayList<>(); for (Button b : buttons) l.add(new float[] {b.x, b.y, b.w, b.h}); return l; }
+    final Arrange arrange;                                  // onde ficam os botões da tela (#157)
     final DrillScreen drills;                               // o treino dos gestos (#148)
     final CausoScreen story;                                // cenas da carreira (#168)
     final Intro intro;                                      // a primeira vez, e as dicas
@@ -183,6 +184,7 @@ final class Game implements Rules.Events {
     final TunerScreen tuner;                                // afinar a voz, em teste (#76); null: sem microfone
     final Folk folk;                                        // a turma no menu, quando se toca nela
     boolean calm() { return calm; }
+    boolean onPins() { return onPins; }
     final RecordsScreen records;                            // marcas de cada música, minhas e da turma, e o ranking
     private boolean heard;                                  // tocou uma música própria com acordes nesta visita
     final Feel feel;                                        // jogar sem ouvir
@@ -226,6 +228,7 @@ final class Game implements Rules.Events {
         padScreen = new PadScreen(this, a, host.midi());
         disc = new DiscScreen(this, host.place());
         space = new CleanScreen(this, a);
+        arrange = new Arrange(this, a);
         records = new RecordsScreen(this, a);
         Mic mic = host.mic();
         tuner = mic == null ? null : new TunerScreen(this, a, mic);
@@ -333,7 +336,7 @@ final class Game implements Rules.Events {
             : up.busy ? "Espere acabar a atualização." : cloud != null && cloud.asking ? "Espere a conta responder." : "";
     }
     /** As opções guardadas mudaram por fora das telas delas. */
-    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); memes.reload(); }
+    void settle() { settings(); offset = num("offset", 0, 300); talk.reload(); memes.reload(); if (!onBoard()) fit(lanes); }
     void account() { before = Screen.MENU; cloudScreen.open(Screen.OPTIONS); }
     /** Quem já jogou: tem recorde, música própria ou nome. A apresentação não o interrompe. */
     private boolean plays() {
@@ -426,6 +429,13 @@ final class Game implements Rules.Events {
     void drill(boolean on) { fit(on ? 4 : lanes); board.reset(); board.lyrics = java.util.Collections.<Lyrics.Line>emptyList(); trainAt = frameT; if (on) rules = drills.d.play; clearInput(); }
     /** Volta do treino para onde se estava: o menu, a pausa ou o resultado. */
     void back(Screen from) { if (from == Screen.MENU) { menu(); return; } fit(lanes); if (from == Screen.PAUSE) showLyrics(); go(from); }
+    /** Entra na tela que arruma os botões, ou só refaz o desenho deles; ou sai dela, de volta a Opções. */
+    void arranging(boolean on) {
+        boolean move = on != (screen == Screen.ARRANGE);
+        if (move) { board.reset(); board.lyrics = java.util.Collections.<Lyrics.Line>emptyList(); go(on ? Screen.ARRANGE : Screen.OPTIONS); }
+        fit(lanes);
+        if (move && !on && before == Screen.PAUSE) showLyrics();
+    }
     /** As mesmas chaves das Opções, pelo nome em que se guardam; "shake" tem níveis, e ligar é o normal. */
     private int option(String key) { for (int i = 0; i < OPTIONS.length; i++) if (OPTIONS[i][0].equals(key)) return i; return -1; }
     boolean has(String key) { return key.equals("shake") || option(key) >= 0; }
@@ -486,6 +496,7 @@ final class Game implements Rules.Events {
     }
     synchronized void touch(int id, float x, float y, int kind) {      // 0 encosta, 1 arrasta, 2 solta, 3 cancela tudo
         if (screen == Screen.EDITOR && editor.touch(id, x, y, kind)) { usePad = false; focus = 0; return; }
+        if (screen == Screen.ARRANGE && arrange.touch(id, x, y, kind)) { usePad = false; focus = -1; return; }
         if (kind == 3) { fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
         focus = -1;
@@ -1164,6 +1175,7 @@ final class Game implements Rules.Events {
         if (screen != Screen.END) goAt = 0;
         else if (goAt != 0 && t >= goAt) { goAt = 0; snd.fx("taca", 1, 0.8f); }
         yard.draw(t);
+        if (screen == Screen.ARRANGE) { if (tall()) arrange.back(); else { buttons.clear(); moved = false; now = t; vw = sw; arrange.draw(t); uiInput(); return; } }
         float gone = (t - endedAt) / 700f;                  // depois do resultado, a cortina abre de novo por trás
         if (screen == Screen.END && !match && !calm && gone < 1) { board.hud.shut(gone * gone); board.hud.mouth(false); }
         buttons.clear();
@@ -1292,6 +1304,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.STUDIO && queue.open) queue.back();
         else if (screen == Screen.OPTIONS) { if (!panel.up()) leaveOptions(); }
         else if (screen == Screen.PADS) padScreen.back();
+        else if (screen == Screen.ARRANGE) arrange.back();
         else if (screen == Screen.CLOUD) cloudScreen.back();
         else if (screen == Screen.SEAT || screen == Screen.WATCH) stands.leave("");
         else if (screen == Screen.SPACE) space.back();

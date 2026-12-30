@@ -51,11 +51,15 @@ final class WebEar {
     private int tenth = -1;                                 // o andamento vai para o registro de 10 em 10%
     private final Half half;                                // os trechos já separados, para continuar se o jogo fechar
     private WebView web;                                    // só na thread da tela
+    private final boolean swift;                            // pode separar em código nativo (Motor)
+    private volatile Motor motor;
+    private final Map<Integer, byte[]> ready = new java.util.HashMap<>();        // trechos do motor que a página ainda não buscou; também a tranca deles
+    private boolean broke;
 
     /** O resto do aplicativo: se há alguém na esteira agora, e onde guardar o tempo que levou. */
     interface Desk { boolean playing(); void took(String text); }
 
-    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk, int crew) { this.crew = crew; this.was = was; this.by = by; this.kept = kept; this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; half = new Half(act.getCacheDir()); }
+    private WebEar(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk, int crew, boolean swift) { this.swift = swift; this.crew = crew; this.was = was; this.by = by; this.kept = kept; this.desk = desk; this.act = act; this.in = in; this.sound = sound; this.nets = nets; this.want = want; this.says = says; half = new Half(act.getCacheDir()); }
 
     /** O WebView se atualiza pela loja, à parte do Android: num aparelho sem ela, o do Android 9 é de 2018 e nem abre a página, que ficaria muda. */
     static boolean old(WebView w) {
@@ -70,18 +74,28 @@ final class WebEar {
 
     /** Uma faixa separada, ou Band.why, por que não deu. Se a página cai ou para, tenta mais uma vez, com um trabalhador só, do trecho em que parou. Chame fora da thread da tela. */
     static Studio.Band hear(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk) throws Transcriber.Refused, IOException {
-        Studio.Band b = once(act, in, sound, nets, want, was, kept, by, says, desk, 0);
+        Studio.Band b = once(act, in, sound, nets, want, was, kept, by, says, desk, 0, Motor.here() && !risky(act));
+        if ("motor".equals(b.why)) { Log.i(TAG, "OUVIDO de novo, sem o motor nativo"); b = once(act, in, sound, nets, want, was, kept, by, says, desk, 0, false); }
         if (!"parou".equals(b.why)) return b;
         Log.i(TAG, "OUVIDO de novo, com um trabalhador");
-        return once(act, in, sound, nets, want, was, kept, by, says, desk, 1);
+        return once(act, in, sound, nets, want, was, kept, by, says, desk, 1, false);
     }
+    // Um defeito no código nativo fecharia o jogo, e a fila o abriria de novo na mesma música: se ele caiu três vezes antes do primeiro lote, esta versão fica sem o motor
+    private static File risk(Activity act) { return new File(act.getFilesDir(), "motor"); }
+    private static String build(Activity act) { try { return String.valueOf(act.getPackageManager().getPackageInfo(act.getPackageName(), 0).lastUpdateTime); } catch (android.content.pm.PackageManager.NameNotFoundException e) { return ""; } }
+    private static int falls(Activity act) {
+        try { String[] s = Library.text(new FileInputStream(risk(act))).split(" "); return s[0].equals(build(act)) ? Integer.parseInt(s[1]) : 0; }
+        catch (IOException | RuntimeException e) { return 0; }
+    }
+    private static boolean risky(Activity act) { return falls(act) >= 3; }
     private static final long STILL = TimeUnit.MINUTES.toNanos(20);       // parada, e não longa: música grande com o jogo fora da tela passa disso, andando
-    private static Studio.Band once(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk, int crew) throws Transcriber.Refused, IOException {
-        WebEar e = new WebEar(act, in, sound, nets, want, was, kept, by, says, desk, crew);
+    private static Studio.Band once(Activity act, ViewGroup in, File sound, File nets, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says says, Desk desk, int crew, boolean swift) throws Transcriber.Refused, IOException {
+        WebEar e = new WebEar(act, in, sound, nets, want, was, kept, by, says, desk, crew, swift);
         act.runOnUiThread(e::open);
         try { while (!e.end.await(10, TimeUnit.SECONDS)) if (System.nanoTime() - e.moved > STILL) { Log.w(TAG, "ouvido: parou de andar"); break; } }
         catch (InterruptedException x) { Thread.currentThread().interrupt(); e.stopped = true; }
         act.runOnUiThread(e::close);
+        e.rest();
         if (e.stopped) throw new Transcriber.Refused("cancelada");
         if (e.out == null) {
             if (e.code.equals("muda")) throw new Transcriber.Refused("não achei batidas nesta gravação.");
@@ -110,7 +124,7 @@ final class WebEar {
         web.setFocusable(false);
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface public String job() throws JSONException { JSONObject own = new JSONObject(); for (String k : by) own.put(k, Studio.MAKER); return new JSONObject().put("crew", crew).put("by", own).put("want", new JSONArray(want)).put("lead", Studio.LEAD).put("was", was == null ? JSONObject.NULL : was).put("kept", kept == null ? JSONObject.NULL : new JSONObject().put("names", new JSONArray(kept.names)).put("quiet", new JSONArray(kept.quiet)).putOpt("held", kept.held)).toString(); }
-            @JavascriptInterface public boolean at(double v, String text) { if (v != far) { far = v; moved = System.nanoTime(); } if ((int) (v * 10) != tenth) Log.i(TAG, "OUVIDO " + (tenth = (int) (v * 10)) * 10 + "% " + text); if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); } return !stopped; }
+            @JavascriptInterface public boolean at(double v, String text) { return step(v, text); }
             /** Quantos trechos deste mesmo trabalho já estão prontos. what: o que muda as faixas, dito pela página. */
             @JavascriptInterface public int half(String what) {
                 try { return half.open(Half.key(sound, what + "|" + act.getPackageManager().getPackageInfo(act.getPackageName(), 0).lastUpdateTime)); }
@@ -118,6 +132,13 @@ final class WebEar {
             }
             @JavascriptInterface public void piece(int i, String b64) { try { if (!stopped) half.put(i, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); } catch (IllegalArgumentException e) { Log.w(TAG, "ouvido, meio: " + e); } }
             @JavascriptInterface public void whole() { half.wipe(); }
+            /** O motor nativo serve aqui? Se sim, a página lhe manda o som e busca os trechos em pronto/N. */
+            @JavascriptInterface public boolean swift() { return swift; }
+            /** Se a rede já está guardada no aparelho: aí a página nem a abre. */
+            @JavascriptInterface public boolean has(String net) { try { JSONObject o = list(net); boolean have = Nets.kept(nets, net, o.getLong("size"), o.getString("sha")); if (have) Log.i(TAG, "OUVIDO rede " + net + ": guardada"); return have; } catch (IOException | JSONException e) { return false; } }
+            @JavascriptInterface public boolean begin(int samples, double gain, String names) { return WebEar.this.begin(samples, (float) gain, names.split(" ")); }
+            @JavascriptInterface public void sound(int at, String b64) { Motor m = motor; if (m != null) m.sound(at, android.util.Base64.decode(b64, android.util.Base64.DEFAULT)); }
+            @JavascriptInterface public void split(int first) { WebEar.this.split(first); }
             /** A faixa separada de um instrumento, em Opus. Vai para um arquivo provisório, e o Estúdio a guarda junto com a música. */
             @JavascriptInterface public void stem(String part, String b64) {
                 File f = new File(act.getCacheDir(), "faixa-" + part + ".ogg");
@@ -138,6 +159,94 @@ final class WebEar {
         in.addView(web, 0, new ViewGroup.LayoutParams(1, 1));
         web.loadUrl(HOME + "ouvido.html");
     }
+    private boolean step(double v, String text) {
+        synchronized (ready) { v = Math.max(v, far); if (v != far) { far = v; moved = System.nanoTime(); } }      // a página e o motor contam o mesmo trabalho: vale quem está adiante
+        if ((int) (v * 10) != tenth) Log.i(TAG, "OUVIDO " + (tenth = (int) (v * 10)) * 10 + "% " + text);
+        if (!stopped && !says.at((float) v, text)) { stopped = true; end.countDown(); }
+        return !stopped;
+    }
+    private JSONObject list(String net) throws IOException, JSONException { return new JSONObject(Library.text(act.getAssets().open("ouvido/redes.json"))).getJSONObject(net); }
+
+    /* ---------------------------------------------- o motor nativo */
+
+    private boolean begin(int samples, float gain, String[] names) {
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        ((ActivityManager) act.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
+        Motor x = null;                                     // dois trechos por vez deixam menos núcleo esperando, e pedem 54 MB a mais
+        try {
+            x = new Motor(samples, gain, names.length, m.totalMem < 5_000_000_000L ? 1 : 2, new Motor.Out() {
+                @Override public void ease() { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT); }      // como os trabalhadores da página: mais baixa, com a tela desenhando, o ganho some
+                @Override public boolean busy() { return desk.playing(); }
+                @Override public void piece(int i, byte[] whole, byte[] thin) throws InterruptedException {
+                    if (stopped) return;                    // a pasta dos trechos já pode ser da música seguinte
+                    half.put(i, thin);
+                    if (half.piece(i).isFile()) risk(act).delete();      // sem lugar para guardar, a volta é do começo: a conta de quedas segue
+                    synchronized (ready) {
+                        while (ready.size() > 3 && !stopped && end.getCount() > 0) ready.wait(500);      // a página ficou para trás
+                        ready.put(i, whole); ready.notifyAll();
+                    }
+                }
+                @Override public void at(double v) { step(0.15 + 0.7 * v, "Separando os instrumentos"); }
+                @Override public void over(boolean ok) { risk(act).delete(); synchronized (ready) { broke = !ok; ready.notifyAll(); } }
+            });
+            int all = Runtime.getRuntime().availableProcessors();
+            cores = Math.min(8, all > 4 ? all - 1 : all);      // um fica para a tela: núcleo dividido atrasa todos os outros a cada fase
+            motor = x;
+            (filling = new Thread(() -> fill(names), "motor-redes")).start();      // enquanto a página manda o som
+            return true;
+        } catch (OutOfMemoryError e) { Log.w(TAG, "ouvido, motor: " + e); if (x != null) x.stop(); return false; }
+    }
+    private Thread filling;
+    private boolean filled;
+    private void fill(String[] names) {
+        try {
+            for (int i = 0; i < names.length; i++) {
+                JSONObject o = list(names[i]);
+                byte[] b = new byte[o.getInt("size")];
+                try (java.io.DataInputStream in = new java.io.DataInputStream(Nets.open(nets, names[i], b.length, o.getString("sha")))) { in.readFully(b); }
+                if (!motor.net(i, b)) throw new IOException("a rede " + names[i] + " não abriu");
+            }
+            filled = true;
+        } catch (IOException | JSONException | OutOfMemoryError e) { Log.w(TAG, "ouvido, motor: " + e); }
+    }
+    private int cores;
+    private void split(int first) {
+        Motor m = motor;
+        if (m == null) return;
+        try {
+            filling.join();
+            if (!filled) throw new IOException("sem as redes");
+            byte[] was = null;
+            if (first > 0) { File f = half.piece(first - 1); was = new byte[(int) f.length()]; try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(f))) { in.readFully(was); } }
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(risk(act))) { o.write((build(act) + " " + (falls(act) + 1)).getBytes("UTF-8")); }
+            Log.i(TAG, "OUVIDO motor nativo, " + cores + " núcleos, do trecho " + first + " de " + m.count);
+            m.start(first, was, cores);
+        } catch (IOException | InterruptedException | OutOfMemoryError e) { Log.w(TAG, "ouvido, motor: " + e); synchronized (ready) { broke = true; ready.notifyAll(); } }
+    }
+    /** Acabou, de um jeito ou de outro: o motor para, e solta a memória quando a última conta terminar. */
+    private void rest() {
+        Motor m = motor;
+        if (m == null) return;
+        m.stop();
+        synchronized (ready) { broke = true; ready.clear(); ready.notifyAll(); }
+    }
+    /** Um trecho que o motor ainda está fazendo: quem lê espera por ele. */
+    private final class Coming extends InputStream {
+        private final int i;
+        private ByteArrayInputStream in;
+        Coming(int i) { this.i = i; }
+        private InputStream wait_() throws IOException {
+            if (in == null) synchronized (ready) {
+                try { while (!ready.containsKey(i)) { if (broke) throw new IOException("motor"); ready.wait(); } } catch (InterruptedException e) { throw new IOException(e); }
+                in = new ByteArrayInputStream(ready.remove(i));
+                ready.notifyAll();
+            }
+            return in;
+        }
+        @Override public int read() throws IOException { return wait_().read(); }
+        @Override public int read(byte[] b, int at, int n) throws IOException { return wait_().read(b, at, n); }
+        @Override public int available() { return in == null ? 0 : in.available(); }
+    }
     private void close() {
         if (web == null) return;
         in.removeView(web);
@@ -150,6 +259,7 @@ final class WebEar {
         try {
             if (p.equals("/som")) return give("application/octet-stream", new FileInputStream(sound));
             if (p.matches("/meio/\\d{1,4}")) return give("application/octet-stream", new FileInputStream(half.piece(Integer.parseInt(p.substring(6)))));
+            if (p.matches("/pronto/\\d{1,4}")) return give("application/octet-stream", new Coming(Integer.parseInt(p.substring(8))));
             if (p.startsWith("/faixa/") && kept != null && kept.files.containsKey(p.substring(7))) return give("application/octet-stream", new FileInputStream(kept.files.get(p.substring(7))));
             if (p.equals("/ouvido.html")) return give("text/html", act.getAssets().open("ouvido/ouvido.html"));
             if (p.matches("/js/[a-z-]+\\.js")) return give("text/javascript", act.getAssets().open("ouvido/" + p.substring(4)));
@@ -157,7 +267,7 @@ final class WebEar {
             if (p.equals("/assets/ouvido/redes.json")) return give("application/json", act.getAssets().open("ouvido/redes.json"));
             if (p.matches("/assets/ouvido/[a-z]+\\.net")) {
                 String n = p.substring(15, p.length() - 4);
-                JSONObject o = new JSONObject(Library.text(act.getAssets().open("ouvido/redes.json"))).getJSONObject(n);
+                JSONObject o = list(n);
                 boolean have = Nets.kept(nets, n, o.getLong("size"), o.getString("sha"));
                 WebResourceResponse r = give("application/octet-stream", Nets.open(nets, n, o.getLong("size"), o.getString("sha")));
                 r.setResponseHeaders(Nets.note(have));

@@ -1,7 +1,6 @@
 // O mesmo separador de ouvido.c, em código nativo para o Android (#172): as mesmas redes e os mesmos pesos, com 8 números por vez.
-// Com HALF (ARMv8.2, "asimdhp" em /proc/cpuinfo), os números entre uma camada e outra têm 16 bits, e as oito camadas do meio fazem as contas neles: metade da memória e o dobro de contas por instrução.
-// As duas das pontas e as duas do fundo ficam em 32: nelas o arredondamento mudava notas. Sem HALF, tudo em 32, e o som sai o mesmo de ouvido.c.
-// Quem reparte o trabalho entre os núcleos é Motor.java: um lote de trechos passa junto por cada rede, em fases, e cada fase em pedaços que qualquer núcleo faz (phase e chunk). Aqui não há linhas de execução. Compila com tools/build_nativo.sh.
+// Quem reparte o trabalho entre os núcleos é Motor.java: um lote de trechos passa junto por cada rede, em fases, e cada fase em pedaços que qualquer núcleo faz (phase e chunk). Aqui não há linhas de execução. 
+// Quem o chama do Java é android/nativo/motor.c; compila com tools/build_nativo.sh. Fora malloc e free, não pede nada ao sistema.
 typedef unsigned char u8;
 typedef signed char i8;
 typedef short i16;
@@ -10,14 +9,6 @@ typedef unsigned u32;
 typedef __SIZE_TYPE__ usize;
 void *malloc(usize);
 void free(void *);
-#ifdef HALF
-typedef _Float16 num;                        // o que se guarda entre as camadas
-#else
-typedef float num;
-#endif
-typedef num V __attribute__((ext_vector_type(8)));
-typedef num V16 __attribute__((ext_vector_type(16)));
-typedef num V32 __attribute__((ext_vector_type(32)));
 typedef float F __attribute__((ext_vector_type(8)));
 typedef float F16 __attribute__((ext_vector_type(16)));
 typedef float F32 __attribute__((ext_vector_type(32)));
@@ -29,30 +20,23 @@ typedef i8 B8 __attribute__((ext_vector_type(8)));
 #define SEG (2 * T0 * F0)
 #define N 4096
 #define HOP 1024
-#define TILES 128                            // ladrilhos por vez
-#define ROOM (256 * TILES * 36)
+#define TILES 32                             // ladrilhos por vez, ou uma fileira inteira
+#define SIDE (36 * (1024 * 8 + GAP))         // o maior conjunto de 36 tabelas na mesa de um núcleo
+#define DEEP 256                             // canais por vez: o painel cabe na memória rápida
 #define MANY 8                               // trechos por lote, no máximo
 #define BLOCKS 8                             // pedaços de um trecho, nas contas de som
 #define GAP 16                               // uma linha de memória rápida entre as 36 tabelas
 #define PAD 48                               // folga dos dois lados de uma linha
 #define TAIL (N / 2)                         // o que o trecho seguinte ainda soma
 #define FINE 16384.f                         // degraus da faixa guardada, como em separa.js
-#ifndef EXACT
-#define EXACT 0x8c1                          // as camadas com contas em 32 bits: a primeira, as duas do fundo que crescem e a última
-#endif
-#define SOFT 256.f                           // a magnitude entra dividida por isto: em 16 bits, o atalho de Winograd passaria do teto
-
-// O compilador pode chamar estas duas, e a biblioteca não puxa nenhuma outra
-void *memset(void *p, int c, usize n) { u8 *d = p; while (n--) { *d++ = (u8) c; __asm__ volatile("" ::: "memory"); } return p; }
-void *memcpy(void *restrict p, const void *restrict q, usize n) { u8 *d = p; const u8 *s = q; while (n--) { *d++ = *s++; __asm__ volatile("" ::: "memory"); } return p; }
 
 #define LOOSE(type, name) typedef struct { type v; } __attribute__((packed, aligned(1))) name
-LOOSE(V, Va); LOOSE(V16, Vb); LOOSE(V32, Vc); LOOSE(F, Fa); LOOSE(F32, Fc); LOOSE(Q, Qa); LOOSE(B8, Ba);
+LOOSE(F, Fa); LOOSE(F16, Fb); LOOSE(F32, Fc); LOOSE(Q, Qa); LOOSE(B8, Ba);
 #define LD(type, p) (((const type *) (p))->v)
 #define ST(type, p, x) (((type *) (p))->v = (x))
-#define ld(p) LD(Va, p)
-#define st(p, x) ST(Va, p, x)
-#define S(x) ((V) (num) (x))
+#define ld(p) LD(Fa, p)
+#define st(p, x) ST(Fa, p, x)
+#define S(x) ((F) (float) (x))
 #define MIX __builtin_shufflevector
 #define AS(type, x) __builtin_convertvector(x, type)
 
@@ -63,55 +47,41 @@ static inline F fexp(F x) {                  // e^x com erro relativo de 1e-6
 	p = p * r + 1.f / 120; p = p * r + 1.f / 24; p = p * r + 1.f / 6; p = p * r + .5f; p = p * r + 1.f; p = p * r + 1.f;
 	return p * (F) ((n + 127) << 23);
 }
-static inline F elu_f(F x) { return __builtin_elementwise_max(x, (F) 0.f) + (fexp(__builtin_elementwise_min(x, (F) 0.f)) - 1); }
-#ifdef HALF
-static inline V elu_h(V x) {
-	typedef i16 H __attribute__((ext_vector_type(8)));
-	V y = __builtin_elementwise_max(__builtin_elementwise_min(x, S(0)), S(-10));
-	H n = AS(H, y * S(1.4427f) - S(.5f));
-	V f = AS(V, n), r = (y - f * S(.69335938f)) + f * S(2.1219444e-4f), p = S(1.f / 120);
-	p = p * r + S(1.f / 24); p = p * r + S(1.f / 6); p = p * r + S(.5f); p = p * r + S(1); p = p * r + S(1);
-	V e = p * (V) ((n + (i16) 15) << (H) 10);
-	return __builtin_elementwise_max(x, S(0)) + (e - S(1));
-}
-#define elu elu_h
-#else
-#define elu elu_f
-#endif
+static inline F elu(F x) { return __builtin_elementwise_max(x, S(0)) + (fexp(__builtin_elementwise_min(x, S(0))) - 1); }
 
 /* ---------------------------------------------------------------- as redes */
-typedef struct { int in, out, up, exact; i8 *w; float *whole, *scale, *bias, *mul, *add, most; } Layer;      // w: 8 bits, com escala por saída; whole: os que vieram em meia precisão. most: por quanto se multiplicam ao abrir
+typedef struct { int in, out, up; i8 *w; float *whole, *scale, *bias, *mul, *add; } Layer;      // w: 8 bits, com escala por saída; whole: os que vieram em meia precisão. Na ordem em que o atalho os lê: 8 filtros lado a lado e 25 posições, na camada que encolhe; 2 filtros, as quatro metades de cada um e 9 posições, na que cresce
 typedef struct { Layer l[12]; float last[32], end[2]; void *own; } Net;
 typedef struct { float re[N], im[N]; } Wave;
-typedef struct { float *wide, *prod, *six, *odd; Wave one, two; float part[8][F0 * 2], at[]; } Desk;      // a mesa de um núcleo. As tabelas são de 32 bits; nas camadas de 16 sobra metade
+typedef struct { float *wide, *prod, *six, *odd; Wave one, two; float part[8][F0 * 2], at[]; } Desk;      // a mesa de um núcleo
 static const int ch[6] = {16, 32, 64, 128, 256, 512};
 
-// Os pontos do atalho são 0, raiz de 2 e meia raiz de 2, dos dois lados: com 1 e 2, como em ouvido.c, a conta em 16 bits perdia umas quatro vezes mais
+// Os pontos do atalho são 0, raiz de 2 e meia raiz de 2, dos dois lados: arredonda menos que com 1 e 2, como em ouvido.c
 #define RT 1.41421356f
 static inline void spread(F g0, F g1, F g2, F *o) {      // três pesos -> seis números
 	F e = g0 * (-2.f / 3) + g2 * (-1.f / 3), f = g1 * (RT / 3), h = g0 * (1.f / 6) + g2 * (1.f / 3), k = g1 * (RT / 6);
 	o[0] = g0; o[1] = e - f; o[2] = e + f; o[3] = h + k; o[4] = h - k; o[5] = g2;
 }
 
-static inline void grow(const F *g, void *to, usize at, int gap, int exact) {      // 3x3 -> 36 números, de oito filtros
+static inline void grow(const F *g, float *to, int gap) {      // 3x3 -> 36 números, de oito filtros
 	F m[18], o[6];
 	for (int x = 0; x < 3; x++) { spread(g[x], g[3 + x], g[6 + x], o); for (int j = 0; j < 6; j++) m[j * 3 + x] = o[j]; }
-	for (int j = 0; j < 6; j++) { spread(m[j * 3], m[j * 3 + 1], m[j * 3 + 2], o); for (int i = 0; i < 6; i++) if (exact) ST(Fa, (float *) to + at + (j * 6 + i) * gap, o[i]); else st((num *) to + at + (j * 6 + i) * gap, AS(V, o[i])); }
+	for (int j = 0; j < 6; j++) { spread(m[j * 3], m[j * 3 + 1], m[j * 3 + 2], o); for (int i = 0; i < 6; i++) st(to + (j * 6 + i) * gap, o[i]); }
 }
-// Abre os pesos das oito linhas a partir de r nas 36 tabelas de "to"; at: onde a linha r começa em cada uma
-static void weights(const Layer *l, int r, void *to, usize at, int gap) {
+// Abre os pesos das oito linhas a partir de r nas 36 tabelas de "to"
+static void weights(const Layer *l, int r, float *to, int gap) {
 	int spots = l->up ? 9 : 25;
 	F by;
-	for (int j = 0; j < 8; j++) { int o = l->up ? (r + j) / 4 : r + j; by[j] = o < l->out ? (l->scale ? l->scale[o] : 1) * l->most : 0; }
+	for (int j = 0; j < 8; j++) { int o = l->up ? (r + j) / 4 : r + j; by[j] = l->scale && o < l->out ? l->scale[o] : 1; }
 	for (int i = 0; i < l->in; i++) {
 		usize from = ((usize) (r / 8) * l->in + i) * spots * 8;
 		F k[25], g[9];
 		if (l->w) for (int j = 0; j < spots; j++) k[j] = AS(F, LD(Ba, l->w + from + j * 8)) * by;
 		else for (int j = 0; j < spots; j++) k[j] = LD(Fa, l->whole + from + j * 8) * by;
-		if (l->up) { grow(k, to, at + i * 8, gap, l->exact); continue; }
+		if (l->up) { grow(k, to + i * 8, gap); continue; }
 		for (int p = 0; p < 4; p++) {
 			for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { int e = y * 2 - (p >> 1), f = x * 2 - (p & 1); g[y * 3 + x] = e < 0 || f < 0 ? (F) 0.f : k[e * 5 + f]; }
-			grow(g, to, at + (i * 4 + p) * 8, gap, l->exact);
+			grow(g, to + (i * 4 + p) * 8, gap);
 		}
 	}
 }
@@ -121,47 +91,133 @@ static void weights(const Layer *l, int r, void *to, usize at, int gap) {
 #define ZIP(a, b) MIX(a, b, 0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15)
 #define ZIP2(a, b) MIX(a, b, 0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23, 8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31)
 #define ROWS(DO) DO(0) DO(1) DO(2) DO(3) DO(4) DO(5) DO(6) DO(7)
-#define NEW(i) X r##i = K(0);
+#define NEW(i) F r##i = S(0);
 #define SUM(i) r##i += x * LANE(w, i);
-#define OUT(i) xs(c + i * step, more ? xd(c + i * step) + r##i : r##i);
-#define NEW2(i) X r##i = K(0), q##i = K(0);
-#define SUM2(i) r##i += x * LANE(w, i); q##i += y * LANE(w, i);
-#define OUT2(i) xs(c + i * step, more ? xd(c + i * step) + r##i : r##i); xs(c + i * step + 8, more ? xd(c + i * step + 8) + q##i : q##i);
-static const num none[F0];                   // uma linha só de zeros
+#define OUT(i) st(c + i * step, more ? ld(c + i * step) + r##i : r##i);
+static const float none[F0];                   // uma linha só de zeros
 
-// DEEP: canais por vez, para o painel caber na memória rápida
-#define NAME(x) x##_f
-#define REAL float
-#define X F
-#define X16 F16
-#define X32 F32
-#define Xa Fa
-#define Xc Fc
-#define DEEP 256
-#include "camada.h"
-#ifdef HALF
-#undef NAME
-#undef REAL
-#undef X
-#undef X16
-#undef X32
-#undef Xa
-#undef Xc
-#undef DEEP
-#define NAME(x) x##_h
-#define REAL num
-#define X V
-#define X16 V16
-#define X32 V32
-#define Xa Va
-#define Xc Vc
-#define DEEP 512
-#define TWICE
-#include "camada.h"
-#define CALL(name, l, ...) do { if ((l)->exact) name##_f(__VA_ARGS__); else name##_h(__VA_ARGS__); } while (0)
+static inline void into(F s0, F s1, F s2, F s3, F s4, F s5, F *o) {      // seis amostras -> seis números
+	F a = s4 - s2 * S(2), b = s1 * S(RT) - s3 * S(RT / 2), c = s4 - s2 * S(.5f), d = s1 * S(RT / 2) - s3 * S(RT);
+	o[0] = (s0 - s2 * S(2.5f)) + s4;
+	o[1] = a - b; o[2] = a + b; o[3] = c - d; o[4] = c + d;
+	o[5] = (s1 - s3 * S(2.5f)) + s5;
+}
+static inline void from(F p0, F p1, F p2, F p3, F p4, F p5, F *o) {      // seis números -> quatro saídas
+	F a = p1 + p2, b = p1 - p2, c = p3 + p4, d = p3 - p4;
+	o[0] = (p0 + a) + c; o[1] = b * S(RT / 2) + d * S(RT); o[2] = a * S(.5f) + c * S(2); o[3] = (b * S(RT / 4) + d * S(RT * 2)) + p5;
+}
+
+// Uma fileira de ladrilhos de um canal: rows são as seis linhas (0: fora da imagem), w a largura. halves: colunas ímpares vão para "to", e pares, para o canal seguinte
+static void tiles(Desk *m, const float *const *rows, int w, int halves, float *to, int gap, int cols) {
+	int W = halves ? w / 2 : w, tw = W / 4;
+	float *six = m->six, *odd = m->odd;
+	const float *r[6];
+	for (int j = 0; j < 6; j++) r[j] = rows[j] ? rows[j] : none;      // uma linha só de zeros
+	for (int x = 0; x < w; x += 8) {
+		F o[6];
+		into(ld(r[0] + x), ld(r[1] + x), ld(r[2] + x), ld(r[3] + x), ld(r[4] + x), ld(r[5] + x), o);
+		for (int j = 0; j < 6; j++) st(six + j * (F0 + 2 * PAD) + PAD + x, o[j]);
+	}
+	for (int j = 0; j < 6; j++) {
+		float *line = six + j * (F0 + 2 * PAD) + PAD;
+		for (int x = 0; x < PAD; x += 8) { st(line + w + x, S(0)); st(line - PAD + x, S(0)); }
+		if (halves) for (int x = -8; x < W; x += 8) {
+			F a = ld(line + 2 * x), b = ld(line + 2 * x + 8);
+			st(odd + PAD + x, MIX(a, b, 1, 3, 5, 7, 9, 11, 13, 15)); st(odd + (F0 + 2 * PAD) + PAD + x, MIX(a, b, 0, 2, 4, 6, 8, 10, 12, 14));
+		}
+		for (int half = 0; half <= halves; half++) {
+			float *s = halves ? odd + half * (F0 + 2 * PAD) + PAD : line;
+			if (halves) for (int x = 0; x < PAD; x += 8) st(s + W + x, S(0));
+			for (int t = 0; t < tw; t += 8) {
+				F32 a = LD(Fc, s + 4 * t - 1), b = LD(Fc, s + 4 * t + 3);
+				F o[6];
+				into(EACH(a, 0), EACH(a, 1), EACH(a, 2), EACH(a, 3), EACH(b, 0), EACH(b, 1), o);
+				float *d = to + half * 8 + t * cols;
+				if (tw < 8) for (int i = 0; i < 6; i++) for (int k = 0; k < 4; k++) d[(j * 6 + i) * gap + k] = o[i][k];
+				else for (int i = 0; i < 6; i++) st(d + (j * 6 + i) * gap, o[i]);
+			}
+		}
+	}
+}
+
+// c (8 linhas, "step" entre elas) = a (k x 8) . b (k x 8); more: soma ao que já está lá
+static void kernel(int k, const float *a, const float *b, float *c, int step, int more) {
+#if defined __x86_64__ || defined __i386__ || defined __arm__      // só 16 registradores: quatro linhas por vez
+	for (int half = 0; half < 8; half += 4) {
+		F r0 = S(0), r1 = r0, r2 = r0, r3 = r0;
+		const float *p = a + half;
+		const float *q = b;
+		for (int i = k; i; i--, p += 8, q += 8) { F x = ld(q); r0 += x * S(p[0]); r1 += x * S(p[1]); r2 += x * S(p[2]); r3 += x * S(p[3]); }
+		F r[4] = {r0, r1, r2, r3};
+		for (int i = 0; i < 4; i++, c += step) st(c, more ? ld(c) + r[i] : r[i]);
+	}
 #else
-#define CALL(name, l, ...) name##_f(__VA_ARGS__)
+	ROWS(NEW)
+	for (; k; k--, a += 8, b += 8) { F w = ld(a), x = ld(b); ROWS(SUM) }
+	ROWS(OUT)
 #endif
+}
+
+// prod (36 tabelas de rows x n) = kern (rows x cols) . wide (cols x n), uma tabela por vez
+static void times(const float *kern, int gk, int rows, int cols, int n, const float *wide, int gx, float *prod, int gp) {
+	for (int f = 0; f < 36; f++)
+		for (int k0 = 0; k0 < cols; k0 += DEEP) {
+			int k = cols - k0 < DEEP ? cols - k0 : DEEP, x = 0;
+			const float *a = kern + f * gk + k0 * 8, *b = wide + f * gx + k0 * 8;
+			float *c = prod + f * gp;
+			for (; x < n; x += 8) for (int r = 0; r < rows; r += 8) kernel(k, a + r * cols, b + x * cols, c + r * n + x, n, k0);
+		}
+}
+
+// O canal i da entrada (s: h x w), fileiras de ladrilhos t0 a t0 + many, que nas tabelas começam no ladrilho "first"
+static void scatter(Desk *m, const Layer *l, const float *s, int i, int h, int w, int t0, int many, float *wide, int gx, int first) {
+	int up = l->up, tw = (up ? w : w / 2) / 4, cols = up ? l->in : l->in * 4;
+	for (int t = 0; t < many; t++) for (int p = 0; p < (up ? 1 : 2); p++) {
+		const float *r[6];
+		for (int j = 0; j < 6; j++) { int y = (t0 + t) * 4 - 1 + j; if (!up) y = y * 2 + 1 - p; r[j] = y >= 0 && y < h ? s + y * w : 0; }
+		int c = up ? i : i * 4 + p * 2, at = first + t * tw;          // tw = 4: duas fileiras dividem um painel de 8
+		tiles(m, r, w, !up, wide + (at / 8) * cols * 8 + c * 8 + at % 8, gx, cols);
+	}
+}
+
+// O canal o da saída, das mesmas fileiras. Encolhe: o valor cru vai em out, que o atalho leva, e com a ELU e a normalização em next, para a camada seguinte. Cresce: já normalizado, em out
+static void gather(const Layer *l, int o, const float *prod, int gp, int n, int first, int t0, int many, int h, int w, float *out, float *next) {
+	int up = l->up, H = up ? h : h / 2, W = up ? w : w / 2, tw = W / 4, some = tw < 8 ? 4 : 8;
+	const F bias = S(l->bias[o]), mul = S(l->mul[o]), add = S(l->add[o]);
+	for (int t = 0; t < many; t++) for (int x = 0; x < tw; x += 8) {
+		F part[4][16];                             // quatro linhas de quatro saídas, de oito ladrilhos, de cada metade
+		for (int p = 0; p < (up ? 4 : 1); p++) {
+			const float *s = prod + ((up ? o * 4 : o) + p) * n + first + t * tw + x;
+			F q[24], e[4];
+			for (int i = 0; i < 6; i++) {
+				from(ld(s + i * gp), ld(s + (6 + i) * gp), ld(s + (12 + i) * gp), ld(s + (18 + i) * gp), ld(s + (24 + i) * gp), ld(s + (30 + i) * gp), e);
+				for (int j = 0; j < 4; j++) q[j * 6 + i] = e[j];
+			}
+			for (int j = 0; j < 4; j++) {
+				from(q[j * 6], q[j * 6 + 1], q[j * 6 + 2], q[j * 6 + 3], q[j * 6 + 4], q[j * 6 + 5], e);
+				for (int i = 0; i < 4; i++) { F v = e[i] + bias; part[p][j * 4 + i] = up ? elu(v) * mul + add : v; }
+			}
+		}
+		for (int j = 0; j < 4; j++) {
+			int y = (t0 + t) * 4 + j;
+			if (!up) {
+				F *q = part[0] + j * 4;
+				F32 z = ZIP2(ZIP(q[0], q[2]), ZIP(q[1], q[3]));
+				int to = (o * H + y) * W + x * 4;
+				F e[4] = {z.lo.lo, z.lo.hi, z.hi.lo, z.hi.hi};
+				for (int i = 0; i < some / 2; i++) { st(out + to + i * 8, e[i]); if (next) st(next + to + i * 8, elu(e[i] * mul + add)); }
+				continue;
+			}
+			for (int e = 0; e < 2; e++) {
+				int to = (o * H * 2 + y * 2 + e) * W * 2 + x * 8;
+				F *q = part[e * 2] + j * 4, *g = part[e * 2 + 1] + j * 4;
+				F32 u = ZIP2(ZIP(q[0], q[2]), ZIP(q[1], q[3])), v = ZIP2(ZIP(g[0], g[2]), ZIP(g[1], g[3]));
+				F16 z[4] = {ZIP(u.lo.lo, v.lo.lo), ZIP(u.lo.hi, v.lo.hi), ZIP(u.hi.lo, v.hi.lo), ZIP(u.hi.hi, v.hi.hi)};
+				for (int i = 0; i < some / 2; i++) ST(Fb, out + to + i * 16, z[i]);
+			}
+		}
+	}
+}
 
 /* ---------------------------------------------------------------- som <-> espectro: as contas de ouvido.c */
 #define LQ(p) LD(Qa, p)
@@ -228,15 +284,15 @@ static void ahead(Desk *m, const Song *g, int t, float *re, float *im) {
 #define STEP (PART * HOP / 2)                // amostras (22050 Hz) de um pedaço, e na faixa dele sobra a ponta
 #define OWN (STEP + TAIL)
 // Magnitude dos quadros do pedaço q do trecho s
-static void piece(Desk *m, const Song *g, int s, int q, num *mag) {
+static void piece(Desk *m, const Song *g, int s, int q, float *mag) {
 	float re[F0 * 2], im[F0 * 2];
 	for (int t = q * PART; t < (q + 1) * PART; t++) {
-		num *d[2] = {mag + t * F0, mag + (T0 + t) * F0};
+		float *d[2] = {mag + t * F0, mag + (T0 + t) * F0};
 		if (s * T0 + t >= g->frames) { for (int k = 0; k < F0; k++) d[0][k] = d[1][k] = 0; continue; }
 		ahead(m, g, s * T0 + t, re, im);
 		for (int c = 0; c < 2; c++) for (int k = 0; k < F0; k += 8) {
 			F x = LD(Fa, re + c * F0 + k), y = LD(Fa, im + c * F0 + k);
-			st(d[c] + k, AS(V, __builtin_elementwise_sqrt(x * x + y * y) * (1 / SOFT)));
+			st(d[c] + k, __builtin_elementwise_sqrt(x * x + y * y));
 		}
 	}
 }
@@ -324,14 +380,13 @@ Net *net(const u8 *f, int size) {
 		if (!last) {
 			int up = k > 5, spots = up ? 9 : 25;
 			usize room = (usize) (up ? (out + 1) / 2 : out / 8) * in * spots * 8;
-			*l = (Layer) {in, out, up, EXACT >> k & 1, 0, 0, v[3], v[0], v[1], v[2], 1};
+			*l = (Layer) {in, out, up, 0, 0, v[3], v[0], v[1], v[2]};
 			if (bits < 16) l->w = malloc(room); else l->whole = malloc(room * sizeof(float));
 			if (!l->w && !l->whole) return shut(n);
 			for (usize j = 0; j < room; j++) if (l->w) l->w[j] = 0; else l->whole[j] = 0;
 		}
 		int mid = (1 << (bits - 1)) - 1, mask = (1 << bits) - 1;
 		u32 acc = 0, have = 0;
-		float most = 0;
 		const u8 *q = p;
 		for (int o = 0; o < out; o++) for (int c = 0; c < in; c++) for (int j = 0; j < ks; j++) {
 			int raw = 0;
@@ -339,8 +394,6 @@ Net *net(const u8 *f, int size) {
 			if (bits < 16) { if ((int) have < bits) { acc |= (u32) *q++ << have; have += 8; } raw = (int) (acc & mask) - mid; acc >>= bits; have -= bits; x = raw * v[3][o]; }
 			else { x = half((u16) two(q)); q += 2; }
 			if (last) { n->last[o * 16 + j] = x; continue; }
-			float big = x < 0 ? -x : x;
-			if (big > most) most = big;
 			usize at;
 			if (!l->up) at = ((usize) (o / 8) * in + c) * 200 + j * 8 + o % 8;
 			else {                                     // a posição (linha, coluna) do filtro, em qual metade e em que lugar do 3x3 ela cai
@@ -350,10 +403,6 @@ Net *net(const u8 *f, int size) {
 			if (l->w) l->w[at] = (i8) raw; else l->whole[at] = x;
 		}
 		if (last) for (int o = 0; o < 2; o++) n->end[o] = v[0][o];
-		else {                                     // potência de dois: não muda conta nenhuma, só a afasta do chão e do teto dos 16 bits
-			while (most * l->most > .25f) l->most /= 2;
-			while (most > 0 && most * l->most <= .125f) l->most *= 2;
-		}
 		p += bytes + (4 - bytes % 4) % 4;
 	}
 	return n;
@@ -361,34 +410,33 @@ Net *net(const u8 *f, int size) {
 
 /* ---------------------------------------------------------------- o lote: cada rede passa por todos os trechos dele, camada por camada
 
-Nas camadas largas, cada pedaço são até TILES ladrilhos de um trecho, do começo ao fim, na mesa do núcleo. Nas do fundo há poucos ladrilhos e muitos pesos, e abrir os pesos custa tanto quanto usá-los:
+Nas camadas largas, cada pedaço são umas fileiras de ladrilhos de um trecho, do começo ao fim, na mesa do núcleo. Nas do fundo há poucos ladrilhos e muitos pesos, e abrir os pesos custa tanto quanto usá-los:
 ali os ladrilhos de todos os trechos vão juntos, e cada pedaço abre oito linhas de pesos e as usa em todos. */
-typedef struct { num *mag, *c[6], *u, *v; float *last, *logit[8], *own; } Sheet;      // as contas de um trecho; own ocupa o lugar de c, que já não serve quando ela entra
+typedef struct { float *mag, *c[6], *u, *v, *last, *logit[8], *own; } Sheet;      // as contas de um trecho; own ocupa o lugar de c, que já não serve quando ela entra
 typedef struct { Song *g; Net *net[8]; int most, from, have; Sheet s[MANY]; float *kern, *wide, *prod, at[]; } Job;
 typedef struct { const Layer *l; int j, h, w, tw, th, rows, cols, deep, many, n; } Plan;
 
 static Plan plan(const Job *b, int net, int j) {
-	Plan p = {&b->net[net]->l[j], j};
+	Plan p = {.l = &b->net[net]->l[j], .j = j};
 	int up = p.l->up;
 	p.h = up ? 8 << (j - 6) : T0 >> j; p.w = p.h * 2;
 	p.tw = (up ? p.w : p.w / 2) / 4; p.th = p.tw / 2;
 	p.rows = ((up ? p.l->out * 4 : p.l->out) + 7) & ~7; p.cols = up ? p.l->in : p.l->in * 4;
 	p.deep = p.tw * p.th <= 32;
-	p.many = p.deep || TILES / p.tw > p.th ? p.th : TILES / p.tw;          // fileiras de ladrilhos por vez
+	p.many = p.deep ? p.th : TILES > p.tw ? TILES / p.tw : 1;             // fileiras de ladrilhos por vez
 	p.n = p.many * p.tw * (p.deep ? b->have : 1);
 	return p;
 }
-static const num *input(const Sheet *s, const Plan *p, int i) {      // o canal i da entrada
+static const float *input(const Sheet *s, const Plan *p, int i) {      // o canal i da entrada
 	int j = p->j, area = p->h * p->w;
 	if (j < 6) return (!j ? s->mag : j & 1 ? s->u : s->v) + i * area;
 	int na = ch[11 - j];
 	return i < na ? s->c[11 - j] + i * area : (j & 1 ? s->u : s->v) + (i - na) * area;
 }
-static void output(const Sheet *s, const Plan *p, int o, const void *prod, int gp, int first, int t0) {
+static void output(const Sheet *s, const Plan *p, int o, const float *prod, int gp, int first, int t0) {
 	int j = p->j;
-	num *next = j & 1 ? s->v : s->u;
-	float soft = j ? 1 : SOFT;
-	CALL(gather, p->l, p->l, o, prod, gp, p->n, first, t0, p->many, p->h, p->w, soft, j < 6 ? s->c[j] : next, j < 5 ? next : 0, j == 11 ? s->last : 0);
+	float *next = j & 1 ? s->v : s->u;
+	gather(p->l, o, prod, gp, p->n, first, t0, p->many, p->h, p->w, j < 6 ? s->c[j] : j == 11 ? s->last : next, j < 5 ? next : 0);
 }
 
 #define STAGES (12 * 3 + 1)                  // fases de uma rede: três por camada, e a camada final
@@ -431,19 +479,19 @@ int chunk(Job *b, Desk *m, int f, int k) {
 	int gx = p.cols * p.n + GAP, gp = p.rows * p.n + GAP, gk = p.rows * p.cols + GAP;
 	if (p.deep) {
 		int each = p.tw * p.th;
-		if (kind == 0) for (int s = 0; s < b->have; s++) for (int i = k * 8; i < k * 8 + 8; i++) CALL(scatter, l, m, l, input(&b->s[s], &p, i), i, p.h, p.w, 0, p.th, (void *) b->wide, gx, s * each);
+		if (kind == 0) for (int s = 0; s < b->have; s++) for (int i = k * 8; i < k * 8 + 8; i++) scatter(m, l, input(&b->s[s], &p, i), i, p.h, p.w, 0, p.th, b->wide, gx, s * each);
 		else if (kind == 2) for (int s = 0; s < b->have; s++) for (int o = k * 8; o < k * 8 + 8; o++) output(&b->s[s], &p, o, b->prod, gp, s * each, 0);
 		else {
-			weights(l, k * 8, m->wide, 0, 8 * p.cols + GAP);
-			CALL(times, l, (void *) m->wide, 8 * p.cols + GAP, 8, p.cols, p.n, (void *) b->wide, gx, (void *) ((char *) b->prod + (usize) k * 8 * p.n * (l->exact ? sizeof(float) : sizeof(num))), gp);
+			weights(l, k * 8, m->wide, 8 * p.cols + GAP);
+			times(m->wide, 8 * p.cols + GAP, 8, p.cols, p.n, b->wide, gx, b->prod + k * 8 * p.n, gp);
 		}
 		return 1;
 	}
-	if (kind == 0) return weights(l, k * 8, b->kern, (usize) k * 8 * p.cols, gk), 1;
+	if (kind == 0) return weights(l, k * 8, b->kern + k * 8 * p.cols, gk), 1;
 	int groups = p.th / p.many, t0 = k % groups * p.many;
 	const Sheet *s = &b->s[k / groups];
-	for (int i = 0; i < l->in; i++) CALL(scatter, l, m, l, input(s, &p, i), i, p.h, p.w, t0, p.many, (void *) m->wide, gx, 0);
-	CALL(times, l, (void *) b->kern, gk, p.rows, p.cols, p.n, (void *) m->wide, gx, (void *) m->prod, gp);
+	for (int i = 0; i < l->in; i++) scatter(m, l, input(s, &p, i), i, p.h, p.w, t0, p.many, m->wide, gx, 0);
+	times(b->kern, gk, p.rows, p.cols, p.n, m->wide, gx, m->prod, gp);
 	for (int o = 0; o < l->out; o++) output(s, &p, o, m->prod, gp, 0, t0);
 	return 1;
 }
@@ -470,7 +518,7 @@ int next(Job *b, int s) { b->from = s; b->have = b->g->count - s < b->most ? b->
 Job *job(Song *g, int most) {
 	usize all = (36 * (256 * 256 + GAP) + 2 * 36 * (16384 * (usize) most + GAP)) * sizeof(float), one = 0;
 	for (int i = 0; i < 6; i++) one += (usize) ch[i] * (T0 >> (i + 1)) * (F0 >> (i + 1));
-	usize big = one, room = (big + 16 * 256 * 512 + 32 * 128 * 256 + SEG) * sizeof(num) + (T0 * F0 + (usize) g->nets * SEG) * sizeof(float);
+	usize room = (one + 16 * 256 * 512 + 32 * 128 * 256 + SEG + T0 * F0 + (usize) g->nets * SEG) * sizeof(float);
 	Job *b = malloc(sizeof(Job) + all + room * most);
 	if (!b) return 0;
 	b->g = g; b->most = most; b->from = b->have = 0;
@@ -478,18 +526,17 @@ Job *job(Song *g, int most) {
 	b->kern = t; t += 36 * (256 * 256 + GAP); b->wide = t; t += 36 * (16384 * (usize) most + GAP); b->prod = t; t += 36 * (16384 * (usize) most + GAP);
 	for (int i = 0; i < most; i++) {
 		Sheet *s = &b->s[i];
-		num *p = (num *) t;
 		s->own = t;
-		for (int j = 0; j < 6; j++) { s->c[j] = p; p += (usize) ch[j] * (T0 >> (j + 1)) * (F0 >> (j + 1)); }
-		s->u = p; p += 16 * 256 * 512; s->v = p; p += 32 * 128 * 256; s->mag = p; p += SEG;
-		s->last = (float *) p; t = s->last + T0 * F0;
+		for (int j = 0; j < 6; j++) { s->c[j] = t; t += (usize) ch[j] * (T0 >> (j + 1)) * (F0 >> (j + 1)); }
+		s->u = t; t += 16 * 256 * 512; s->v = t; t += 32 * 128 * 256; s->mag = t; t += SEG;
+		s->last = t; t += T0 * F0;
 		for (int j = 0; j < g->nets; j++) { s->logit[j] = t; t += SEG; }
 	}
 	return b;
 }
 void place(Job *b, int i, Net *n) { b->net[i] = n; }
 Desk *desk(void) {
-	usize line = F0 + 2 * PAD, side = ROOM + 36 * GAP;
+	usize line = F0 + 2 * PAD, side = SIDE;
 	Desk *m = malloc(sizeof(Desk) + (2 * side + 8 * line) * sizeof(float));
 	if (m) { m->wide = m->at; m->prod = m->wide + side; m->six = m->prod + side; m->odd = m->six + 6 * line; }
 	return m;

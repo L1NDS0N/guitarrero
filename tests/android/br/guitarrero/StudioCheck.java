@@ -333,7 +333,7 @@ final class StudioCheck {
         c.raw.name[2] = "Bb7";
         t.update(t.list().get(0), new Studio.Decoder() {
             public Transcriber.Mono decode(File f, Library.Progress q) throws IOException, Transcriber.Refused { return ear.decode(f, q); }
-            public Studio.Band band(File f, java.util.List<String> want, JSONObject now, Studio.Kept kept, Studio.Says q) throws IOException, Transcriber.Refused { Studio.Band m = ear.band(f, want, now, kept, q); t.chords(id, c.raw); return m; }
+            public Studio.Band band(File f, java.util.List<String> want, JSONObject now, Studio.Kept kept, java.util.List<String> by, Studio.Says q) throws IOException, Transcriber.Refused { Studio.Band m = ear.band(f, want, now, kept, by, q); t.chords(id, c.raw); return m; }
         }, (v, w) -> true, false);
         must(t.list().get(0).rev == 0 && new JSONObject(chart(dir)).getJSONArray("chords").getJSONArray(2).getString(1).equals("Bb7") && t.list().get(0).untuned(), "correção feita no meio se perdeu");
     }

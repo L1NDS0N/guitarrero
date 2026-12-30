@@ -38,7 +38,7 @@ export class Records {
   }
   #where(s, diff, lanes) { return `${this.map(s)}/${diff}/${lanes}`; }
   #tidy(id, at, most, old) {
-    S.sweep(this.book, this.songs().filter(x => x.own && x.hand).flatMap(x => [x, ...x.back && x.wasRev !== undefined ? [{ ...x, rev: x.wasRev }] : []].map(this.map)));
+    S.sweep(this.book, this.songs().filter(x => x.own && x.hand).flatMap(x => [x, ...x.back && x.wasRev !== undefined ? [{ ...x, rev: x.wasRev }] : [], ...x.twin ? [{ ...x, rev: x.twinRev }] : []].map(this.map)));
     if (old) S.older(this.book, id, at, old.score, old.pct ?? 0, old.stars, most);
   }
 

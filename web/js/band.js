@@ -119,10 +119,10 @@ async function remeasure(ear, team, mix) {
  * sound: { mix (mono, 22050 Hz), left, right (44100 Hz) }: passam a ser daqui. want: instrumentos. step(de 0 a 1, texto do que está fazendo).
  * was: os acordes guardados, como em listen (ear.js), para não perder o que a pessoa corrigiu.
  * give(instrumento, faixa): recebe o som separado, em mono a 22050 Hz, de cada um que toca, pedido ou não (lift.js).
- * kept: { instrumento: faixa } de outra vez, já no lugar: aí não se baixa nem se separa nada, e give não é chamado. held: como em listen.
+ * kept: { instrumento: faixa } de outra vez, já no lugar: aí não se baixa nem se separa nada, e give não é chamado. held e by: como em listen.
  * Devolve { charts: { instrumento: notas, ou null se quase não toca }, names: as faixas desta separação, quiet: as que quase não tocam }. Erros com .code: 'rede' (não deu para baixar ou rodar), 'muda', 'cancelada'.
  */
-export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal, was, give, kept = null, held = null) {
+export async function hearBand({ mix, left, right }, want, lead, step = () => {}, signal, was, give, kept = null, held = null, by = null) {
   if (signal?.aborted) throw fail('cancelada');
   if (!kept && !able()) throw fail('rede');
   const crew = [], stop = () => crew.forEach(w => w.stop()), names = kept ? Object.keys(kept) : want.includes('teclado') ? [...NETS, 'teclado'] : NETS;
@@ -150,7 +150,7 @@ export async function hearBand({ mix, left, right }, want, lead, step = () => {}
     }
     team.forEach(w => w.stop());
     lap('separar');
-    const { charts, quiet } = await ear.ask('hear', { mix, lead, was, got, held }, [mix.buffer], v => step(0.85 + 0.1 * v, 'Escrevendo as notas'));
+    const { charts, quiet } = await ear.ask('hear', { mix, lead, was, got, held, by }, [mix.buffer], v => step(0.85 + 0.1 * v, 'Escrevendo as notas'));
     if (give && !kept) for (const [i, k] of names.entries()) if (!quiet.includes(k)) {
       step(0.95 + 0.05 * i / names.length, 'Guardando cada instrumento');
       await give(k, await ear.ask('stem', { name: k })); if (signal?.aborted) throw fail('cancelada'); }

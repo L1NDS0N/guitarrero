@@ -85,7 +85,7 @@ def main(out):
     for f in ("rtc.js", "filters.js", "share.js"):
         shutil.copy(WEB / "js" / f, a / "voz")
     shutil.copytree(ROOT / "android/ouvido", a / "ouvido", dirs_exist_ok=True)   # página que separa os instrumentos; as redes, de 6 MB cada, o aplicativo baixa quando precisa (Nets.java)
-    for f in ("band", "band-worker", "lift", "separa", "ear", "cifra", "riff", "ear-fit", "moves", "moves-fit", "transcribe", "harmony"):
+    for f in ("band", "band-worker", "lift", "separa", "ear", "cifra", "cura", "riff", "ear-fit", "moves", "moves-fit", "transcribe", "harmony"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "ouvido")
     for f in ("motor.wasm", "rapido.wasm", "redes.json"):
         shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")

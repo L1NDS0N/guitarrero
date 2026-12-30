@@ -19,7 +19,7 @@ const DO = {
   stem({ name }) { return stems[names.indexOf(name)]; },     // vai embora daqui: pede-se uma vez
   kept({ stems: list, want: parts }) { names = Object.keys(list); stems = Object.values(list); want = parts; },
   cut({ was, upto }) { return share(all(), want, was, upto); },
-  hear({ mix, lead, was, got, held }) { sound = null; const own = all(); return { charts: listen(mix, own, want, lead, v => postMessage({ v }), was, got, held), quiet: hushed(mix, own) }; },
+  hear({ mix, lead, was, got, held, by }) { sound = null; const own = all(); return { charts: listen(mix, own, want, lead, v => postMessage({ v }), was, got, held, by), quiet: hushed(mix, own) }; },
 };
 onmessage = ({ data }) => {
   try { const out = DO[data.op](data); postMessage({ out }, out instanceof Float32Array ? [out.buffer] : Array.isArray(out) ? out.map(x => x.pcm.buffer) : []); }

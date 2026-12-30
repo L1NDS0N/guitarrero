@@ -194,7 +194,7 @@ final class SingCheck {
         final int[] made = {0};
         Studio.Decoder d = new Studio.Decoder() {
             public Transcriber.Mono decode(File f, Library.Progress p) { throw new IllegalStateException(); }
-            public Studio.Band band(File f, List<String> want, JSONObject was, Studio.Kept kept, Studio.Says p) {
+            public Studio.Band band(File f, List<String> want, JSONObject was, Studio.Kept kept, List<String> by, Studio.Says p) {
                 Studio.Band all = new Studio.Band();
                 made[0]++;
                 for (String k : want) {

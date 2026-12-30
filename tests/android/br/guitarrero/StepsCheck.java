@@ -1,6 +1,7 @@
 package br.guitarrero;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Jogar em três passos (#192): capas, perfil, instrumento, dificuldade e ajustes, com o dedo e com o controle, em cada tamanho de tela. */
@@ -54,10 +55,20 @@ final class StepsCheck {
         // as letras pulam para a primeira de cada uma, e só as que existem na aba respondem
         Check.on(p, "X"); must(p.g.song.title.startsWith("X") && s.at == Steps.COVERS, "pular para o X: " + p.g.song.title);
         for (int i = 0; i < 60; i++) p.step(16);
-        p.shot(to + "letras"); Check.on(p, "B"); must(p.g.song.title.startsWith("B"), "pular para o B: " + p.g.song.title);
+        p.shot(to + "letras");
+        Library.Song named = p.g.song; String name = named.title; int row = p.g.shown().indexOf(named);       // outro nome, ou outra ordem: as letras acompanham na hora
+        named.title = "Zabumba"; p.step(16); must(Check.has(p, "Z") && !Check.has(p, "X"), "a letra do nome novo");
+        named.title = name; List<Library.Song> list = p.g.lib.songs; Library.Song top = list.remove(0); list.add(top); p.step(16);
+        Check.on(p, Find.initial(top.title)); must(Find.initial(p.g.song.title).equals(Find.initial(top.title)), "com a lista noutra ordem, a letra leva à música certa: " + p.g.song.title);
+        list.remove(top); list.add(0, top); p.step(16); must(p.g.shown().indexOf(named) == row, "a ordem de antes");
+        Check.on(p, "B"); must(p.g.song.title.startsWith("B"), "pular para o B: " + p.g.song.title);
         // procurar acha a cada letra, sem acento, e um toque leva ao perfil, mesmo fora da aba
         Check.on(p, "Minhas"); Check.on(p, "Procurar"); p.step(16); must(s.finding && p.typing != null, "abrir a busca chama o teclado"); p.step(16); p.shot(to + "procurar"); tidy(p, to + "procurar");
         p.typing.got("trio"); p.step(16); must(Check.has(p, "Trio Fogueira") && Check.has(p, "Coco do Lobisomem"), "achar o artista e as músicas dele"); p.shot(to + "achados"); tidy(p, to + "achados");
+        float bottom = vw > 500 ? 220 : p.g.sh * .6f, seen = 1e9f;      // com o dedo, o último achado sobe até sair de baixo do teclado do aparelho
+        for (int i = 0; i < 6; i++) { float q = p.g.zoom; p.g.touch(0, vw * .4f, 190 * q, 0); p.step(16); for (int j = 1; j <= 8; j++) { p.g.touch(0, vw * .4f, (190 - j * 15) * q, 1); p.step(16); } for (int j = 0; j < 12; j++) p.step(16); p.g.touch(0, vw * .4f, 70 * q, 2); for (int j = 0; j < 20; j++) p.step(16); }
+        for (Game.Button b : p.g.buttons) if ("Xote da Lua Cheia".equals(b.text)) seen = b.y + b.h;
+        must(s.finding && seen <= bottom, "o último achado ficou embaixo do teclado: " + seen + " de " + bottom); p.typing.got("trio "); p.step(16);
         Check.on(p, "Trio Fogueira"); p.step(16); must(!Check.has(p, "Trio Fogueira") && Check.has(p, "Frevo do Saci"), "tocar no artista deixa só as músicas dele"); p.shot(to + "artista");
         p.typing.got("zzz"); p.step(16); must(p.g.buttons.size() == 2 + p.g.doors().size(), "nada achado"); p.shot(to + "nada");
         p.typing.got("baiao"); p.step(16); Check.on(p, "Baião do Quintal"); p.step(16); must(s.at == Steps.SHEET && !s.finding && p.typing == null && p.g.song.title.equals("Baião do Quintal") && p.g.tabKey().equals("todas"), "do achado ao perfil: " + p.g.song.title);

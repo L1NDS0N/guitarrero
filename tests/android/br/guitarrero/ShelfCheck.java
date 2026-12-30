@@ -130,8 +130,7 @@ final class ShelfCheck {
     /** Da Campanha: o Voltar devolve a ela, até passando pelo perfil; quem saiu pela barra já não volta para lá. */
     private static void tour() throws Exception {
         Check.Phone p = phone(800, 360, fill(new File(Check.out, "minhas"), true), new HashMap<>(Map.of("lanes", "4", "diff", "1")));
-        for (int i = 0; i < p.g.doors().size(); i++) if (p.g.doors().get(i).name.equals("Campanha")) { Check.plank(p, i); break; }
-        p.step(16); must(p.g.screen == Game.Screen.CAMPAIGN, "abrir a Campanha: " + p.g.screen);
+        Check.square(p, 0); p.step(16); must(p.g.screen == Game.Screen.CAMPAIGN, "abrir a Campanha: " + p.g.screen);
         p.g.studio(false); p.step(16); piece(p, "Coco do Lobisomem"); go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.STUDIO, "do perfil a Minhas Músicas"); go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.CAMPAIGN, "e à Campanha: " + p.g.screen);
         p.g.studio(false); p.step(16); Check.on(p, "Jogo Rápido"); p.step(16); must(p.g.screen == Game.Screen.SONGS, "pela barra, a Jogar"); Check.song(p, "Peixe Vivo"); Check.on(p, "Arrumar"); p.step(16);
         Check.on(p, "Apagar"); Check.on(p, "Apagar"); p.step(16); must(p.g.screen == Game.Screen.STUDIO && pieces(p).size() == 14, "apagada, a lista"); go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.MENU, "e daí ao Início, não à Campanha: " + p.g.screen);

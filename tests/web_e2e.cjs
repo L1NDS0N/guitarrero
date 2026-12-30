@@ -880,12 +880,7 @@ const cases = {
       return p;
     };
     const list = [['em-pe', 390, 844, 3], ['em-pe-pequeno', 360, 640, 6], ['deitado', 844, 390, 5, true], ['deitado-pequeno', 640, 360, 4, true]], all = await Promise.all(list.slice(0, 2).map(run));
-    all.push(...await Promise.all(list.slice(2).map(run)));
-    const keys = await phone(844, 390), four = ['slide', 'tie', 'moon', 'arrow'], flip = async list => { await keys.tap('.abrir-opcoes'); for (const k of list) if (k !== 'arrow') await keys.locator(`[data-opt=${k}]`).tap(); else for (const now of ['Em todas', 'Desligado']) { await keys.tap('#op-setas'); assert.strictEqual(await keys.textContent('#op-setas'), now); } if (list.length === 4) { await keys.locator('#op-setas').scrollIntoViewIfNeeded(); await shot(keys, 'opcoes-gestos'); } await keys.tap('#fechar-opcoes'); };      // cada gesto tem a sua chave (#145)
-    const count = async () => { await begin(keys, 'Baião do Quintal', 'Difícil', 4); const n = await keys.evaluate(() => { const l = guitarrero.play.notes; return [l.filter(n => n.to && !n.to.tie).length, l.filter(n => n.tie).length, l.filter(n => n.moon).length, l.filter(n => n.pull).length]; }); await keys.reload(); await keys.waitForSelector('.abrir-opcoes'); return n; };
-    const all4 = await count(); assert(all4.every(n => n), `gestos na música: ${all4}`); await flip(four); assert.deepStrictEqual(await count(), [0, 0, 0, 0], 'todos desligados'); await flip(['tie']); const tie = await count(); assert(tie[1] && !tie[0] && !tie[2] && !tie[3], `só as ligadas: ${tie}`); all.push(keys);
-    const still = await phone(390, 844); await begin(still, 'Baião do Quintal', 'Médio', 4); await shot(still, 'pinos-sem-escolher');      // sem escolher, o celular em pé mostra a partida deitada e diz como mudar
-    assert(await still.evaluate(() => { const cv = document.querySelector('#jogo'); return cv.width > cv.height; }), 'ficou em pé sem ninguém escolher'); assert(await still.locator('p.vire[data-in~=jogo]').isVisible()); all.push(still);
+    // girar vem logo, com a música ainda pela metade: os outros aparelhos demoram mais que ela numa máquina ocupada
     const p = all[0], place = () => p.evaluate(() => [guitarrero.play.score, guitarrero.play.hits]);
     await p.evaluate(() => { window.halt = true; });
     const was = await place();
@@ -895,6 +890,12 @@ const cases = {
     await p.click('[data-in=pausa] [data-foco]');
     await p.waitForFunction(() => guitarrero.screen === 'jogo'); await p.evaluate(() => { window.halt = false; });
     await p.waitForFunction(h => guitarrero.play.hits > h + 2, was[1], { timeout: 15000 });
+    all.push(...await Promise.all(list.slice(2).map(run)));
+    const keys = await phone(844, 390), four = ['slide', 'tie', 'moon', 'arrow'], flip = async list => { await keys.tap('.abrir-opcoes'); for (const k of list) if (k !== 'arrow') await keys.locator(`[data-opt=${k}]`).tap(); else for (const now of ['Em todas', 'Desligado']) { await keys.tap('#op-setas'); assert.strictEqual(await keys.textContent('#op-setas'), now); } if (list.length === 4) { await keys.locator('#op-setas').scrollIntoViewIfNeeded(); await shot(keys, 'opcoes-gestos'); } await keys.tap('#fechar-opcoes'); };      // cada gesto tem a sua chave (#145)
+    const count = async () => { await begin(keys, 'Baião do Quintal', 'Difícil', 4); const n = await keys.evaluate(() => { const l = guitarrero.play.notes; return [l.filter(n => n.to && !n.to.tie).length, l.filter(n => n.tie).length, l.filter(n => n.moon).length, l.filter(n => n.pull).length]; }); await keys.reload(); await keys.waitForSelector('.abrir-opcoes'); return n; };
+    const all4 = await count(); assert(all4.every(n => n), `gestos na música: ${all4}`); await flip(four); assert.deepStrictEqual(await count(), [0, 0, 0, 0], 'todos desligados'); await flip(['tie']); const tie = await count(); assert(tie[1] && !tie[0] && !tie[2] && !tie[3], `só as ligadas: ${tie}`); all.push(keys);
+    const still = await phone(390, 844); await begin(still, 'Baião do Quintal', 'Médio', 4); await shot(still, 'pinos-sem-escolher');      // sem escolher, o celular em pé mostra a partida deitada e diz como mudar
+    assert(await still.evaluate(() => { const cv = document.querySelector('#jogo'); return cv.width > cv.height; }), 'ficou em pé sem ninguém escolher'); assert(await still.locator('p.vire[data-in~=jogo]').isVisible()); all.push(still);
     for (const x of all) assert.deepStrictEqual(x.errors, []);
     return [p, said.join('; ') + '; girar pausa sem perder nada'];
   },

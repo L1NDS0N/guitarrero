@@ -202,7 +202,7 @@ function drawTie(c, b, now, appr, X, zNear, zFar, col, lw, blue) {
 /** Quanto antes da hora de tocar a nota aparece no fim da esteira, em ms. */
 export const ahead = (diff, speed) => APPROACH[diff] / speed;
 export function drawBoard(c, p, chart, now, speed) {
-  const tint = shown.tint ? boardColor(chords, now) : null;
+  const lua = moons?.notes === p.notes ? moons : null, tint = shown.tint ? boardColor(chords, now) : null;
   const strings = shown.strings && detail < 3;              // no perfil Mínimo, paradas
   const n = p.kit ? kit.COLS : p.lanes, lw = laneW(n), pw = Math.min(BIG, lw), half = lw * n / 2, appr = ahead(p.diff, speed), pick = PICK[n];
   const zNear = FAR / (H - HY), zFar = zAt(1), D = ms => (ms - now) / appr, X = l => (l - (n - 1) / 2) * lw;
@@ -297,7 +297,7 @@ export function drawBoard(c, p, chart, now, speed) {
       c.globalAlpha = dead ? 0.35 : a;
       if (o.flags & SP && !dead) fire(c, x, y - w * 0.05, w * 0.8, now + i * 300, { blue: true, still: shown.still, n: 0, a: 0.8 });      // enche a garrafa: já vem com a chama azul
       const moon = !dead && moons?.notes === p.notes && moons.of(o);
-      if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a); else pin(c, id, x, y, w);
+      if (moon) moonNote(c, moon, x, y, w, now, col, p.spOn, a, o.turn?.[sideOf(l, n)]); else pin(c, id, x, y, w);
       if (move) moveNote(c, move, l, x, y, w, now, p.spOn, shown.still);
       const dir = !dead && !p.bare && o.pull?.[sideOf(l, n)];
       if (dir) point(c, x, y - w * (dir === UP || dir === DOWN ? 0.66 : 0.56), w * 0.31, dir, sideOf(l, n), now, { blue: p.spOn, near: z < 3 });
@@ -335,7 +335,7 @@ export function drawBoard(c, p, chart, now, speed) {
   c.globalCompositeOperation = 'lighter';
   c.globalCompositeOperation = 'source-over';
   drawGone(c, p, n, pick, pw * PIN, now);
-  if (moons?.notes === p.notes) drawMoons(c, moons, now, o => [W / 2 + (sideOf(Math.log2(o.mask) | 0, n) ? 1 : -1) * (wide() ? W / 2 + side() - 108 : Math.min(half + 52, W / 2 - 46)), tall() ? HY + 150 : wide() ? 214 : SY - 40], p.spOn);
+  if (lua) drawMoons(c, lua, now, s => [W / 2 + (s ? 1 : -1) * (wide() ? W / 2 + side() - 108 : Math.min(half + 52, W / 2 - 46)), tall() ? HY + 150 : wide() ? 214 : SY - 40], p.spOn, o => sideOf(Math.log2(o.mask) | 0, n));
   if (moves?.notes === p.notes) drawMoves(c, moves, now, s => [W / 2 + s * (wide() ? W / 2 + side() - 108 : Math.min(half + 52, W / 2 - 46)), tall() ? HY + 200 : wide() ? 214 : SY - 40], p.spOn, shown.still);
   c.globalCompositeOperation = 'lighter';
   p.flame.forEach((f, l) => { if (f) blaze(c, p, l, f, laneX(l, n), pw, pick[l], now); });

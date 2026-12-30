@@ -11,8 +11,8 @@ final class Drill {
     private static final double[] PACE = {0.55, 0.7, 1};
 
     /** O que um polegar faz, em ms da esteira. */
-    static final class Stroke { int side, l, to = -1, dir, moon; double from, till, a, b; }
-    static final class Pose { int l, to, dir, moon; boolean down; double k, off, drag, turn; }
+    static final class Stroke { int side, l, to = -1, dir, moon, arc; double from, till, a, b; }
+    static final class Pose { int l, to, dir, moon, arc; boolean down; double k, off, drag, turn; }
     /** Notas que valem juntas. */
     static final class Group { Rules.Note a, b; int st; double sway; String miss; }
 
@@ -39,7 +39,7 @@ final class Drill {
 
     private static String kind(JSONArray n) { return n == null || n.length() < 4 ? "" : n.optString(3); }
     private static boolean linked(JSONArray n) { String k = kind(n); return k.equals("h") || k.equals("p") || k.equals("s"); }
-    /** Põe nas notas o gesto que já vem escrito na lição: [ms, sus, máscara, gesto, a, b]. */
+    /** Põe nas notas o gesto que já vem escrito na lição: [ms, sus, máscara, gesto, a, b]; na lua, mais a volta de cada polegar (Moons). */
     private static void mark(Rules.Note[] notes, java.util.List<JSONArray> list) {
         for (int i = 0; i < notes.length; i++) {
             Rules.Note n = notes[i];
@@ -47,7 +47,7 @@ final class Drill {
             String k = kind(x);
             n.worth = linked(x) || i + 1 < notes.length && kind(list.get(i + 1)).equals("p") ? 1 : Integer.bitCount(n.mask);
             if (k.equals("d")) n.pull = new int[] {x.optInt(4), x.optInt(5)};
-            if (k.equals("m")) { n.moon = x.optInt(4); n.till = n.ms + x.optInt(5); }
+            if (k.equals("m")) { n.moon = x.optInt(4); n.till = n.ms + x.optInt(5); n.turn = new int[] {x.optJSONArray(6).optInt(0), x.optJSONArray(6).optInt(1)}; }
             if (linked(x)) { n.from = notes[i - 1]; n.from.to = n; if (!k.equals("s")) n.tie = k.equals("h") ? Thumbs.HAMMER : Thumbs.PULL; }
         }
     }
@@ -63,7 +63,7 @@ final class Drill {
             else for (int l = 0; l < LANES; l++) if ((n.mask >> l & 1) != 0) {
                 int dir = n.pull == null ? 0 : n.pull[Thumbs.side(l, LANES)];
                 Stroke s = put(out, l, n.ms, n.ms + (n.moon > 0 ? n.moon == 2 ? 1180 : 780 : dir > 0 ? 460 : Math.max(n.sus, 180)));
-                s.dir = dir; s.moon = n.moon;
+                s.dir = dir; s.moon = n.moon; s.arc = n.moon > 0 ? n.turn[Thumbs.side(l, LANES)] : 0;
             }
         }
         return out;
@@ -78,7 +78,7 @@ final class Drill {
         Pose p = new Pose();
         p.l = s.l; p.to = s.to >= 0 ? s.to : s.l; p.k = s.to < 0 ? 0 : Thumbs.bend((t - s.a) / (s.b - s.a)); p.down = t >= s.from && t < s.till;
         p.off = t < s.from ? Math.min(1, (s.from - t) / 420) : t < s.till ? 0 : Math.min(1, (t - s.till) / 320);
-        p.dir = s.dir; p.drag = s.dir > 0 ? unit(go(s, t, 110, 240)) : 0; p.moon = s.moon; p.turn = s.moon > 0 ? unit(go(s, t, 120, s.moon == 2 ? 1000 : 600)) * s.moon * Math.PI : 0;
+        p.dir = s.dir; p.drag = s.dir > 0 ? unit(go(s, t, 110, 240)) : 0; p.moon = s.moon; p.arc = s.arc; p.turn = s.moon > 0 ? unit(go(s, t, 120, s.moon == 2 ? 1000 : 600)) * s.moon * Math.PI : 0;
         return p;
     }
 
@@ -170,7 +170,7 @@ final class Drill {
             held = s[0]; down = s[1]; swipes = s[2]; lean = act("sway") ? lean() : 0; star = now < STAR && to >= STAR;
         }
         now = to;
-        for (int l = 0; l < LANES; l++) if ((down >> l & 1) != 0) { press[l] = to; mv &= ~(15 << Thumbs.side(l, LANES) * 4); }
+        for (int l = 0; l < LANES; l++) if ((down >> l & 1) != 0) { press[l] = to; mv &= ~(15 << Thumbs.side(l, LANES) * 4 | Thumbs.spin(Thumbs.side(l, LANES), 15)); }
         mv |= swipes;
         arrived |= p.glide != null && p.glide.tie == 0 && (swipes >> 12 & p.glide.mask) != 0;
         Rules.Note armed = p.armed, glide = p.glide;
@@ -194,8 +194,8 @@ final class Drill {
             if (s.dir > 0 && go(s, was, 110, 240) < 0.92 && go(s, at, 110, 240) >= 0.92) swipes |= 1 << s.side * 4 + s.dir - 1;
             if (s.moon > 0) {
                 double b = s.moon == 2 ? 1000 : 600;
-                curl[s.side] = unit(go(s, at, 120, b)) * s.moon * Math.PI;
-                if (go(s, was, 120, b) < 0.92 && go(s, at, 120, b) >= 0.92) swipes |= 1 << 8 + s.side * 2 + s.moon - 1;
+                curl[s.side] = unit(go(s, at, 120, b)) * s.moon * Math.PI * Moons.way(s.arc);
+                if (go(s, was, 120, b) < 0.92 && go(s, at, 120, b) >= 0.92) swipes |= Thumbs.spin(s.side, Moons.way(s.arc) > 0 ? s.moon : s.moon << 2);
             }
         }
         return new int[] {held | down, down, swipes};
@@ -251,6 +251,10 @@ final class Drill {
     }
     /** Apertou, e o gesto não veio. */
     private String slip(Rules.Note n, int held) {
+        for (int s = 0; n.moon > 0 && s < 2; s++) if (n.turn[s] > 0) {
+            boolean cw = Moons.way(n.turn[s]) > 0;
+            if ((mv & Thumbs.spin(s, cw ? 12 : 3)) != 0 && (mv & Thumbs.spin(s, cw ? 3 : 12)) == 0) return w("moonWay");
+        }
         if (n.moon > 0) return w(now <= n.till ? "moonCut" : "moonLate");
         for (int s = 0; s < 2; s++) {
             int d = n.pull[s], did = mv >> s * 4 & 15;
@@ -284,7 +288,7 @@ final class Drill {
     static int stumbles(Rules.Note[] notes, String id) {
         int k = 0;
         for (Rules.Note n : notes) if (n.st == 2) {
-            String s = n.from != null ? n.from.st != 1 ? "" : n.tie == Thumbs.HAMMER ? "hammer" : n.tie == Thumbs.PULL ? "pull" : "slide" : n.moon > 0 ? n.moon == 1 ? "half" : "full" : n.pull != null && !n.soft ? "arrows" : "";
+            String s = n.from != null ? n.from.st != 1 ? "" : n.tie == Thumbs.HAMMER ? "hammer" : n.tie == Thumbs.PULL ? "pull" : "slide" : n.moon > 0 ? Moons.twin(n) ? "twin" : n.moon == 1 ? "half" : "full" : n.pull != null && !n.soft ? "arrows" : "";
             if (s.equals(id)) k++;
         }
         return k;

@@ -16,11 +16,17 @@ final class Nets {
     static String[] sites = {"https://play-guitarrero.vercel.app/assets/", "https://raw.githubusercontent.com/L1NDS0N/guitarrero/main/web/assets/"};
     private Nets() { }
 
+    private static File at(File dir, String what, String sum) { return new File(dir, what.substring(what.lastIndexOf('/') + 1) + "." + sum.substring(0, 12)); }
+    /** Já está no aparelho: open não vai à internet. */
+    static boolean kept(File dir, String what, long size, String sum) { return at(dir, what, sum).length() == size; }
+    /** O recado para a página, que só assim sabe se é download: X-Guardado, 1 ou 0. */
+    static java.util.Map<String, String> note(boolean kept) { return java.util.Collections.singletonMap("X-Guardado", kept ? "1" : "0"); }
+
     /** O arquivo, do aparelho ou da internet: "voz" é ouvido/voz.net; com barra, o nome é o próprio endereço. Quem lê até o fim o deixa guardado; se a soma não bate, a leitura falha. */
     static InputStream open(File dir, String what, long size, String sum) throws IOException {
         String path = what.indexOf('/') < 0 ? "ouvido/" + what + ".net" : what, name = what.substring(what.lastIndexOf('/') + 1);
-        File have = new File(dir, name + "." + sum.substring(0, 12));
-        if (have.length() == size) return new FileInputStream(have);
+        File have = at(dir, what, sum);
+        if (kept(dir, what, size, sum)) return new FileInputStream(have);
         dir.mkdirs();
         File[] old = dir.listFiles();                       // de uma versão anterior, ou pela metade
         if (old != null) for (File f : old) if (f.getName().startsWith(name + ".")) f.delete();

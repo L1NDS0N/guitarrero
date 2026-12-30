@@ -163,6 +163,8 @@ final class Art {
     }
     Bitmap moons;                                           // luas do manche: tools/moons.py, dez quadros quadrados
     Bitmap drums;                                           // peças da bateria: tools/drums.py
+    /** A luz que cai no que image e part desenham daqui em diante: a cor multiplica o desenho. Branco: como ele é. */
+    void light(int rgb) { img.setColorFilter(rgb == 0xffffff ? null : new android.graphics.LightingColorFilter(rgb, 0)); }
     /** Um pedaço de uma folha à parte, nas medidas dela na web; k: quanto a daqui é menor. */
     void part(Bitmap b, float k, int x, int y, int w, int h, float dx, float dy, float dw, float dh, int alpha) {
         row.set(Math.round(x * k), Math.round(y * k), Math.round((x + w) * k), Math.round((y + h) * k));

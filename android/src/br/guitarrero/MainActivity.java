@@ -713,6 +713,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         to.got(f, name, title, artist);
     }
     @Override public void log(String s) { Log.i(TAG, s); }
+    @Override public android.graphics.Bitmap story(String name, int small) throws IOException {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(Library.text(asset("causo-arquivos.json"))).getJSONObject(name);
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] part = new byte[32768];
+            try (InputStream in = Nets.open(new File(getNoBackupFilesDir(), "causo"), "causo/" + o.getString("file"), o.getLong("size"), o.getString("sha"))) { for (int n; (n = in.read(part)) > 0; ) b.write(part, 0, n); }
+            BitmapFactory.Options q = new BitmapFactory.Options();
+            q.inSampleSize = small; q.inScaled = false;
+            return BitmapFactory.decodeByteArray(b.toByteArray(), 0, b.size(), q);
+        } catch (org.json.JSONException e) { throw new IOException(e); }
+    }
     @Override public android.graphics.Bitmap picture(File f, long at, int bytes) {
         byte[] d = new byte[bytes];
         try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) { r.seek(at); r.readFully(d); } catch (IOException e) { return null; }

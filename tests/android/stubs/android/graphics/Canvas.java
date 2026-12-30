@@ -36,7 +36,7 @@ public class Canvas {
         g.setComposite(p.add ? new Add(al) : AlphaComposite.getInstance(AlphaComposite.SRC_OVER, al));
         AffineTransform t = AffineTransform.getTranslateInstance(d.left, d.top);
         t.scale((d.right - d.left) / (double) s.width(), (d.bottom - d.top) / (double) s.height());
-        g.drawImage(b.img.getSubimage(s.left, s.top, s.width(), s.height()), t, null);
+        g.drawImage((p.filter == null ? b.img : b.lit(p.filter.mul)).getSubimage(s.left, s.top, s.width(), s.height()), t, null);
     }
     private static final class Add implements Composite, CompositeContext {
         final float al;

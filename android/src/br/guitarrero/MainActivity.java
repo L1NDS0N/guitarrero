@@ -105,6 +105,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             catch (IOException e) { Log.w(TAG, "ERRO " + e); return; }
             Log.i(TAG, "REINSTALAR " + install(f));
         }).start();
+        int bell = i.getIntExtra("sino", 0);                // teste: um aviso marcado para daqui a tantos segundos
+        if (bell > 0) {
+            Notice.Ring r = new Notice.Ring(Notice.DAILY, System.currentTimeMillis() + bell * 1000L, "Teste do sino", "Uma música hoje?");
+            r.day = Notice.day(r.at, java.util.TimeZone.getDefault());
+            prefs.edit().putString(Notice.PLAN, Notice.text(java.util.Collections.singletonList(r))).remove(Notice.FIRED).commit();
+            Bell.set(this, r.at);
+        }
         String test = i.getStringExtra("estudio");          // teste: uma música do APK entra no estúdio como se viesse do aparelho
         if (test != null && test.matches("[a-z-]+")) new Thread(() -> {
             try { game.bring(copy(asset("songs/" + test + ".ogg")), "Teste - " + test + ".ogg", null, null); } catch (IOException e) { Log.w(TAG, "ERRO " + e); }
@@ -142,6 +149,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override protected void onResume() {
         super.onResume();
         Away.seen(this, true);
+        may = allowed();
         Intent ask = Installed.ask;                         // a versão nova chegou com o jogo fora da tela
         Installed.ask = null;
         if (ask != null) startActivity(ask);
@@ -539,6 +547,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int NOTE = 9;
     @Override public void begin(Job j) { Away.begin(this, j); runOnUiThread(this::mayNotify); }
     @Override public void end(Job j, String title, String text) { Away.end(this, j, title, text); }
+    @Override public void tell(String to, String title, String text) { runOnUiThread(() -> Away.tell(this, to, title, text)); }
+    @Override public void ring(long at) { runOnUiThread(() -> Bell.set(this, at)); }
+    private volatile boolean may = true;                    // visto ao voltar ao jogo, e não a cada quadro
+    @Override public boolean mayTell() { return may; }
+    /** Do Android 13 em diante há uma janela; recusada duas vezes, ou nos mais velhos, só na página de ajustes do jogo. */
+    @Override public void askTell() {
+        runOnUiThread(() -> {
+            if (may) return;
+            String p = "android.permission.POST_NOTIFICATIONS";
+            if (Build.VERSION.SDK_INT >= 33 && (prefs.getString("avisos", "").isEmpty() || shouldShowRequestPermissionRationale(p))) { prefs.edit().putString("avisos", "1").apply(); requestPermissions(new String[] {p}, NOTE); return; }
+            startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", getPackageName()));
+        });
+    }
+    private boolean allowed() {
+        try { return Build.VERSION.SDK_INT < 24 || (Boolean) android.app.NotificationManager.class.getMethod("areNotificationsEnabled").invoke(getSystemService(NOTIFICATION_SERVICE)); }
+        catch (ReflectiveOperationException e) { return true; }
+    }
     /** Do Android 13 em diante, avisar pede licença: uma vez só, quando começa o primeiro trabalho demorado. Sem ela, o trabalho segue igual. */
     private void mayNotify() {
         String p = "android.permission.POST_NOTIFICATIONS";
@@ -547,6 +572,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         requestPermissions(new String[] {p}, NOTE);
     }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] how) {
+        may = allowed();
         if (code != MIC || micTo == null) return;
         WebVoice.Answer to = micTo;
         micTo = null;

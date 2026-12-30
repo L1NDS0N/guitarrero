@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, DRILLS, DRILL, PALS, PAPO }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, DRILLS, DRILL, PALS, PAPO }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -50,6 +50,10 @@ final class Game implements Rules.Events {
         String install(File apk);                                   // null: o Android assumiu
         void browse(String url);
         default void begin(Job j) { }                               // um trabalho demorado começou: com o jogo fora da tela, ele continua e aparece numa notificação
+        default void tell(String to, String title, String text) { }  // um aviso avulso, só com o jogo fora da tela
+        default boolean mayTell() { return true; }                  // o Android deixa avisar
+        default void askTell() { }                                  // pede a licença, se faltar
+        default void ring(long at) { }                              // a hora do próximo aviso com o jogo fechado; 0: nenhuma
         default void end(Job j, String title, String text) { }      // acabou, e o que avisar se a pessoa não estiver vendo; title null: ela mandou parar
         default android.graphics.Bitmap picture(File f, long at, int bytes) { return null; }      // a capa que está dentro do arquivo
     }
@@ -158,6 +162,7 @@ final class Game implements Rules.Events {
     final CupScreen cups;                                   // torneios (null sem servidor)
     final PalsScreen pals;                                 // quem joga pela internet (null sem servidor)
     final PapoScreen papos;                                 // chat da sala
+    final BellScreen bells;                                 // avisos com o jogo fechado
     final LifeScreen person;                                // resumo da partida e página da pessoa
     /** O nome na tela; só vai para fora depois que a pessoa entra numa sala (name). */
     String who() { return name.isEmpty() ? nick : name; }
@@ -233,6 +238,8 @@ final class Game implements Rules.Events {
         try { person = new LifeScreen(this, a, new Prize.Table(Library.text(lib.files.asset("vida.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         try { folk = new Folk(this, a, new JSONObject(Library.text(lib.files.asset("quintal.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         cups = wan == null ? null : new CupScreen(this, a, wan);
+        bells = new BellScreen(this, a);
+        bells.plan();
         papos = new PapoScreen(this, a);
         pals = wan == null ? null : new PalsScreen(this, a, wan);
         intro = new Intro(this, a, texts);
@@ -359,6 +366,11 @@ final class Game implements Rules.Events {
     List<Library.Song> ours() { List<Library.Song> l = new ArrayList<>(); for (Library.Song s : lib.songs) if (s.root == null) l.add(s); return l; }
     String title(String id) { for (Library.Song s : ours()) if (s.id.equals(id)) return s.title; return "Música nova"; }
     void toCups() { closeLan(); notice = cups.week == null ? "Chamando o servidor... Se ele estava dormindo, leva até um minuto." : ""; cups.open(); }
+    Library.Song song(String id) { for (Library.Song s : lib.songs) if (s.id.equals(id)) return s; return null; }
+    int diffNow() { return diff; }
+    int lanesNow() { return lanes; }
+    /** O desafio do dia, na dificuldade dele. */
+    void play(Notice.Dare d) { if (stale) reload(); Library.Song s = song(d.id); if (s == null) return; song = s; diff = d.diff; begin(); }
     void toSongs() { menu(); if (stale) reload(); songs(); }
     /** Entra e sai do treino. */
     void train(boolean on) { fit(on ? 4 : lanes); if (!on) return; board.reset(); board.lyrics = java.util.Collections.<Lyrics.Line>emptyList(); trainAt = frameT; clearInput(); }
@@ -913,6 +925,7 @@ final class Game implements Rules.Events {
         if (rules.failed()) feel.fail(rules.now); else feel.stop();
         snd.stop();
         person.finish(rules, song, endNow, !auto && !singing);       // cantando não conta nos números de quem toca, por enquanto
+        if (!auto && !singing) bells.played(song, rules);
         if (!rules.failed()) snd.fx(rules.hits == rules.notes.length ? "cem" : "fim", 1, 0.55f);
         if (match) {
             stands.end(rules);
@@ -1126,6 +1139,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.PALS) pals.draw(vw);
         else if (screen == Screen.PAPO) papos.draw(vw);
         else if (screen == Screen.SPACE) space.draw(vw);
+        else if (screen == Screen.BELLS) bells.draw(vw);
         else if (screen == Screen.TUNER) tuner.draw(vw);
         else if (screen == Screen.SING) canto.draw(vw);
         else if (screen == Screen.YARD) folk.draw(vw);
@@ -1164,6 +1178,7 @@ final class Game implements Rules.Events {
             case DRILLS: h = DrillScreen.UP_H + 14; break;
             case OPTIONS: w = 372; h = OptionsScreen.UP_H; break;
             case SEAT: w = 552; break;
+            case BELLS: h = BellScreen.UP_H; break;
             case SING: w = 514; break;
             case TUNER: w = 640; break;
             case MEMES: w = 660; break;
@@ -1223,6 +1238,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.CLOUD) cloudScreen.back();
         else if (screen == Screen.SEAT || screen == Screen.WATCH) stands.leave("");
         else if (screen == Screen.SPACE) space.back();
+        else if (screen == Screen.BELLS) bells.back();
         else if (screen == Screen.TUNER) tuner.back();
         else if (screen == Screen.SING) canto.back();
         else if (screen == Screen.RANK) records.back();
@@ -1426,6 +1442,9 @@ final class Game implements Rules.Events {
         visiting = null;
         if (room != null || set() || cups != null && cups.inside() || screen == Screen.LOADING || screen == Screen.PLAY || screen == Screen.PAUSE || screen == Screen.END || screen == Screen.INTRO || onDrill() || screen == Screen.DRILLS || screen == Screen.EDITOR) return;       // não larga o que a pessoa fazia
         if (to[0].equals("versao")) { openAbout(); return; }
+        if (to[0].equals("torneio")) { if (cups != null) toCups(); return; }
+        if (to[0].equals("desafio")) { before = Screen.MENU; bells.open(); return; }
+        if (to[0].equals("pratica") || to[0].equals("turma")) { toSongs(); return; }
         if (!to[0].matches("estudio|fila|musica|notas|instrumento|disco")) return;
         openStudio();
         if (to[0].equals("disco")) { disc.open(); return; }
@@ -1962,7 +1981,7 @@ final class Game implements Rules.Events {
     private volatile boolean gone;                          // o pause vem da linha da interface; quem limpa é a do desenho
     /* Tentativa do torneio da semana: a partida de sempre, sozinha, sem pausa. O fim vai para o servidor, que diz o que valeu. */
     private void attemptPlay(JSONObject m) {
-        attempt = m; mDiff = m.optInt("diff"); mLanes = m.optInt("lanes"); quitAt = frameT - 10000;
+        bells.joined(); attempt = m; mDiff = m.optInt("diff"); mLanes = m.optInt("lanes"); quitAt = frameT - 10000;
         Library.Song s = null;
         for (Library.Song x : ours()) if (x.id.equals(m.optString("song"))) s = x;
         if (s == null || screen != Screen.CUP) { attemptStop(); if (s == null) notice = "Atualize o jogo: a música do torneio é nova."; return; }

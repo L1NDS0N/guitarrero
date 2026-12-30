@@ -15,7 +15,7 @@ final class OptionsCheck {
         p.step(16);                                         // #192: o Quintal tem 40 de altura, e o alvo, 42; mais longe que isso, nada
         p.tap(60, 5); p.step(16); must(p.g.screen == Game.Screen.MENU, "um toque no vazio abriu " + p.g.screen);
         p.tap(60, 8.3f); p.step(16); must(p.g.screen == Game.Screen.YARD, "o toque rente ao Quintal não valeu: " + p.g.screen);
-        System.out.println("  ok   opções: 22 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
+        System.out.println("  ok   opções: 23 ajustes em 6 assuntos por toque, em 640 e 800; no nome, só a legenda; e tudo pelo controle, com voltar por passos");
     }
 
     private static void touch(float vw) throws Exception {

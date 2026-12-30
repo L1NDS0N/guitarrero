@@ -4674,12 +4674,12 @@ const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === proc
     const from = Date.now();
     try {
       const [p, text] = await f();
-      for (const c of mine.getStore()) for (const q of c.pages()) { const r = await q.evaluate(() => window.rings).catch(() => null); if (r) { r.seen.forEach(k => rang.add(k)); assert.deepStrictEqual([...new Set(r.bad)], [], 'sons do menu'); } }
+      for (const c of mine.getStore()) for (const q of c.pages?.() ?? []) { const r = await q.evaluate(() => window.rings).catch(() => null); if (r) { r.seen.forEach(k => rang.add(k)); assert.deepStrictEqual([...new Set(r.bad)], [], 'sons do menu'); } }
       assert.deepStrictEqual(p.errors, [], `erros no console: ${p.errors.join(' | ').slice(0, 600)}`);
       console.log(`  ok   ${name}: ${text}`);
     } catch (e) {
       bad++; console.log(`  FALHOU ${name}, linha ${/web_e2e\.cjs:(\d+)/.exec(e.stack)?.[1]}: ${process.env.CASO ? e.stack : e.message}`);
-      for (const c of mine.getStore()) for (const p of c.pages()) console.log('    parou em', await p.evaluate(() => `${window.guitarrero?.screen}: ${[...document.querySelectorAll('dialog[open]')].map(d => `#${d.id} ${d.innerText.replace(/\s+/g, ' ').slice(0, 300)}`).join(' | ')}`).catch(() => 'página fechada'), p.errors ?? '');
+      for (const c of mine.getStore()) for (const p of c.pages?.() ?? []) console.log('    parou em', await p.evaluate(() => `${window.guitarrero?.screen}: ${[...document.querySelectorAll('dialog[open]')].map(d => `#${d.id} ${d.innerText.replace(/\s+/g, ' ').slice(0, 300)}`).join(' | ')}`).catch(() => 'página fechada'), p.errors ?? '');
     }
     spent[name] = (Date.now() - from) / 1000;
     await Promise.all(mine.getStore().map(c => c.close()));   // página aberta segue desenhando 60 quadros por segundo e atrasa os outros casos

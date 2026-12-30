@@ -76,6 +76,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (test != null && test.matches("http://(127\\.0\\.0\\.1|10\\.0\\.2\\.2):\\d+")) server = test;       // só servidor local, para testes
             String files = getIntent().getStringExtra("arquivos");       // teste: o leitor de mãos deste commit, que ainda não está no site; a soma é conferida do mesmo jeito
             if (files != null && files.matches("https://raw\\.githubusercontent\\.com/L1NDS0N/guitarrero/[0-9a-f]{40}/web/assets/")) Nets.sites = new String[] {files};
+            else if (Nets.sites.length == 2) Nets.pin(new org.json.JSONObject(Library.text(asset("arquivos.json"))).optString("commit"));
             game = new Game(art, new Library(this), sound, this, server, new Phrases(Library.text(asset("phrases.json"))));
         } catch (IOException | org.json.JSONException e) { throw new IllegalStateException(e); }
         motion = new DeviceMotion(this, game.tilt);
@@ -146,9 +147,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override protected void onStop() { super.onStop(); if (midiOff != null) midiOff.run(); midiOff = null; }      // fora do jogo, o instrumento fica livre para os outros
     private DeviceMotion motion;
     @Override public void motion(boolean on) { motion.listen(on); }
-    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) { game.pause(); game.hand.close(); } sound.ambience(false); Away.seen(this, false); }
+    @Override protected void onPause() { super.onPause(); motion.listen(false); if (micTo == null) { game.pause(); game.hand.close(); } sound.away(true); Away.seen(this, false); }
     @Override protected void onResume() {
         super.onResume();
+        sound.away(false);
         Away.seen(this, true);
         may = allowed();
         Intent ask = Installed.ask;                         // a versão nova chegou com o jogo fora da tela
@@ -231,9 +233,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private volatile int tries;                             // vezes que a placa de vídeo não abriu
     /** A placa de vídeo pronta para pintar, ou null. */
     private GlStage stage() {
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inScaled = false;
-        GlStage gl = new GlStage(() -> BitmapFactory.decodeStream(asset("feira.webp"), null, o));
+        GlStage gl = new GlStage(fair);
         try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0, level < 2); return gl; }
         catch (RuntimeException e) {
             gl.close();
@@ -430,6 +430,38 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public Memes.Player memes() { return new DeviceMeme(this); }
     @Override public Burn.Place place() { return new DeviceDisc(this); }
     @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
+    private File far() { return new File(getNoBackupFilesDir(), "oficina"); }
+    private org.json.JSONObject note(String file) throws IOException {      // tamanho e soma do que se baixa: arquivos.json, feito no build
+        try { return new org.json.JSONObject(Library.text(asset("arquivos.json"))).getJSONObject(file); } catch (org.json.JSONException e) { throw new IOException(e); }
+    }
+    @Override public android.graphics.Bitmap piece(String file) throws IOException { return picture("oficina/" + file); }
+    private android.graphics.Bitmap picture(String file) throws IOException {
+        org.json.JSONObject o = note(file);
+        BitmapFactory.Options how = new BitmapFactory.Options();
+        how.inScaled = false;
+        byte[] b = Nets.all(far(), file, o.optInt("size"), o.optString("sha"));
+        android.graphics.Bitmap out = BitmapFactory.decodeByteArray(b, 0, b.length, how);
+        if (out == null) throw new IOException("desenho estragado");
+        return out;
+    }
+    /** A folha da Feira: baixada na primeira vez, numa linha à parte; até lá aparece o quintal. Sem internet, tenta de novo de meio em meio minuto. */
+    private final GlStage.Sheet fair = new GlStage.Sheet() {
+        private boolean here, busy;
+        private long next;
+        @Override public synchronized boolean ready() {
+            if (here || busy || System.nanoTime() / 1000000 < next && next != 0) return here;
+            try { org.json.JSONObject o = note(FAIR); here = Nets.kept(far(), FAIR, o.optLong("size"), o.optString("sha")); } catch (IOException e) { Log.w(TAG, "ERRO feira: " + e); }
+            if (here) return true;
+            busy = true;
+            new Thread(() -> {
+                try { picture(FAIR).recycle(); } catch (IOException | OutOfMemoryError e) { Log.w(TAG, "feira: " + e); }
+                synchronized (this) { busy = false; next = System.nanoTime() / 1000000 + 30000; try { org.json.JSONObject o = note(FAIR); here = Nets.kept(far(), FAIR, o.optLong("size"), o.optString("sha")); } catch (IOException e) { here = false; } }
+            }, "feira").start();
+            return false;
+        }
+        @Override public android.graphics.Bitmap get() throws IOException { android.graphics.Bitmap b = picture(FAIR); Log.i(TAG, "FEIRA aberta"); return b; }
+    };
+    private static final String FAIR = "feira.webp";
     @Override public File ears() { return new File(getNoBackupFilesDir(), "ouvido"); }
     @Override public void copy(String s) {
         runOnUiThread(() -> {
@@ -681,6 +713,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         to.got(f, name, title, artist);
     }
     @Override public void log(String s) { Log.i(TAG, s); }
+    @Override public android.graphics.Bitmap story(String name, int small) throws IOException {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(Library.text(asset("causo-arquivos.json"))).getJSONObject(name);
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            byte[] part = new byte[32768];
+            try (InputStream in = Nets.open(new File(getNoBackupFilesDir(), "causo"), "causo/" + o.getString("file"), o.getLong("size"), o.getString("sha"))) { for (int n; (n = in.read(part)) > 0; ) b.write(part, 0, n); }
+            BitmapFactory.Options q = new BitmapFactory.Options();
+            q.inSampleSize = small; q.inScaled = false;
+            return BitmapFactory.decodeByteArray(b.toByteArray(), 0, b.size(), q);
+        } catch (org.json.JSONException e) { throw new IOException(e); }
+    }
     @Override public android.graphics.Bitmap picture(File f, long at, int bytes) {
         byte[] d = new byte[bytes];
         try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) { r.seek(at); r.readFully(d); } catch (IOException e) { return null; }

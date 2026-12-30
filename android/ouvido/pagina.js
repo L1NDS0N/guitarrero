@@ -29,6 +29,27 @@ async function middle(size) {
   if (n) console.log(`ouvido: continua do trecho ${n}`);
   return { done, save: async (i, part) => app.piece(i, await text64(new Blob([part]))) };
 }
+// O separador nativo (Motor.java): recebe o som em 16 bits, com o ganho que o faz caber neles, e devolve cada trecho pronto
+const motor = app.swift() ? {
+  has: k => app.has(k),
+  async begin(left, right, names) {
+    let top = 1;
+    for (const c of [left, right]) for (const v of c) top = Math.max(top, Math.abs(v));
+    const by = 32767 / top, piece = 1 << 19;
+    if (!app.begin(left.length, 1 / by, names.join(' '))) return false;
+    this.on = true;
+    for (let at = 0; at < left.length; at += piece) {
+      const n = Math.min(piece, left.length - at), out = new Int16Array(n * 2);
+      for (let i = 0; i < n; i++) { out[2 * i] = Math.round(left[at + i] * by); out[2 * i + 1] = Math.round(right[at + i] * by); }
+      app.sound(at, await text64(new Blob([out])));
+    }
+    return true;
+  },
+  split: first => app.split(first),
+  async far(s) {
+    try { return new Float32Array(await (await fetch(`pronto/${s}`)).arrayBuffer()); } catch { throw Object.assign(new Error('motor'), { code: 'motor' }); }
+  },
+} : null;
 // As faixas de outra vez, já no lugar. O desvio se mede aqui: o decodificador desta página não corta o começo no mesmo ponto que o do Java
 async function opened(mix) {
   const out = {};
@@ -56,12 +77,12 @@ try {
   if (kept) try { got = await hearBand({ mix: mix.slice() }, want, lead, step, stop.signal, was, null, await opened(mix), kept.held?.filter(b => b < ms), by); }
   catch (e) { if (e.code === 'cancelada') throw e; console.log(`ouvido, faixas guardadas: ${e.message}`); }       // não abriram: separa de novo
   if (!got) {
-    got = await hearBand({ mix, left, right }, want, lead, step, stop.signal, was, stem, null, null, by, await middle(left.length)); names = got.names;
+    got = await hearBand({ mix, left, right }, want, lead, step, stop.signal, was, stem, null, null, by, await middle(left.length), motor); names = got.names;
     app.whole();
   }
   const { charts, quiet } = got;
   for (const c of Object.values(charts)) if (c) c.length_ms = ms + lead;      // a duração, que só esta página sabe
   const s = v => Math.round(v), text = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} de música em ${s(performance.now() / 1000)} s (abrir ${s(open + took.redes)}, separar ${s(took.separar)}, notas ${s(took.notas)})`;
-  console.log(`ouvido: ${text}, com ${from.crew} trabalhadores`); app.took(text);
+  console.log(`ouvido: ${text}, com ${motor?.on ? 'o motor nativo' : `${from.crew} trabalhadores`}`); app.took(text);
   app.done(JSON.stringify({ charts, names, quiet }));
-} catch (e) { console.log(`ouvido: ${e.message}`); if (!['cancelada', 'rede', 'parou'].includes(e.code)) app.whole(); app.fail(e.code || 'parou'); }
+} catch (e) { console.log(`ouvido: ${e.message}`); if (!['cancelada', 'rede', 'parou', 'motor'].includes(e.code)) app.whole(); app.fail(e.code || 'parou'); }

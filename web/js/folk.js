@@ -12,8 +12,9 @@ export class Folk {
   constructor(texts, opt, screen, go, touch) {
     this.#T = texts; this.#opt = opt; this.#screen = screen; this.#go = go;
     const el = (tag, id, text) => Object.assign(document.createElement(tag), { id, textContent: text }), room = el('section', 'gente', '');
-    const open = el('button', 'abrir-quintal', texts.open), back = el('button', 'fechar-quintal', texts.back); back.classList.add('voltar');
+    const open = el('button', 'abrir-quintal', ''), back = el('button', 'fechar-quintal', texts.back); back.classList.add('voltar');
     open.type = back.type = 'button';
+    open.append(Object.assign(document.createElement('i')), el('b', '', texts.open), el('small', '', texts.sub)); open.firstChild.dataset.peca = 'candeeiro';
     room.dataset.in = 'quintal'; room.hidden = true;
     room.setAttribute('aria-label', texts.open);
     room.append(back, el('p', 'gente-dica', touch ? texts.touch : texts.mouse));
@@ -36,7 +37,7 @@ export class Folk {
     });
   }
   #on() { return ['menu', 'quintal'].includes(this.#screen()); }
-  #over(e) { return !!e.target.closest?.('button, a, dialog, .quadro, .folheto'); }      // o que está por cima do quintal
+  #over(e) { return !!e.target.closest?.('button, a, dialog, .quadro, .folheto, #itens, #continuar'); }      // o que está por cima do quintal
   /** O menu cobre a tela toda; o quintal cabe nela inteiro. */
   #scale() { return this.#screen() === 'quintal' ? Math.min(innerWidth / (W + 2 * side()), innerHeight / H) : Math.max(innerWidth / W, innerHeight / H); }
   #find(e) {

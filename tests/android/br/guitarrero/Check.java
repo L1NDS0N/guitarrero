@@ -267,7 +267,11 @@ public final class Check {
     }
 
     /** Opções pelo menu; um ajuste, tocando no assunto e no valor dele; e sair em Voltar. */
-    static void openOptions(Phone p) { p.step(16); p.tap((p.vw - 480) / 2 + 60, 87 + Game.MAIN * p.g.optionsLine() + 15); must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções, ficou em " + p.g.screen); }
+    /** Toque numa tábua do Início, de cima para baixo. */
+    static void plank(Phone p, int i) { float[] at = p.g.home.planks.get(i); press(p, at[0], at[1]); }
+    /** Toque num atalho do Início: Campanha, Torneios, Jogadores e Quintal, os que houver. */
+    static void square(Phone p, int i) { float[] at = p.g.home.squares.get(i); press(p, at[0], at[1]); }
+    static void openOptions(Phone p) { p.step(16); plank(p, p.g.optionsLine()); must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções, ficou em " + p.g.screen); }
     static void option(Phone p, String key) {
         float[] f = subject(p, key);
         press(p, f[2], f[3]);
@@ -570,7 +574,7 @@ public final class Check {
         q.files.add(new Object[] {copies[1], "x.mp3", "Baião Novo", "Trio"});
         q.files.add(new Object[] {copies[2], "ruim.mp3", null, null});
         q.step(16);
-        q.tap(300, 87 + 33 + 15);                                   // Pôr minhas músicas
+        plank(q, 1);                                   // Pôr minhas músicas
         must(q.g.screen == Game.Screen.STUDIO, "abrir o estúdio");
         q.shot("estudio-vazio");
         q.tap(200, 324);                                    // Escolher músicas
@@ -627,7 +631,7 @@ public final class Check {
         must(new ArrayList<>(r.g.lib.categories.values()).equals(java.util.Arrays.asList("Forró do Quintal", "Festa", "Minhas músicas")), "abas: " + r.g.lib.categories);
         must(r.g.lib.songs.size() == 7 && r.g.lib.songs.get(5).title.equals("Baião Novo"), "ordem no catálogo");
         r.step(16);
-        r.tap(300, 87 + 33 + 15);
+        plank(r, 1);
         for (int i = 0; i < 4; i++) { r.tap(480, 260); r.step(16); }        // Apagar, Apagar mesmo?
         must(r.g.queue.files().size() == 1, "o som da que não entrou fica para tentar de novo"); r.g.queue.show(); r.step(16); r.tap(150, 324); r.step(16);       // Limpar a lista
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
@@ -1081,7 +1085,7 @@ public final class Check {
         Phone p = new Phone(vw, prefs, null, true);
         p.step(16); p.shot("menu");
         float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f, side = (vw - 480) / 2 + 332 * 0.9375f;
-        p.tap(x + 60, 87 + 15);                                                                 // Jogo Rápido
+        plank(p, 0);                                                                 // Jogo Rápido
         must(p.g.screen == Game.Screen.SONGS, "abrir as músicas");
         p.tap(x + 60, 87 + 33 + 15);                                                            // Coco do Lobisomem
         for (int i = 0; i < 5; i++) p.tap(x + 140, 87 + 198 + 35);                                // 4 -> 5 -> 6 -> 2 -> 3 -> 4 cordas
@@ -1121,7 +1125,10 @@ public final class Check {
         must(p.g.screen == Game.Screen.OPTIONS, "o controle não chegou nas opções");
         p.g.key(Game.Key.BACK); p.step(16);
         must(p.figures > 200 && p.planks > 50, "quintal vazio: " + p.figures + " figuras, madeira " + p.planks);
-        p.g.key(Game.Key.BACK); p.step(16);
+        p.g.key(Game.Key.BACK); p.step(16); must(!p.quit && p.g.home.leaving, "sair pergunta antes"); p.shot("sair");
+        p.g.key(Game.Key.BACK); p.step(16); must(!p.quit && !p.g.home.leaving, "voltar, na pergunta, é ficar");
+        p.g.key(Game.Key.BACK); p.step(16); p.g.key(Game.Key.OK); p.step(16); must(!p.quit && !p.g.home.leaving, "Ficar é o principal");
+        p.g.key(Game.Key.BACK); p.step(16); p.g.key(Game.Key.LEFT); p.g.key(Game.Key.OK); p.step(16);
         must(p.quit, "sair do app");
         System.out.println("  ok   telas: menu, pausa, fim de jogo e saída por toque e controle, tela " + (int) vw + "x360");
     }
@@ -1136,7 +1143,7 @@ public final class Check {
         Phone p = new Phone(800, new HashMap<>(), d, true);
         must(p.g != null && new Library(p).songs.size() == 6, "a música da pasta devia entrar e a maliciosa não");
         p.step(16);
-        p.tap(300, 87 + 15); p.tap(400, 87 + 198 + 35); p.tap(400, 87 + 198 + 35); p.step(16); p.shot("propria");
+        plank(p, 0); p.tap(400, 87 + 198 + 35); p.tap(400, 87 + 198 + 35); p.step(16); p.shot("propria");
         p.tap(511, 333);
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar a própria");
         must("a.mp3".equals(p.snd.loaded), "áudio da pasta");
@@ -1229,7 +1236,7 @@ public final class Check {
         p.web = play;                                       // numa das salas, com o botão de falar à vista
         p.g.auto = play;
         p.shot("menu-online");
-        p.tap(300, 87 + Game.MAIN * (play ? 1 : 2) + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
+        plank(p, play ? 1 : 2); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
         p.typed = "Chico"; p.tap(400, 35 + 90);
         p.shot("online");
         p.typed = code.toLowerCase(); p.tap(500, 35 + 146);
@@ -1258,7 +1265,7 @@ public final class Check {
         for (float vw : new float[] {640, 800}) {               // a primeira volta acha a sala privada; a segunda, já pública
             Phone p = new Phone(vw, new HashMap<>(), null, true);
             float c = vw / 2;
-            p.web = true; p.step(16); p.tap(c - 100, 87 + 33 + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
+            p.web = true; p.step(16); plank(p, 1); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
             p.typed = "Chico"; p.tap(c, 35 + 90); p.shot("online-" + (int) vw);
             p.tap(c, 35 + 146); must(p.g.screen == Game.Screen.LOBBY, "abrir a lista, ficou em " + p.g.screen);
             p.until(() -> p.g.lobby.list != null && p.g.lobby.list.length() > 0 && p.g.lobby.list.optJSONObject(0).optBoolean("open") == (vw > 700), 16, "a lista"); p.step(16);
@@ -1275,7 +1282,7 @@ public final class Check {
             p.g.close();
         }
         Phone p = new Phone(800, new HashMap<>(), null, true);     // e cria uma pública
-        p.step(16); p.tap(300, 87 + 33 + 15); p.typed = "Chico"; p.tap(400, 35 + 90); p.tap(400, 35 + 146); p.step(16);
+        p.step(16); plank(p, 1); p.typed = "Chico"; p.tap(400, 35 + 90); p.tap(400, 35 + 146); p.step(16);
         p.tap(600, 10 + 303); p.until(() -> p.g.roomCode() != null, 16, "criar pública"); p.step(16); p.shot("sala-publica");
         System.out.println("criou " + p.g.roomCode()); System.in.read();
     }
@@ -1286,7 +1293,7 @@ public final class Check {
         int[] port = {0};
         for (Phone p : new Phone[] {a, b}) {
             p.join(); p.web = p == b; p.step(16);
-            p.tap(300, 87 + 33 + 15); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela da Wi-Fi, ficou em " + p.g.screen);
+            plank(p, 1); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela da Wi-Fi, ficou em " + p.g.screen);
             if (p == a) {
                 String drawn = p.prefs.get("pic");
                 must(drawn != null && p.prefs.get("name") == null, "o rosto já vem sorteado, e o nome só vale depois de entrar");
@@ -1354,7 +1361,7 @@ public final class Check {
         Phone.camera = true;
         Phone a = new Phone(800, new HashMap<>(java.util.Collections.singletonMap("mao", "0 0 libras 7")), null, true);      // sozinho, toca em Libras: na sala é a pinça
         Phone.camera = false;
-        a.join(); a.step(16); a.tap(300, 87 + 33 + 15);
+        a.join(); a.step(16); plank(a, 1);
         a.typed = "Ana"; a.tap(400, 35 + 90); a.tap(300, 35 + 146);
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi"); a.step(16);
         Online o = new Online("ws://127.0.0.1:" + a.g.lanPort());
@@ -1401,7 +1408,7 @@ public final class Check {
     static void crowd() throws Exception {
         Phone a = new Phone(800, new HashMap<>(), null, true);
         a.join(); a.step(16);
-        a.tap(300, 87 + 33 + 15);
+        plank(a, 1);
         a.typed = "Ana"; a.tap(400, 35 + 90);
         a.tap(300, 35 + 146);
         a.until(() -> a.g.roomCode() != null, 16, "abrir a sala na Wi-Fi");
@@ -1476,7 +1483,7 @@ public final class Check {
         java.lang.reflect.Field here = Update.class.getDeclaredField("here");
         here.setAccessible(true);
         here.set(p.g.up, "0.14.0");
-        p.tap(420, 333);                                     // Sobre
+        openOptions(p); option(p, "about"); p.step(16);
         must(p.g.screen == Game.Screen.ABOUT, "tela Sobre: " + p.g.screen);
         p.shot("sobre");
         p.tap(450, 317); p.until(() -> p.g.up.status.startsWith("Você já tem"), 16, "igual");
@@ -1500,9 +1507,9 @@ public final class Check {
         p.until(() -> p.jobs.isEmpty(), 16, "fim do trabalho");
         must(p.told.get(2).isEmpty(), "quem conta que instalou é o Android: " + p.told);
         p.tap(400, 270); must(p.page.endsWith("/releases/latest"), "página: " + p.page);
-        p.tap(140, 317); must(p.g.screen == Game.Screen.MENU, "Depois volta ao menu");
+        p.tap(140, 317); must(p.g.screen == Game.Screen.OPTIONS, "Depois volta a Opções"); p.g.key(Game.Key.BACK); p.step(16); p.step(16); must(p.g.screen == Game.Screen.MENU, "e dali ao Início: " + p.g.screen);
         p.shot("menu-atualizar");
-        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.RIGHT, Game.Key.OK}) { p.g.key(k); p.step(16); }
+        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.RIGHT, Game.Key.RIGHT, Game.Key.DOWN, Game.Key.OK}) { p.g.key(k); p.step(16); }
         must(p.g.screen == Game.Screen.ABOUT, "o controle não chegou nas tábuas do menu");
         s.stop(0);
         System.out.println("  ok   atualização: compara versões, confere o arquivo e recusa o adulterado");
@@ -1934,7 +1941,7 @@ public final class Check {
                 case "quintal": FolkCheck.run(new File(new File(a[3]).getParentFile(), "quintal.json")); FolkCheck.screens(); FolkCheck.front(); break;
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
-                case "telas": screens(800); own(); break;
+                case "telas": HomeCheck.same(new File(new File(a[3]).getParentFile(), "home.json")); screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "3": fingers(3, 640, "3-trilhas"); break;
                 case "4": fingers(4, 800, "4-trilhas"); break;

@@ -113,6 +113,7 @@ final class PitchCheck {
         p.tap(RX, 80); must(e.to != null, "ligar de novo"); p.g.key(Game.Key.BACK); p.step(16); must(e.to == null && p.g.screen == Game.Screen.OPTIONS, "voltar");
         Check.option(p, "tuner"); p.tap(RX, 80); must(e.to != null, "ligar pela terceira vez"); p.g.open("coco-do-lobisomem", 1, 5, 1); p.step(16); must(e.to == null, "a partida começou com o microfone aberto");
         p.g.key(Game.Key.BACK); p.until(() -> { q.g.key(Game.Key.BACK); q.step(16); return q.g.screen == Game.Screen.MENU; }, 16, "voltar ao menu");
+        if (p.g.home.leaving) { p.g.key(Game.Key.BACK); p.step(16); }                      // um voltar a mais: a pergunta de sair
 
         // O atraso, medido pelo som que volta; o microfone fecha sozinho se estava fechado
         Check.openOptions(p); Check.option(p, "tuner");

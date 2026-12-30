@@ -112,9 +112,9 @@ export class Parts {
       say.textContent = `Fazer as notas de ${PARTS[k].toLowerCase()}? ${s.kept && (k !== 'teclado' || s.lifts?.includes('teclado')) ? 'O jogo já separou esta música, então é rápido.' : 'O jogo escuta a música inteira outra vez, e isso demora alguns minutos.'} Dá para jogar enquanto isso.`;
       bar.append(button('Agora não', 'nao', () => { this.#ask = null; this.draw(); }), button('Fazer', 'fazer', () => { this.#ask = null; this.make(s, k); }, true));
     }
-    const shut = button('✕', 'fechar', () => this.box.close());
-    shut.setAttribute('aria-label', 'Fechar'); shut.className = 'fecha';
-    this.box.replaceChildren(title, shut, el('p', s.title), list, say, bar);
+    const shut = button('', 'fechar', () => this.box.close());
+    shut.setAttribute('aria-label', 'Fechar'); shut.className = 'icone fechar'; shut.append(el('i'));
+    this.box.replaceChildren(shut, title, el('p', s.title), list, say, bar);
     (bar.lastChild ?? [...this.box.querySelectorAll('button')].find(b => b.dataset.k === at && !b.disabled) ?? (at === null ? null : shut))?.focus();
   }
 

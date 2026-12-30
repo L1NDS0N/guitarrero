@@ -15,7 +15,7 @@ final class PartsCheck {
     /** Abre a lista e escolhe o Coco, a segunda. Devolve onde começa a linha dos ajustes. */
     private static float list(Check.Phone p) throws Exception {
         float x = (p.vw - 480) / 2 + 12 * 0.9375f + 11.25f;
-        p.step(16); p.tap(x + 60, 87 + 15);
+        p.step(16); Check.plank(p, 0);
         must(p.g.screen == Game.Screen.SONGS, "abrir as músicas");
         p.tap(x + 60, 87 + 33 + 15); p.step(16);
         must(p.g.song.id.equals(ID), "escolher o Coco: " + p.g.song.id);

@@ -1,7 +1,7 @@
 // Confere o pacote da conta, campo a campo: só passa o que está nas tabelas daqui. O formato e a junção estão em web/js/pack.js.
 import { has, songs } from './songs.js';
 
-export const MAX_PACK = 32768;                                                // bytes guardados por pessoa
+export const MAX_PACK = 34816;                                                // bytes guardados por pessoa
 const FAR = 9e15, bool = v => typeof v === 'boolean', whole = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi, one = list => v => list.includes(v), word = v => typeof v === 'string' && /^[a-z]{2,16}$/.test(v);
 const name = v => typeof v === 'string' && v.length >= 2 && v.length <= 20 && v === v.normalize('NFC').trim() && /^[\p{L}\p{N} ._-]+$/u.test(v);
 // Ajustes que sobem. Ficam no aparelho: atraso do som, microfone, nitidez, controles, "menos movimento" e as abas do Estúdio

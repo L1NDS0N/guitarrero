@@ -2,7 +2,7 @@
 // Grava as contas para o Android conferir as dele (tests/android_test.sh): node tests/pedal_test.mjs [arquivo.json]
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { Board, known, RIFF, chains, flip, free, move, put, rig, riff, room, RIGS, fits, shelf } from '../web/js/pedal.js';
+import { amp, amps, Board, knobs, known, TOP, twist, RIFF, chains, flip, free, move, put, rig, riff, room, RIGS, fits, shelf } from '../web/js/pedal.js';
 import { soft } from '../web/js/lift.js';
 
 const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), T = JSON.parse(read('shared/pedais.json')), life = JSON.parse(read('shared/vida.json'));
@@ -65,6 +65,43 @@ const fifty = tone(82), down = wet(chain('zabumba'), fifty); assert(at(down, 41)
 const breath = wet(chain('fole'), tone(440)), loud = (y, a, b) => Math.sqrt(power(y, a, b)); let lo = 9, hi = 0; for (let t = 1; t < 2; t += 0.05) { const v = loud(breath, t, t + 0.05); lo = Math.min(lo, v); hi = Math.max(hi, v); } assert(hi > lo * 1.4, `o fole não respira: ${lo} ${hi}`);
 const nave = wet(chain('igreja'), Float64Array.from(tone(440), (v, i) => (i < RATE ? v : 0))); assert(loud(nave, 1.1, 1.3) > 0.02 * loud(nave, 0.7, 0.9), 'a igreja não responde');
 
+/* o amplificador (#206) */
+const boxed = (id, set, s, rate = RATE, chain_ = [], held = false) => { const b = new Board(rate, chain_, amp(T, id, set)); return Float64Array.from(s, v => { b.step(v, held, 0); return b.a; }); }, mid = [5, 5, 5];
+// o volume como o ouvido o sente (ITU-R BS.1770), a 44100
+const felt = y => {
+  const cut = ([b0, b1, b2], [a1, a2]) => { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return v => { const o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; return o; }; };
+  const high = cut([1.53084, -2.65098, 1.16907], [-1.66365, 0.712595]), low = cut([1, -2, 1], [-1.98917, 0.989199]); let s = 0;
+  for (const v of y) s += low(high(v)) ** 2;
+  return 10 * Math.log10(s / y.length);
+};
+let far = 0;
+for (const a of T.amps) {
+  assert(known({ chain: [...a.pre, ...a.post] }) && a.look.length === 2 && a.name && a.kind && a.text, a.id);
+  for (const part of RIGS) {
+    const s = riff(44100, part), y = boxed(a.id, mid, s, 44100), off = felt(y) - felt(s); far = Math.max(far, Math.abs(off));
+    assert(Math.abs(off) < 1.5 && y.every(v => Math.abs(v) < 1.3), `${a.id} em ${part}: ${off.toFixed(1)} dB`);
+  }
+  for (const k of [0, 1, 2]) for (const v of [0, TOP]) { const y = boxed(a.id, mid.map((m, i) => (i === k ? v : m)), riff(44100).subarray(0, 88200), 44100); assert(y.every(o => Number.isFinite(o) && Math.abs(o) < 2.2), `${a.id}, botão ${k} em ${v}`); }
+  const still = boxed(a.id, mid, new Float64Array(4000)); assert(still.every(v => Math.abs(v) < 1e-3), `${a.id} faz barulho sozinho`);
+  const b = new Board(RATE, [], amp(T, a.id, mid)); for (const v of x.subarray(0, 3000)) { b.step(v, false, 0); assert(Math.abs(b.a - v - b.b) < 1e-9, 'no erro, o que se soma à gravação tira só o instrumento'); }
+}
+// do grave para o agudo: a medida lenta do volume dava à primeira nota aguda até 21 dB a mais
+const pluck = (hz, sec, bite) => Float64Array.from({ length: sec * 44100 }, (_, i) => { const t = i % 17640 / 44100; let v = 0; for (let h = 1; h < 15 && h * hz < 16000; h++) v += Math.sin(TAU * hz * h * t) * h ** -bite; return 0.25 * v * Math.min(1, t / 0.003) * Math.exp(-3 * t); });
+let jump = -99;
+for (const a of T.amps) for (const [low, high] of [[pluck(41.2, 6, 1.5), pluck(165, 1, 1.5)], [pluck(41.2, 6, 3), pluck(82.4, 1, 0.5)], [pluck(82.4, 6, 1.5), pluck(660, 1, 1)]]) {
+  const s = Float64Array.from([...low, ...high]), y = boxed(a.id, mid, s, 44100);
+  for (let i = low.length; i + 2205 <= s.length; i += 2205) { let p = 0, q = 0; for (let k = i; k < i + 2205; k++) { p += s[k] ** 2; q += y[k] ** 2; } if (p > 0.22) jump = Math.max(jump, dB(q, p)); }
+}
+assert(jump < 5, `o amplificador saltou ${jump.toFixed(1)} dB do grave para o agudo`);
+const lean3 = set => { const y = boxed('trio', set, noise.map((v, i) => v + 0.05 * Math.sin(TAU * 100 * i / RATE))); return [at(y, 100), at(y, 1200), at(y, 4800)]; }, flat3 = lean3(mid);       // cada botão mexe no que diz
+{ const [g, m, h] = [[10, 5, 5], [5, 10, 5], [5, 5, 10]].map(lean3), up = (a, i, j) => a[i] / a[j] / (flat3[i] / flat3[j]); assert(up(g, 0, 1) > 2 && up(m, 1, 0) > 1.3 && up(h, 2, 0) > 2, `botões: ${up(g, 0, 1)} ${up(m, 1, 0)} ${up(h, 2, 0)}`); }
+{ const f = [100, 650, 6000], low = Float64Array.from(tone(100), (v, i) => (v + 0.3 * Math.sin(TAU * 650 * i / RATE) + 0.3 * Math.sin(TAU * 6000 * i / RATE)) / 3); for (const [kind, hz, k] of [['low', 300, 0], ['peak', 650, 1], ['high', 2600, 2]]) { const b = new Board(RATE, [], { vol: 0, chain: [{ op: 'eq', kind, hz, db: 12 }] }), y = Float64Array.from(low, v => { b.step(v, false, 0); return b.a; }), r = f.map(v => at(y, v)); assert(r[k] > 2.5 * Math.max(...r.filter((_, i) => i !== k)), `${kind}: ${r}`); } }
+const boxes = [], mine = (g, k) => { const m = amps(T, g, k); boxes.push({ got: g, kept: k === undefined ? '' : JSON.stringify(k), on: m.on, knobs: T.amps.map(a => knobs(m, a.id)) }); return m; };
+assert.deepEqual(mine([]), { on: '', set: {} }, 'de início, o som da gravação'); assert.equal(mine([], { on: 'avo' }).on, '', 'amplificador que ainda não é dela'); assert.equal(mine(['cem'], { on: 'avo', set: { avo: [7, 5, 0], trio: [1, 2], radio: [11, 0, 0], nada: [1, 1, 1] } }).set.avo[0], 7);
+assert.deepEqual(Object.keys(amps(T, ['cem'], { on: 'avo', set: { avo: [7, 5, 0], trio: [1, 2], radio: [11, 0, 0], nada: [1, 1, 1] } }).set), ['avo']); mine([], 7); mine([], { on: 'radio', set: 3 });
+assert.deepEqual(knobs(twist(twist({ on: '', set: {} }, 'avo', 1, 6), 'avo', 0, 99), 'avo'), [10, 6, 5]); assert.equal(amp(T, '', mid), null);
+assert.equal(T.amps.filter(a => a.by === null).length, 1); assert.equal(new Set(T.amps.map(a => a.look.join())).size, T.amps.length);
+
 /* a pedaleira da pessoa */
 const rigs = [], rows = l => l.map(o => o.join(':')).join(' '), got = ['estreia', 'hora', 'trinta', 'cinco-musicas', ...T.vagas.filter(Boolean)];
 const kept = (g, l) => { const r = rig(T, g, l); rigs.push({ got: g, kept: l === undefined ? '' : JSON.stringify(l), out: rows(r) }); return r; };
@@ -74,7 +111,7 @@ assert.equal(rows(four), 'wah:1 brasa:0 grota:1 coro:1', 'uma vez cada, até enc
 assert.equal(rows(put(T, got, four, 'roda')), rows(four), 'cheia'); assert.equal(rows(put(T, got, put(T, got, four, 'brasa'), 'roda')), 'wah:1 grota:1 coro:1 roda:1');
 assert.equal(rows(flip(four, 1)), 'wah:1 brasa:1 grota:1 coro:1'); assert.equal(rows(move(four, 0, 1)), 'brasa:0 wah:1 grota:1 coro:1'); assert.equal(rows(move(four, 3, 1)), rows(four));
 assert.deepEqual([[], [T.vagas[1]], got].map(g => room(T, g)), [1, 2, 4], 'vagas'); assert.equal(rows(kept(['estreia', 'trinta'], [['wah', 1], ['brasa', 1]])), 'wah:1', 'sem vaga para o segundo'); assert.equal(rows(put(T, ['estreia'], [['roda', 1]], 'wah')), 'roda:1');
-const marks = JSON.parse(fs.readFileSync(new URL('../shared/vida.json', import.meta.url))).conquistas.map(m => m.id); for (const v of [...T.vagas, ...T.pedais.map(p => p.by)]) assert(v === null || marks.includes(v), `conquista ${v}`);
+const marks = JSON.parse(fs.readFileSync(new URL('../shared/vida.json', import.meta.url))).conquistas.map(m => m.id); for (const v of [...T.vagas, ...T.pedais.map(p => p.by), ...T.amps.map(a => a.by)]) assert(v === null || marks.includes(v), `conquista ${v}`);
 assert.equal(chains(T, four).length, 3); assert(!free({ by: null, chain: [{ op: 'futuro' }] }, []), 'bloco de um jogo mais novo');
 for (const c of T.prontas) assert(c.chain.length <= T.vagas.length, c.name);
 assert.equal(rows(rig(T, [...got, 'fole', 'grave'], [['fole', 1], ['zabumba', 1], ['wah', 1]], 'teclado')), 'fole:1 wah:1', 'pedal de outro instrumento');
@@ -85,6 +122,6 @@ const demo = riff(44100); let top = 0; for (const v of demo) top = Math.max(top,
 if (process.argv[2]) {
   const s = Array.from({ length: 12000 }, (_, i) => Math.fround(x[i + 23500])), bend = i => Math.sin(i / 700), held = i => i > 500 && i < 11000;
   const run = c => { const b = new Board(RATE, c.map(chain)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; };
-  fs.writeFileSync(process.argv[2], JSON.stringify({ rigs, riff: Object.fromEntries(RIGS.map(k => [k, Array.from(riff(44100, k).filter((_, i) => i % 97 === 0))])), rate: RATE, x: s, cases: [...ids.map(a => [a]), ...T.prontas.map(c => c.chain)].map(c => ({ chain: c, out: run(c) })) }));
+  fs.writeFileSync(process.argv[2], JSON.stringify({ rigs, boxes, amps: T.amps.flatMap(a => [mid, [9, 2, 7]].map(set => ({ id: a.id, set, out: (() => { const b = new Board(RATE, [chain('roda')], amp(T, a.id, set)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; })() }))), riff: Object.fromEntries(RIGS.map(k => [k, Array.from(riff(44100, k).filter((_, i) => i % 97 === 0))])), rate: RATE, x: s, cases: [...ids.map(a => [a]), ...T.prontas.map(c => c.chain)].map(c => ({ chain: c, out: run(c) })) }));
 }
-console.log(`  ok   pedaleira: ${ids.length} pedais só com dados, ${combos.length} combinações a menos de ${worst.toFixed(1)} dB do som sem efeito, pico ${loudest.toFixed(2)}, sem estalo`);
+console.log(`  ok   pedaleira: ${ids.length} pedais só com dados, ${combos.length} combinações a menos de ${worst.toFixed(1)} dB do som sem efeito, pico ${loudest.toFixed(2)}, sem estalo; ${T.amps.length} amplificadores a menos de ${far.toFixed(1)} dB, e do grave para o agudo até ${jump.toFixed(1)} dB`);

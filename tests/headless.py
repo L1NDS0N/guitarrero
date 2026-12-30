@@ -20,6 +20,8 @@ from PIL import Image
 BTN = dict(x=0, square=1, select=2, start=3, up=4, down=5, left=6, right=7, circle=8, triangle=9,
            l1=10, r1=11, l2=12, r2=13)
 
+BOOT = 43                                         # quadros antes do 0: os sons ficaram maiores (#187), e o menu abre este tanto depois do que os roteiros esperam
+
 
 class Var(C.Structure):
     _fields_ = [("key", C.c_char_p), ("value", C.c_char_p)]
@@ -90,7 +92,7 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
             im.resize((w * 5 // 2, h * 4), Image.Resampling.NEAREST).save(Path(out) / f"f{state['frame']:05d}.png")
 
     def batch(data, n):
-        if wav:
+        if wav and state["frame"] >= 0:
             state["pcm"].append(C.string_at(data, n * 4))
         return n
 
@@ -123,7 +125,7 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
     mem, size = lib.retro_get_memory_data(0), 128 * 1024          # Memory Card 1
     if card and Path(card).exists():
         C.memmove(mem, Path(card).read_bytes(), size)
-    for f in range(frames):
+    for f in range(-BOOT, frames):
         state["frame"] = f
         lib.retro_run()
     if card:

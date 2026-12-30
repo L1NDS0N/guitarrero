@@ -66,7 +66,7 @@ public final class Check {
         public void fx(String n, float r, float v) { fx.add(n); }
         boolean night; public void ambience(boolean a) { night = a; } int theme; public void theme(int l) { theme = l; }
         final List<Integer> bar = new ArrayList<>(); public void lever(int way, int semis) { bar.add(way); }
-        List<org.json.JSONArray> chains = new ArrayList<>(), demo; public void pedals(List<org.json.JSONArray> l) { chains = l; } public void hear(List<org.json.JSONArray> l, String p) { demo = l; timbre = p; }
+        List<org.json.JSONArray> chains = new ArrayList<>(), demo; org.json.JSONObject amp, demoAmp; public void pedals(List<org.json.JSONArray> l, org.json.JSONObject a) { chains = l; amp = a; } public void hear(List<org.json.JSONArray> l, org.json.JSONObject a, String p) { demo = l; demoAmp = a; timbre = p; }
         String timbre;
         boolean held; double leaned, bend; public void sway(boolean h, double b) { held = h; bend = b; } public void lean(double b) { leaned = b; }
         boolean wide; public void wide(boolean w) { wide = w; }
@@ -78,6 +78,7 @@ public final class Check {
         public synchronized void peekClose(int turn) { if (turn != 0 && turn != peekTurn) return; peek = null; peeking = false; }
         public synchronized int peekPos() { return peeking ? peekAt + (int) (now - peekT) : peekAt; }
         public void hushNight(boolean on) { hushed = on; }
+        final List<Integer> gestures = new ArrayList<>(); int turned; public void gesture(int k, double len) { gestures.add(k); } public void turn(double part, boolean won) { if (won) turned++; } public void cut() { gestures.add(0); }
     }
 
     /** Um aparelho: tela virtual de largura vw. */
@@ -100,9 +101,11 @@ public final class Check {
             a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
+            a.amps = new Bitmap(ImageIO.read(new File(assets, "../teste/amps.png")));
             a.stomps = new Bitmap(ImageIO.read(new File(assets, "../teste/pedais.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
             a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
+            a.mold = new Bitmap(ImageIO.read(new File(assets, "../teste/moldura.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
@@ -214,6 +217,9 @@ public final class Check {
         final boolean eye = camera; HandCheck.Page page0;
         public boolean camera() { return eye; }
         public Hand.Wire hand(Hand h) { return page0 = new HandCheck.Page(h); }
+        static Eyes.Lens lens; final Eyes.Lens glass = lens; // a câmera do leitor nativo; sem ela, a página
+        public Eyes.Lens lens() { return glass; }
+        byte[] net; public byte[] palms(Hand.Load l) throws IOException { l.at(1, false); return net != null ? net : Files.readAllBytes(new File("web/assets/mao/mao.net").toPath()); }
         final List<JSONObject> said = new ArrayList<>(); boolean web, shut;
         public Talk.Wire wire(Talk t) {
             if (!web) return null;
@@ -1966,8 +1972,8 @@ public final class Check {
                 case "gravar": RecCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
-                case "oficina": { File f = new File(new File(a[3]).getParentFile(), "oficina.json"); OficinaCheck.rules(f); OficinaCheck.paint(f, Files.readAllBytes(new File(assets, "tinta.bin").toPath())); OficinaCheck.screen(); OficinaCheck.stars(); break; }
-                case "pedais": PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); PedalCheck.screen(); break;
+                case "oficina": { File f = new File(new File(a[3]).getParentFile(), "oficina.json"); OficinaCheck.rules(f); OficinaCheck.hands(f); OficinaCheck.paint(f, Files.readAllBytes(new File(assets, "tinta.bin").toPath())); OficinaCheck.screen(); OficinaCheck.decor(); OficinaCheck.stars(); break; }
+                case "pedais": GestoCheck.rules(new File(new File(a[3]).getParentFile(), "gestos-som.json")); PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); PedalCheck.screen(); break;
                 case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
                 case "gerador": TwinCheck.run(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
@@ -1981,9 +1987,10 @@ public final class Check {
                 case "controle": PadsCheck.all(); break;
                 case "botoes": ArrangeCheck.run(new File(new File(a[3]).getParentFile(), "botoes.json")); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "olhar": EyeCheck.run(new File(new File(a[3]).getParentFile(), "olhar.json")); EyeCheck.play(new File(new File(a[3]).getParentFile(), "olhar.imagens")); break;
                 case "feira": FairCheck.run(); break;
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;
-                case "camera": LensCheck.run(new File(new File(a[3]).getParentFile(), "camera.json")); LensCheck.play(); break;
+                case "camera": LensCheck.run(new File(new File(a[3]).getParentFile(), "camera.json")); LensCheck.play(); LensCheck.plans(); break;
                 case "slide": assets = new File(assets.getParentFile(), "assets"); GlideCheck.run(); break;
                 case "opcoes": OptionsCheck.all(); break;
                 case "manobras": MovesCheck.run(new File(new File(a[3]).getParentFile(), "manobras.json")); MovesCheck.screens(); break;

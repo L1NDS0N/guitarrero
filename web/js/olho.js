@@ -5,6 +5,10 @@ const PALM = 0.35, NEW = 0.3, SURE = 0.5;                    // confiança para 
 const REACH = 2.6, RISE = -0.5, GRIP = 2, LIFT = -0.1;      // o quadrado da mão a partir da palma e, depois, dos próprios pontos: tamanho e quanto sobe
 const BASE = [0, 1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18];     // pontos que não balançam com os dedos
 
+const CALM = 1000, OFTEN = 250, LONG = 4000, SELDOM = 700;   // ms sem mão até a busca, que é cara, ficar mais espaçada, e de quanto em quanto; depois de mais tempo, mais ainda
+/** Vale procurar a mão nesta imagem, de t? seen: a última vez que se viu a mão; tried: a última busca. */
+export const search = (t, seen, tried) => t - seen <= CALM || t - tried >= (t - seen > LONG ? SELDOM : OFTEN);
+
 const nets = new WeakMap();
 function unpack(file) {
   if (nets.has(file)) return nets.get(file);
@@ -107,10 +111,10 @@ export class Olho {
     const w = x1 - x0, h = y1 - y0, x = (x0 + x1) / 2, y = (y0 + y1) / 2 + LIFT * h;
     return { x: x * c - y * s, y: x * s + y * c, size: Math.max(w, h) * GRIP, angle };
   }
-  /** A mão desta faixa: 21 pontos de 0 a 1, ou null. */
-  see(from, to, other) {
+  /** A mão desta faixa: 21 pontos de 0 a 1, ou null. go: pode procurá-la, se não está onde estava. */
+  see(from, to, other, go = true) {
     let p = this.box && this.points(this.box), box = null;
-    if (!p && (box = this.find(from, to, other))) p = this.points(box, NEW);
+    if (!p && go && (box = this.find(from, to, other))) p = this.points(box, NEW);
     this.box = p ? this.#around(p) : null;
     return p && p.map(([x, y]) => [x / this.w, y / this.h]);
   }

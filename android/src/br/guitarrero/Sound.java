@@ -4,7 +4,7 @@ import java.io.File;
 import java.io.IOException;
 
 /** Som visto pelo jogo; DeviceSound é o do aparelho, e os testes usam um relógio de mentira. */
-interface Sound {
+interface Sound extends Gesto.Out {
     /** silence: ms calados antes da música, que o arquivo não tem. own: a faixa do instrumento, para somar por cima, ou null. */
     void load(String asset, File file, int silence, Lift own) throws IOException;
     void start(int ms);
@@ -20,9 +20,13 @@ interface Sound {
     /** O volume da música do menu, de 0, desligada, a 3; ela toca junto com a noite. */
     void theme(int level);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
-    default void pedals(java.util.List<org.json.JSONArray> chains) { }      // os pedais ligados (Pedal), para a faixa do instrumento
+    default void pedals(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp) { }      // os pedais ligados e o amplificador (Pedal), para a faixa do instrumento
     default void sway(boolean held, double bend) { }                        // a nota longa na mão e o balanço
-    default void hear(java.util.List<org.json.JSONArray> chains, String part) { }        // prévia da pedaleira, em repetição; null cala
+    default boolean gesturing() { return false; }                           // há faixa separada para o gesto mexer (Gesto)
+    @Override default void gesture(int kind, double len) { }
+    @Override default void turn(double part, boolean won) { }
+    @Override default void cut() { }
+    default void hear(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp, String part) { }        // prévia da pedaleira, em repetição; null cala
     default void lean(double bend) { }                                      // o balanço da prévia; ela se cala sozinha se isto parar de chegar
     // A prévia do menu (Preview): um tocador à parte, direto do arquivo, que não passa pelo relógio da partida. turn: a vez; quem abre atrasado se joga fora
     default void peekOpen(int turn, String asset, File file) throws IOException { }

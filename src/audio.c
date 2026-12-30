@@ -221,10 +221,13 @@ static void voice(int ch, int id, int pitch, int vl, int vr) {
 void sfx_miss(void) {
 	if (miss_gap > 0)
 		return;
-	int pitch = sfx_pitch[SFX_MISS] * (3350 + (int) (rnd() % 1800)) >> 12;
+	static int who;                            // um dos três gritos, nunca o de antes; metade das vezes, num filtro de voz (igual a scream em web/js/sound.js)
+	who = (who + 1 + rnd() % 2) % 3;
+	int cry   = SFX_MISS + who * CRY_VOICES + (rnd() % 2 ? 1 + rnd() % (CRY_VOICES - 1) : 0);
+	printf("[VAIA] %d\n", cry - SFX_MISS);
+	int pitch = sfx_pitch[cry] * (3350 + (int) (rnd() % 1800)) >> 12;
 	int pan   = rnd() % 0x1800;
-	static int other;                          // os dois gritos se revezam
-	voice(V_MISS + miss_voice, (other ^= 1) ? SFX_MISS : SFX_MISS2, pitch, (0x3600 - pan) * 4 / 5, (0x1e00 + pan) * 4 / 5);
+	voice(V_MISS + miss_voice, cry, pitch, (0x3600 - pan) * 4 / 5, (0x1e00 + pan) * 4 / 5);
 	off_timer[miss_voice] = 50 + rnd() % 25;
 	miss_voice = (miss_voice + 1) & 3;
 	miss_gap = 20;
@@ -244,13 +247,12 @@ void sfx_play(int id) {
 }
 
 void sfx_go(int on) {
-	if (on) voice(V_GO, SFX_GO, sfx_pitch[SFX_GO], 0x3a00, 0x3a00);
+	if (on) voice(V_GO, SFX_TACA, sfx_pitch[SFX_TACA], 0x3a00, 0x3a00);
 	else    SpuSetKey(0, 1 << V_GO);
 }
 
 void sfx_star(void) {
-	sfx_play(SFX_STARPOWER);
-	sfx_go(1);
+	voice(V_SP, SFX_BLUE, sfx_pitch[SFX_BLUE], 0x3a00, 0x3a00);
 }
 
 void sfx_ambience(int on) {

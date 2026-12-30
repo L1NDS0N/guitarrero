@@ -10,18 +10,19 @@ import java.util.Map;
  *  O que liga e desliga está em Game.OPTIONS; ajuste novo que não estiver num assunto daqui aparece em Tela. */
 final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
-        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins", "sample"},
+        {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins", "sample", "rever"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "theme", "cry", "clicks", "buzz", "hum", "wide", "pedals"},
         {"Salas e voz", "rival", "vroom", "tuner", "take", "memes", "memeOut"},
-        {"Controle", "botoes", "pads", "moves", "shake", "lean", "hand", "skins", "rever"},
+        {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "eye", "skins"},
         {"Aparelho", "graficos", "place", "cam", "silent", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"arrow", "Notas com seta", "Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades."},
-        {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
+        {"rever", "Rever a apresentação", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
         {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
         {"theme", "Música do menu", "A viola e o violão que tocam no menu. Na partida eles se calam."},
         {"clicks", "Sons do menu", "Um toque de corda ao passar, abrir, voltar e trocar um ajuste. Na partida, nenhum."},
+        {"cam", "Câmera do quintal", "Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
         {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
         {"skins", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."},
@@ -31,6 +32,7 @@ final class OptionsScreen {
         {"lean", "Inclinar ondula a nota", "O quanto o celular inclina até a nota longa ondular. Solta: um tantinho já basta. Firme: bastante."},
         {"rival", "Tela da outra pessoa", "A esteira de quem toca com você: pequena no canto, do lado da sua, ou nenhuma."},
         {"hand", "Tocar com gestos", "Na frente da câmera, sem encostar na tela: com a pinça dos dedos ou com letras de Libras."},
+        {"eye", "Câmera dos gestos", "Fps, resolução e tamanho da câmera, e a velocidade da leitura medida neste aparelho."},
         {"graficos", "Gráficos", "O quanto o jogo capricha no desenho. Mais leve, ele corre melhor em celular fraco."},
         {"cloud", "Guardar meu progresso", "Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha."},
         {"bells", "Avisos", "O que o jogo avisa com ele fechado, e a que horas. No máximo um por dia."},
@@ -38,7 +40,7 @@ final class OptionsScreen {
         {"about", "Sobre e atualização", "A versão que você tem, se há uma nova, e de quem é o jogo."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
     private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
-    private static final List<String> LATE = Arrays.asList("split", "slide", "tie", "moon", "arrow"), QUIET = Arrays.asList("theme", "clicks", "rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
+    private static final List<String> LATE = Arrays.asList("gest", "split", "slide", "tie", "moon", "arrow"), QUIET = Arrays.asList("theme", "clicks", "rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
     // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha opcoes.webp (tools/opcoes_art.py)
     static final List<String> PICTURES = Arrays.asList("split", "arrow", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
     private static final int RAIL = 0, LIST = 1, BIG = 2;   // onde está o controle: os assuntos, a lista ou o botão grande
@@ -77,12 +79,14 @@ final class OptionsScreen {
             case "theme": o.flips = true; o.now = Game.LOUD[g.theme]; o.on = g.theme > 0; o.verb = "Trocar"; o.go = g::nextTheme; break;
             case "clicks": o.flips = true; o.now = Clicks.LEVELS[g.clicks.level]; o.on = g.clicks.level > 0; o.verb = "Trocar"; o.go = g::nextClicks; break;
             case "place": o.flips = true; o.now = Yard.PLACES[g.yard.place] + (g.yard.waiting() ? ", baixando" : ""); o.on = true; o.verb = "Trocar"; o.go = g::nextPlace; break;
+            case "cam": o.flips = true; o.now = Lens.CAMS[g.cam]; o.on = g.cam > 0; o.verb = "Trocar"; o.go = g::nextCam; break;
             case "rival": o.flips = true; o.now = Rival.NAMES[g.view()]; o.on = g.view() != Rival.OFF; o.verb = "Trocar"; o.go = g::nextView; break;
             case "graficos": o.flips = o.on = true; o.now = g.graphics() < 0 ? "Automático" : Game.GRAPHICS[g.graphics()][0]; o.verb = "Trocar"; o.go = g::nextGraphics;
                 o.help = g.graphics() < 0 ? "O jogo escolhe conforme o aparelho. Agora: " + Game.GRAPHICS[g.host.detail()][0] + "." : Game.GRAPHICS[g.graphics()][1] + "."; break;
             case "about": o.go = g::aboutFromPanel; break;
             case "bells": o.go = g.bells::open; break;
             case "hand": o.on = g.hand.on; o.now = !o.on ? "Desligado" : g.hand.signs ? "Libras" : "Pinça"; o.go = g::aimHand; break;
+            case "eye": o.go = g.eye::open; break;
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::toCloud; break;
             default: o.go = g.space::open;
         }
@@ -100,6 +104,7 @@ final class OptionsScreen {
             case "rever": case "space": case "bells": case "pedals": case "skins": case "about": case "theme": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;
+            case "eye": return g.hand.able;                 // também na pausa: é na música que se vê o que serve
             case "cloud": return g.fromMenu() && g.cloud != null;
             default: return true;
         }

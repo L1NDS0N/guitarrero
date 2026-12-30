@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LC_ALL=C.UTF-8
-B=build/android; OUT=dist/guitarrero.apk; MAX=4000000; MIN=28        # Android 9: decisão do dono (#180)
+B=build/android; OUT=dist/guitarrero.apk; MAX=8000000; MIN=28        # Android 9: decisão do dono (#180)
 VERSION=${VERSION:-$(git describe --tags --always 2>/dev/null || echo dev)}
 rm -rf "$B/classes" "$B/dex" "$B/res" "$B/gen"; mkdir -p "$B"/{classes,stubs,dex,res/drawable-nodpi,gen} dist
 
@@ -44,8 +44,8 @@ classes=$(find "$B/classes" -name '*.class')
 java -cp "$R8" com.android.tools.r8.D8 --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --output "$B/dex" $classes; before=$(stat -c %s "$B/dex/classes.dex")
 java -cp "$R8" com.android.tools.r8.R8 --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --pg-conf android/r8.pro --pg-map-output "$B/mapping.txt" --output "$B/dex" $classes
 echo "código: $before bytes, encolhido para $(stat -c %s "$B/dex/classes.dex")"
-# O separador nativo (tools/build_nativo.sh) vai pronto, uma biblioteca por processador; o Android tira do APK a dele, ao instalar
-python3 - "$B/base.apk" "$B/dex/classes.dex" android/nativo/lib/*/libouvido.so <<'PY'
+# O separador e o leitor de mãos nativos (tools/build_nativo.sh) vão prontos, uma biblioteca por processador; o Android tira do APK a dele, ao instalar
+python3 - "$B/base.apk" "$B/dex/classes.dex" android/nativo/lib/*/*.so <<'PY'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], 'a', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     z.write(sys.argv[2], 'classes.dex')
@@ -65,4 +65,4 @@ rm -f "$OUT.idsig"
 apksigner verify --min-sdk-version $MIN "$OUT"
 size=$(stat -c %s "$OUT")
 echo "$OUT: $size bytes, versão $VERSION"
-[ "$size" -lt $MAX ] || { echo "ERRO: passou de 4 MB"; exit 1; }
+[ "$size" -lt $MAX ] || { echo "ERRO: passou de 8 MB"; exit 1; }

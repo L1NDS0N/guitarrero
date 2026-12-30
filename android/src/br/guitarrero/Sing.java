@@ -102,6 +102,14 @@ final class Sing {
         play.replay(t, out, 0);
     }
     double heard() { return heard; }
+    /** Cantoria: ninguém julga. Cada trecho acende com a hora, e a partida só anda. */
+    synchronized void guide(double now, Rules play) {
+        for (int k = i; k < notes.length && notes[k].ms < now; k++) { Bit n = notes[k]; n.lit.clear(); n.lit.add(new double[] {n.ms, Math.min(n.end, now)}); }
+        while (i < notes.length && notes[i].end <= now) i++;
+        long t = (long) Math.floor(now);
+        out.n = 0; out.add(t); out.add(-1); out.add(0);
+        play.replay(t, out, 0);
+    }
     /** Canta sozinho, na nota: o robô. */
     synchronized void robot(double now) {
         for (double ms = Math.max(heard + 10, now - 200); ms <= now; ms += 10) {

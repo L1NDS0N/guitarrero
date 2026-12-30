@@ -24,6 +24,20 @@ final class OficinaCheck {
             f.join(t, words(s.getJSONArray("join")));
             same(k, "pôs", want.getBoolean("ok"), f.put(t, got, s.getInt("lane"), s.isNull("seal") ? null : s.getString("seal"), s.isNull("style") ? null : s.getString("style"), s.getBoolean("all")));
             if (s.has("plain")) f.plain(s.getInt("plain"));
+            String key = s.getString("key"), beast = s.getString("beast"), did = "null";
+            JSONArray at = s.getJSONArray("at");
+            int i = s.getInt("i"), kind = s.getInt("kind"), x = at.getInt(0), y = at.getInt(1), size = at.getInt(2), turn = at.getInt(3);
+            if (kind < 2) did = "" + f.glue(t, got, key, beast, x, y, size, turn);
+            else if (kind == 2) f.shift(key, i, x, y, size, turn);
+            else if (kind == 3) f.peel(key, i);
+            else if (kind == 4) f.lift(key, i);
+            else did = "" + f.coat(t, got, key, s.getString("coat"));
+            same(k, "adesivo", s.get("did").toString(), did);
+            same(k, "soltos", s.getInt("loose"), f.loose(t, got, beast));
+            Oficina.Coat look = f.dressed(t, got, key, "neon", "lacrau");
+            StringBuilder now = new StringBuilder();
+            if (look != null) { now.append(look.style); for (Oficina.Sticker a : look.list) now.append(' ').append(a.beast).append(',').append(a.x).append(',').append(a.y).append(',').append(a.size).append(',').append(a.turn); }
+            same(k, "cara", s.getString("look"), now.toString());
             for (int r = 0; r < 4; r++) same(k, "repetidas", want.getJSONArray("spare").getInt(r), f.spare(t, r));
             for (int l = 0; l < Oficina.LANES; l++) { String[] u = f.worn(t, got, l); same(k, "botão " + l, want.getJSONArray("worn").getString(l), u == null ? "" : u[0] + "+" + u[1]); }
             same(k, "guardado", s.getString("state"), f.toString());
@@ -32,6 +46,28 @@ final class OficinaCheck {
         for (String bad : new String[] {"lixo", "{}", "{\"v\":1,\"seed\":1,\"n\":-1,\"dry\":0,\"day\":0,\"run\":0,\"tem\":[],\"use\":[0,0,0,0,0,0]}"}) same(0, "estragado", new Oficina(4).toString(), Oficina.read(bad, 4).toString());
         System.out.println("  ok   oficina: " + steps.length() + " passos iguais à web");
     }
+    /** Os dedos no adesivo. */
+    static void hands(File script) throws Exception {
+        Oficina.Table t = new Oficina.Table(text("shared/oficina.json"));
+        JSONArray all = new JSONObject(text(script.getPath())).getJSONArray("hands");
+        for (int k = 0; k < all.length(); k++) {
+            JSONObject o = all.getJSONObject(k);
+            Pintor.Box p = o.getString("kind").equals("p") ? Pintor.PEDAL : Pintor.CABINET;
+            List<Oficina.Sticker> l = new ArrayList<>(); List<Oficina.Piece> b = new ArrayList<>();
+            for (int i = 0; i < o.getJSONArray("l").length(); i++) { JSONArray a = o.getJSONArray("l").getJSONArray(i); l.add(new Oficina.Sticker(a.getString(0), a.getInt(1), a.getInt(2), a.getInt(3), a.getInt(4))); b.add(t.piece("s." + a.getString(0))); }
+            int i = o.getInt("i");
+            same(k, "cabe", o.getInt("fit"), Cola.fit(p, b.get(i)));
+            double[][] at = {{o.getJSONArray("at").getDouble(0), o.getJSONArray("at").getDouble(1)}};
+            same(k, "tocado", o.getInt("hit"), Cola.hit(p, b, l, o.getInt("now"), at[0][0], at[0][1]));
+            int[] d = new Cola.Grip(p, l.get(i), points(o.getJSONArray("from")), o.getBoolean("pull")).drag(points(o.getJSONArray("to")));
+            Oficina.Sticker n = new Oficina.Sticker("boi", d[0], d[1], d[2], d[3]);
+            same(k, "arrasto", o.getJSONArray("drag").toString(), "[" + n.x + "," + n.y + "," + n.size + "," + n.turn + "]");
+            double[][] q = Cola.corners(p, b.get(i), l.get(i));
+            for (int c = 0; c < 8; c++) if (Math.abs(q[c / 2][c % 2] - Double.parseDouble(o.getJSONArray("corner").getString(c))) > 0.002) throw new AssertionError(k + ": canto " + c);
+        }
+        System.out.println("  ok   oficina: " + all.length() + " gestos no adesivo iguais à web");
+    }
+    private static double[][] points(JSONArray a) throws Exception { double[][] d = new double[a.length()][]; for (int i = 0; i < d.length; i++) d[i] = new double[] {a.getJSONArray(i).getDouble(0), a.getJSONArray(i).getDouble(1)}; return d; }
     /** O motor convertido dá os mesmos pontos que o da web. */
     static void paint(File script, byte[] data) throws Exception {
         JSONObject o = new JSONObject(text(script.getPath()));
@@ -48,6 +84,14 @@ final class OficinaCheck {
                 Pintor.Pic[] f = p.faces(i, Pintor.LANES[i % 7]), all = {f[0], f[1], p.wave(t.all.get(i).wave, Pintor.LANES[i % 7]), p.chip(64, i, 0, 0)};
                 if (round > 0) ms += System.nanoTime() - at;
                 for (int k = 0; k < 4; k++) same(i, "pintura " + k, o.getJSONArray("paints").getJSONArray(i).getString(k), sum(all[k]));
+            }
+            JSONArray whole = o.getJSONArray("wholes");
+            Oficina.Piece z = new Oficina.Piece(); z.w = o.getInt("w"); z.h = o.getInt("h");
+            byte[] planes = Pintor.relief(px, o.getInt("wide"), z.w, z.h);
+            for (int i = 0; i < whole.length(); i++) {
+                JSONArray k = whole.getJSONArray(i);
+                Pintor.Pic q = p.piece(k.getString(0).equals("p") ? Pintor.PEDAL : Pintor.CABINET, k.getInt(1), java.util.Arrays.asList(new Oficina.Sticker("x", 0, 10, 90, 0), new Oficina.Sticker("x", 60, -70, 45, 30)), java.util.Arrays.asList(z, z), java.util.Arrays.asList(planes, planes), 0.7);
+                same(i, "peça inteira", k.getString(4), sum(q));
             }
             p.close();
             if (Tinta.M != null) throw new AssertionError("oficina: a memória do motor ficou presa");
@@ -98,6 +142,60 @@ final class OficinaCheck {
         }
         System.out.println("  ok   oficina: a tela, a esteira e a falta de internet, deitado e em pé");
     }
+    /** Enfeitar: cola, arrasta, gira com dois dedos, descola; a pedaleira mostra a peça pintada, e sem internet, a de fábrica. */
+    static void decor() throws Exception {
+        for (float[] v : new float[][] {{640, 360}, {800, 360}, {360, 740}}) {
+            boolean up = v[1] > v[0];
+            java.util.Map<String, String> prefs = new java.util.concurrent.ConcurrentHashMap<>();
+            if (up) prefs.put("up", "1");
+            Check.high = v[1];
+            try {
+                int before = Check.Phone.fetched;
+                Check.Phone p = new Check.Phone(v[0], prefs, null, true);
+                final Oficina o = p.g.skins.mine;
+                if (up) { p.g.go(Game.Screen.OPTIONS); p.step(16); } else Check.openOptions(p);
+                Check.option(p, "pedals"); p.step(16);
+                must(Check.Phone.fetched == before, "quem não enfeita não baixa nada");
+                p.g.skins.join(java.util.Arrays.asList("a.lacrau", "a.zebu", "a.aranha", "e.vhs", "s.tatu")); o.many.set(o.tem.indexOf("a.zebu"), 2);
+                p.shot("adesivos-pedaleira-antes-" + (int) v[0]);
+                PedalCheck.press(p, "Enfeitar"); must(p.g.screen == Game.Screen.DECOR, "abrir: " + p.g.screen); p.shot("adesivos-fabrica-" + (int) v[0]);
+                find(p, "Tatu"); must(o.cola.isEmpty(), "o selo não vale de adesivo");
+                PedalCheck.press(p, "<"); PedalCheck.press(p, ">");
+                p.g.decor.open("p.roda"); p.step(16);
+                piece(p, "Boi"); piece(p, "Boi"); piece(p, "Zebu"); piece(p, "Zebu"); piece(p, "Lacrau");
+                must(o.cola.get("p.roda").list.size() == 3 && o.loose(p.g.skins.table, p.g.person.prize.got, "lacrau") == 1, "três, e só três");
+                PedalCheck.press(p, "Descolar"); must(o.cola.get("p.roda").list.size() == 2, "descolar"); piece(p, "Lacrau");
+                float[] r = p.g.decor.where();              // a peça na tela: x, y e tamanho de um ponto da folha
+                Oficina.Sticker a = last(o), b;
+                float x = r[0] + (126 + a.x * 0.864f) * r[2], y = r[1] + (239 - a.y * 0.864f) * r[2];
+                finger(p, 1, x, y, 0); for (int i = 1; i <= 8; i++) { finger(p, 1, x + i * 5 * r[2], y - i * 10 * r[2], 1); p.step(16); } finger(p, 1, x, y, 2);
+                b = last(o); must(Math.abs(b.x - a.x - 46) < 4 && Math.abs(b.y - a.y - 93) < 4 && b.size == a.size, "arrastar: " + a.x + "," + a.y + " -> " + b.x + "," + b.y);
+                x += 40 * r[2]; y -= 80 * r[2];
+                finger(p, 1, x - 20 * r[2], y, 0); finger(p, 2, x + 20 * r[2], y, 0); for (int i = 1; i <= 6; i++) { finger(p, 1, x - 20 * r[2], y - i * 5 * r[2], 1); finger(p, 2, x + 20 * r[2], y + i * 5 * r[2], 1); p.step(16); } finger(p, 1, x, y, 2); finger(p, 2, x, y, 2);
+                a = last(o); must(a.turn > 50 && a.turn < 62 && a.size > b.size * 1.6 && Math.abs(a.x - b.x) < 6, "dois dedos: " + a.turn + " " + a.size + " " + a.x);
+                PedalCheck.press(p, "Girar"); PedalCheck.press(p, "-"); b = last(o); must(b.turn == a.turn + 15 && b.size == a.size - 6, "botões");
+                tab(p, "Estilos"); find(p, "VHS"); must(o.cola.get("p.roda").style.equals("vhs") && prefs.get("oficina").contains("\"cola\":{\"p.roda\":[\"vhs\",[[\"boi\""), "guardado: " + prefs.get("oficina"));
+                still(p); p.shot("adesivos-estilos-" + (int) v[0]); tab(p, "Adesivos"); still(p); p.shot("adesivos-" + (int) v[0]);
+                PedalCheck.press(p, "Fechar"); must(p.g.screen == Game.Screen.PEDALS, "voltar"); still(p); p.shot("adesivos-pedaleira-" + (int) v[0]);
+                must(p.g.decor.look("p.roda") != null && p.g.a.kit != null, "o pedal pintado");
+                // o amplificador, e de volta ao de fábrica
+                PedalCheck.press(p, "Amplificador"); PedalCheck.press(p, "Enfeitar", 1);
+                piece(p, "Zebu"); tab(p, "Estilos"); find(p, "VHS"); still(p); p.shot("adesivos-amp-" + (int) v[0]);
+                PedalCheck.press(p, "Fechar"); still(p); p.shot("adesivos-amp-pedaleira-" + (int) v[0]);
+                p.g.decor.open("c.radio"); p.step(16); PedalCheck.press(p, "De fábrica"); must(o.cola.size() == 1 && o.loose(p.g.skins.table, p.g.person.prize.got, "zebu") == 1, "voltaram para a coleção");
+                Check.Phone.cut = true;
+                Check.Phone q = new Check.Phone(v[0], prefs, null, true);
+                q.g.rack.open(); for (int i = 0; i < 30; i++) { q.step(16); Thread.sleep(10); }
+                must(q.g.a.kit == null, "sem internet, o de fábrica"); Check.Phone.cut = false;
+                q.g.decor.open("p.roda"); for (int i = 0; i < 600 && q.g.a.kit == null; i++) { q.step(16); Thread.sleep(10); } must(q.g.a.kit != null, "voltou a internet");
+            } finally { Check.high = 360; Check.Phone.cut = false; }
+        }
+        System.out.println("  ok   oficina: adesivos com um dedo e com dois, na pedaleira e no amplificador; sem internet, o de fábrica");
+    }
+    private static Oficina.Sticker last(Oficina o) { List<Oficina.Sticker> l = o.cola.get("p.roda").list; return l.get(l.size() - 1); }
+    private static void finger(Check.Phone p, int id, float x, float y, int kind) { p.g.touch(id, x * p.g.zoom, (y + p.g.lift) * p.g.zoom, kind); }
+    private static void find(Check.Phone p, String name) throws Exception { for (int i = 0; i < 9 && !p.g.skins.where.containsKey(name); i++) PedalCheck.press(p, ">"); piece(p, name); }
+    private static void still(Check.Phone p) throws Exception { for (int i = 0; i < 260; i++) { p.step(16); Thread.sleep(10); } }
     /** Mais estrelas com menos pontos: contam uma vez só, e ficam no recorde. Sem acertar nada, nada. */
     static void stars() throws Exception {
         java.util.Map<String, String> prefs = new java.util.concurrent.ConcurrentHashMap<>();

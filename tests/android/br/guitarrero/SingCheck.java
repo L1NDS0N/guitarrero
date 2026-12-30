@@ -164,9 +164,20 @@ final class SingCheck {
                 go(p, e, mute, 5000); p.g.pause(); must(e.to == null && p.g.screen == Game.Screen.PAUSE, "em segundo plano o microfone ficou aberto");
                 p.g.key(Game.Key.START); p.step(16); p.until(() -> { if (e.to != null) e.to.block(new float[441], 441, 44100); p.step(1); return p.g.screen == Game.Screen.PLAY; }, 16, "voltar calado");
                 go(p, e, mute, 60000); for (int i = 0; i < 100; i++) p.step(16); must(p.g.screen == Game.Screen.END && p.g.rules.failed() && p.g.rules.hits == 0, "calado: " + p.g.screen + " " + p.g.rules.hits);
+                // Cantoria: a letra e as faixas, sem microfone, placar nem recorde; cantando de novo, continua assim
+                int opened = e.opened; Map<String, String> kept = new HashMap<>(prefs); p.g.lyricsOn = false;
+                card(p); Check.on(p, "Só karaokê"); p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "começar a Cantoria");
+                go(p, e, mute, 9000); p.shot("cantoria-" + (int) vw);
+                must(p.g.rules.hits + p.g.rules.misses == 0 && !p.g.rules.failed() && p.g.rules.rock == 500 && p.g.rules.score == 0 && !p.g.board.lyrics.isEmpty(), "Cantoria: " + p.g.rules.hits + " " + p.g.rules.misses + " " + p.g.rules.rock + ", letra " + p.g.board.lyrics.size());
+                p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.PAUSE, "pausar a Cantoria"); p.shot("cantoria-pausa-" + (int) vw); p.g.key(Game.Key.START); p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "voltar à Cantoria");
+                go(p, e, mute, 200000); for (int i = 0; i < 200 && p.g.screen != Game.Screen.END; i++) p.step(16); for (int i = 0; i < 60; i++) p.step(16);
+                must(p.g.screen == Game.Screen.END, "fim da Cantoria: " + p.g.screen); p.shot("cantoria-fim-" + (int) vw);
+                Check.on(p, "Cantar de novo"); p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "Cantoria de novo"); must(p.g.rules.free, "de novo, com placar");
+                kept.put("song", prefs.get("song")); if (prefs.get("song") == null) kept.remove("song");
+                must(e.opened == opened && kept.equals(prefs), "a Cantoria abriu o microfone ou guardou algo: " + prefs.keySet()); p.g.lyricsOn = true;
                 // Tocar depois é tocar: esteira, som de erro e microfone fechado
-                int opened = e.opened; p.g.open(SONG, 1, 4, 0); p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "tocar"); for (int i = 0; i < 300; i++) p.step(16);
-                must(e.opened == opened && !p.g.singing() && p.g.rules.lanes == 4 && p.snd.fx.contains("miss"), "tocar depois de cantar");
+                p.g.open(SONG, 1, 4, 0); p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "tocar"); for (int i = 0; i < 300; i++) p.step(16);
+                must(e.opened == opened && !p.g.singing() && !p.g.rules.free && p.g.rules.lanes == 4 && p.snd.fx.contains("miss"), "tocar depois de cantar");
             }
             // Com o celular em pé: a ficha cabe, e as faixas ficam embaixo da letra
             for (float vh : new float[] {978, 700}) {
@@ -178,6 +189,7 @@ final class SingCheck {
                 p.until(() -> { if (e.to != null) e.to.block(new float[441], 441, 44100); p.step(1); return p.g.screen == Game.Screen.PLAY && p.snd.on; }, 16, "começar em pé");
                 go(p, e, new Singer(p.g.chart.melody, 180), 9000); p.shot("cantar-em-pe-" + (int) vh);
                 must(p.g.rules.hits > 15 && p.g.rules.lanes == 2, "cantando em pé: " + p.g.rules.hits);
+                p.g.toSongs(); p.g.canto.open(); p.step(16); Check.on(p, "Só karaokê"); p.until(() -> p.g.screen == Game.Screen.PLAY && p.snd.on, 16, "Cantoria em pé"); go(p, e, new Singer(p.g.chart.melody, 180), 9000); p.shot("cantoria-em-pe-" + (int) vh);
             }
             // Sem microfone, sem botão
             Check.Phone q = phone(800, null, new HashMap<>()); must(q.g.canto == null, "sem microfone"); q.g.toSongs(); q.step(16); Check.cards(q); must(!Check.has(q, "Cantar"), "botão sem microfone");

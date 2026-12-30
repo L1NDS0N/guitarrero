@@ -155,7 +155,7 @@ export class Botoes {
     const tabs = el('div', 'opcoes', ...[['estilos', `Estilos: ${num('e.')}`], ['selos', `Selos: ${num('s.')}`], ['sorteio', 'Sorteios']].map(([k, t]) => { const b = button(t, () => { this.#tab = k; this.#draw(`[data-of="${k}"]`); }); b.dataset.of = k; b.setAttribute('aria-pressed', k === this.#tab); return b; }));
     const h = el('h2', '', 'Meus botões'), done = button('Pronto', () => this.#box.close(), 'principal'), shelf = el('section', 'estante-of', this.#tab === 'sorteio' ? this.#luck() : this.#shelf(this.#tab === 'estilos' ? 'e.' : 's.')), said = el('p', 'dito', this.#said || `${COLORS[this.#lane][0].toUpperCase()}${COLORS[this.#lane].slice(1)}: ${this.#name(u)}.`);
     h.id = 'botoes-titulo'; done.id = 'fechar-botoes'; said.setAttribute('role', 'status');
-    this.#box.replaceChildren(el('header', '', h, done), el('section', 'bancada', row, said, el('div', 'opcoes', whole, back, all)), el('section', 'gaveta', tabs, shelf));
+    this.#box.replaceChildren(el('header', '', h, done), el('section', 'bancada', row, said, el('div', 'opcoes', whole), el('div', 'botoes', back, all)), el('section', 'gaveta', tabs, shelf));
     shelf.scrollTop = top; this.#row_();
     if (focus) (this.#box.querySelector(`${focus}:not(:disabled)`) ?? this.#box.querySelector('[data-cor][aria-pressed=true]'))?.focus({ preventScroll: true });
   }

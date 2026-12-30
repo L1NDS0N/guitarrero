@@ -17,6 +17,8 @@ interface Sound {
     void fx(String name, float rate, float vol);            // os do erro, miss e snap, têm volume próprio (Cries); miss com vol 0, sem o grito
     void lever(int way, int semis);                         // alavanca da guitarra (luas do toque): 1, o tom desce; 2, volta; 3, a lua escapou, e ela se cala. semis: do mi até o acorde da hora
     void ambience(boolean on);
+    /** O volume da música do menu, de 0, desligada, a 3; ela toca junto com a noite. */
+    void theme(int level);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
     default void pedals(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp) { }      // os pedais ligados e o amplificador (Pedal), para a faixa do instrumento
     default void sway(boolean held, double bend) { }                        // a nota longa na mão e o balanço

@@ -74,13 +74,15 @@ final class TagsCheck {
         p.g.key(Game.Key.BACK); p.step(16);
         for (Library.Song s : p.g.lib.songs) if (s.title.equals("Com capa")) p.g.song = s;
         p.g.key(Game.Key.UP); p.g.key(Game.Key.UP); p.g.key(Game.Key.UP); p.step(16); p.g.toMenu(); p.step(16);
-        Check.must(p.g.a.cover == null, "no menu, a turma");
-        Check.plank(p, 0);
-        p.until(() -> p.g.a.cover != null, 16, "capa da música");
+        Library.Song with = p.g.song, none = null;
+        for (Library.Song s : p.g.lib.songs) if (s.title.equals("Música 0")) none = s;
+        final Library.Song plain = none;
+        Check.song(p, "Com capa");
+        p.until(() -> p.g.steps.cover(with) != null, 16, "capa da música");
         p.step(16); p.shot("capa");
-        for (Library.Song s : p.g.lib.songs) if (s.title.equals("Música 0")) p.g.song = s;
-        p.step(16); p.step(16);
-        Check.must(p.g.a.cover == null, "música sem capa mostra a turma");
+        p.g.key(Game.Key.BACK); p.step(16); p.shot("capa-fileira");
+        for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
+        Check.must(p.g.steps.cover(plain) == null, "música sem capa fica com o rosto");
         System.out.println("  ok   etiquetas: " + f.length() + " arquivos e " + g.length() + " listas iguais à web; por artista, por gênero e sem organizar");
     }
 }

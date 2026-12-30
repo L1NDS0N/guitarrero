@@ -122,7 +122,8 @@ final class IntroCheck {
         p.step(16); Check.plank(p, 0); p.step(16); p.shot("intro-convite");
         for (int i = 0; i < 12 && p.g.screen == Game.Screen.SONGS; i++) { p.g.key(Game.Key.UP); p.step(16); }
         p.g.lib.songs.subList(1, p.g.lib.songs.size()).clear(); p.step(16); p.shot("intro-convite-grande");      // como no APK, com uma música só
-        p.tap(x + 173, 87 + 33 + 90);
+        for (int i = 0; i < 60; i++) p.step(16);
+        Check.on(p, Steps.INVITE);
         must(p.g.intro.page.equals("musica"), "o convite da lista: " + p.g.screen);
         p.g.key(Game.Key.BACK); p.step(16);
         must(p.g.screen == Game.Screen.SONGS, "volta para onde estava");

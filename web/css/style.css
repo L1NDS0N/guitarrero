@@ -924,7 +924,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #menu > footer::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw -50vh calc(var(--u) * -10); background: rgba(13, 10, 22, .72); border-top: 1.5px solid #6b4028; pointer-events: none; }
 #menu > footer .voltar { height: max(48px, var(--u) * 44); padding: 0 calc(var(--u) * 18); } #tocar { margin-left: auto; height: max(48px, var(--u) * 50) !important; min-width: calc(var(--u) * 146); font-size: calc(var(--u) * 25); }
 #passos { display: flex; gap: calc(var(--u) * 12); }
-#passos button { display: flex; align-items: center; gap: calc(var(--u) * 6); min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; color: #a79a8a; } #passos button:is(.feito, [aria-current]) { color: var(--cal); }
+#passos button { display: flex; align-items: center; gap: calc(var(--u) * 6); min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; color: #a79a8a; } #passos button:not(:disabled), #passos [aria-current] { color: var(--cal); }
 #passos i { display: grid; place-items: center; width: calc(var(--u) * 27); aspect-ratio: 1; border-radius: 50%; border: 2px solid #6b5c50; background: #1a1420; font-style: normal; font-size: calc(var(--u) * 14); } #passos .feito i { background: #2e6b2c; border-color: #6da35c; color: #fff; } #passos [aria-current] i { background: var(--lacre); border-color: var(--filete); color: #fff; }
 
 /* A janela de ajustes, de papel, à direita */

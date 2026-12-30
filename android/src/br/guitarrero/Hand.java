@@ -24,7 +24,7 @@ final class Hand {
     volatile boolean on, adjusting;
     volatile boolean signs;                                 // o jeito de tocar: letras de Libras ou, sem isto, pinça
     volatile boolean arm;                                   // ou a guitarra no braço, em teste (#169): só na página, como as Libras
-    private String taught;                                  // o que a pessoa mostrou dos dedos no braço, em JSON; vazio: ainda nada
+    private String taught;                                  // o que a pessoa mostrou dos dedos no braço, em JSON; vazio: o leitor aprende sozinho, quando ela pousa os dedos
     volatile int[] eye;                                     // os perfis de Eye: fps, resolução e tamanho
     private Eyes eyes;                                      // o leitor nativo com a câmera, ou null
     private int[] asked;                                    // com que perfis ele foi aberto
@@ -140,8 +140,8 @@ final class Hand {
         for (int l = 0, i = 0; l < Libras.KEYS.length; l++) if ((known >> l & 1) != 0) out[i++] = l;
         return out;
     }
-    /** Libras sem letras que bastem, ou o braço sem os dedos mostrados: primeiro a tela da câmera. */
-    boolean green() { return arm && taught.isEmpty() || signs && known().length < Libras.ENOUGH; }
+    /** Libras sem letras que bastem: primeiro a tela da câmera. */
+    boolean green() { return signs && known().length < Libras.ENOUGH; }
     private static double clock() { return System.nanoTime() / 1e6; }
 
     private void ask(Object... kv) {

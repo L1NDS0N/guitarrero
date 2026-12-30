@@ -32,7 +32,7 @@ let rims = null;
 const rim = () => { rims ??= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { rims = null; no(new Error('aros')); }; i.src = 'assets/oficina/aros.webp'; }); return rims; };
 
 export class Botoes {
-  #T; #home; #o; #box; #lane = 0; #tab = 'estilos'; #row = false; #made = new Map(); #chips = new Map(); #turn = 0; #said = '';
+  #T; #home; #o; #box; #lane = 0; #tab = 'estilos'; #row = false; #made = new Map(); #chips = new Map(); #turn = 0; #said = ''; #stuck = false;
   /** home: got() conquistas, names(id) nome da conquista, changed() algo mudou, calm() menos movimento. */
   constructor(T, home) {
     this.#T = T; this.#home = home;
@@ -65,9 +65,12 @@ export class Botoes {
         const art = await this.#button(l, ...u);
         if (turn !== this.#turn) return;
         names.forEach((n, i) => { if (n) skins.set(n, art[i]); });
-      } catch (e) { console.warn('oficina:', e.message); names.forEach(n => skins.delete(n)); }
+        this.#stuck = false;
+      } catch (e) { console.warn('oficina:', e.message); this.#stuck = true; names.forEach(n => skins.delete(n)); }
     }
-    if (this.#box?.open) this.#row_();
+    if (!this.#box?.open) return;
+    this.#row_();
+    if (this.#stuck && !this.#said) this.#box.querySelector('.dito').textContent = 'Sem internet para buscar o desenho. Ele aparece quando a conexão voltar.';
   }
   /** As seis imagens de um botão: pino, de cima, onda, e as três no Fogo Assombrado. */
   #button(lane, seal, style) {
@@ -89,7 +92,7 @@ export class Botoes {
   /* ------------------------------------------------ a tela */
 
   setup(box) { this.#box = box; }
-  open() { this.#said = ''; this.#draw(); this.#box.showModal(); }
+  open() { this.#said = ''; this.#draw(); this.#box.showModal(); if (this.#stuck) this.dress(); }
   #use(lane) { return of.worn(this.#o, this.#T, this.#home.got())[lane]; }
   #name(u) { return u ? `${of.piece(this.#T, `s.${u[0]}`).name}, ${of.piece(this.#T, `e.${u[1]}`).name}` : 'O botão do jogo'; }
   #did(focus) { this.#save(); this.dress(); this.#draw(focus); }
@@ -122,10 +125,11 @@ export class Botoes {
     const T = this.#T, o = this.#o, got = this.#home.got(), all = of.pieces(T).filter(p => p.id.startsWith(kind)), mine = p => of.has(o, T, got, p.id), now = this.#use(this.#lane);
     return el('ul', 'pecas-of', ...[...all].sort((a, b) => mine(b) - mine(a) || a.rar - b.rar).map(p => {
       const have = mine(p), many = o.tem.find(t => t[0] === p.id)?.[1] ?? 0, key = p.id.slice(2), on = now?.[kind === 'e.' ? 1 : 0] === key, by = Object.keys(T.certas).find(c => T.certas[c] === p.id);
-      const b = button('', () => { of.put(o, T, got, this.#lane, kind === 'e.' ? { style: key, all: this.#row } : { seal: key }); this.#said = ''; this.#did(`[data-peca="${p.id}"]`); });
+      const from = by ? `com a conquista ${this.#home.names(by)}, ou num sorteio` : 'num sorteio';
+      const b = button('', () => { if (!have) { this.#said = `${p.name}: vem ${from}.`; return this.#draw(`[data-peca="${p.id}"]`); } of.put(o, T, got, this.#lane, kind === 'e.' ? { style: key, all: this.#row } : { seal: key }); this.#said = ''; this.#did(`[data-peca="${p.id}"]`); });
       b.append(this.#chip(p), el('span', '', p.name), el('small', `rar${p.rar}`, T.raridades[p.rar], ...many > 1 ? [` ×${many}`] : []));
-      b.dataset.peca = p.id; b.disabled = !have; b.setAttribute('aria-pressed', on);
-      if (!have) b.title = by ? `Vem com a conquista ${this.#home.names(by)}, ou num sorteio` : 'Vem num sorteio';
+      b.dataset.peca = p.id; b.setAttribute('aria-disabled', !have); b.setAttribute('aria-pressed', on);
+      if (!have) b.title = `Vem ${from}`;
       return el('li', have ? '' : 'falta', b);
     }));
   }

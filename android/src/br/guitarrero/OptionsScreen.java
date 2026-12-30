@@ -14,7 +14,7 @@ final class OptionsScreen {
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
         {"Som", "cry", "buzz", "hum", "silent", "wide", "tuner", "pedals"},
         {"Salas", "rival", "vroom", "take", "memes", "memeOut"},
-        {"Controle", "skins", "pads", "moves", "shake", "lean", "hand"},
+        {"Controle", "pads", "skins", "moves", "shake", "lean", "hand"},
         {"Aparelho", "graficos", "place", "cam", "cloud", "space", "rever", "bells"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"rever", "Ver a apresentação de novo", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},

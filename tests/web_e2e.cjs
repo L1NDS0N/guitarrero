@@ -2695,7 +2695,8 @@ const cases = {
     assert.strictEqual((await kept()).n, 10); assert.strictEqual((await p.evaluate(() => guitarrero.botoes.finish({ got: [], met: [] }, 20900, 5, 5, 120))).length, 0, 'nada pela mesma sequência no mesmo dia');
     await p.evaluate(() => guitarrero.botoes.join(['s.boi', 's.morcego', 'e.vitral', 'e.xilo', 's.nada']));
     await p.tap('#menu .abrir-opcoes'); await p.tap('#assunto-controle'); await p.tap('#abrir-botoes'); await p.waitForSelector('#botoes[open]');
-    assert(await p.locator('[data-peca="e.psico"]').isDisabled(), 'peça que falta não se põe');
+    await p.evaluate(() => { document.querySelector('[data-peca="e.psico"]').click(); });
+    if (!(await kept()).tem.some(t => t[0] === 'e.psico')) { assert.match(await p.textContent('#botoes .dito'), /^Psicodélico: vem com a conquista .*, ou num sorteio\.$/); assert(!(await kept()).use.some(Boolean), 'peça que falta não se põe'); }
     await p.tap('#of-todos'); await p.tap('[data-peca="e.neon"]');
     await dressed(30);
     await p.tap('[data-of=selos]'); await p.tap('[data-peca="s.boi"]'); await p.tap('[data-cor="1"]'); await p.tap('[data-peca="s.morcego"]'); await p.tap('[data-of=estilos]'); await p.tap('#of-todos'); await p.tap('[data-peca="e.vitral"]');
@@ -2706,6 +2707,11 @@ const cases = {
       const bad = await p.evaluate(() => { const box = document.querySelector('#botoes'), out = [], b = box.getBoundingClientRect(); if (box.scrollWidth > box.clientWidth + 1) out.push(`folha ${box.scrollWidth} em ${box.clientWidth}`); if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1) out.push('folha fora da tela'); for (const e of box.querySelectorAll('button')) { const r = e.getBoundingClientRect(); if (r.left < b.left || r.right > b.right || r.width < 34 || r.height < 34) out.push(`${e.textContent} ${r.width | 0}x${r.height | 0}`); } return out; });
       assert.deepStrictEqual(bad, [], `${w}x${h} ${tab}`); await shot(p, `botoes-${tab}-${w}`);
     }
+    // sem internet: o botão do jogo, e a tela diz por quê; voltou, aparece
+    await p.route('**/assets/oficina/*.webp', r => r.abort()); await p.tap('#fechar-botoes'); await p.waitForSelector('#opcoes[open]'); await p.tap('#fechar-opcoes');
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.botoes); await p.tap('#menu .abrir-opcoes'); await p.tap('#assunto-controle'); await p.tap('#abrir-botoes');
+    await p.waitForFunction(() => /Sem internet/.test(document.querySelector('#botoes .dito').textContent), null, { timeout: 15000 }); assert.strictEqual(await skins(), '');
+    await p.unroute('**/assets/oficina/*.webp'); await p.tap('#fechar-botoes'); await p.waitForSelector('#opcoes[open]'); await p.tap('#abrir-botoes'); await dressed(25); p.errors.length = 0;
     // quatro repetidas viram uma mais rara
     await p.setViewportSize({ width: 800, height: 360 }); await p.evaluate(() => { const o = JSON.parse(localStorage.oficina); o.tem = o.tem.filter(t => t[0] !== 'e.couro'); o.tem.push(['e.couro', 5]); localStorage.oficina = JSON.stringify(o); });
     await p.goto(p.url().replace('?', '?auto')); await p.waitForFunction(() => window.guitarrero?.botoes); await dressed(25);

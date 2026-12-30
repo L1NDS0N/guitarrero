@@ -429,6 +429,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public Memes.Player memes() { return new DeviceMeme(this); }
     @Override public Burn.Place place() { return new DeviceDisc(this); }
     @Override public File vault() { return new File(getNoBackupFilesDir(), "conta.json"); }        // a chave da conta não entra na cópia automática
+    @Override public android.graphics.Bitmap piece(String file) throws IOException {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(Library.text(asset("oficina-arquivos.json"))).getJSONObject(file);
+            BitmapFactory.Options how = new BitmapFactory.Options();
+            how.inScaled = false;
+            try (InputStream in = Nets.open(new File(getNoBackupFilesDir(), "oficina"), "oficina/" + file, o.getLong("size"), o.getString("sha"))) {
+                byte[] b = new byte[(int) o.getLong("size")];
+                for (int at = 0, n; at < b.length; at += n) if ((n = in.read(b, at, b.length - at)) < 0) throw new IOException("veio pela metade");
+                android.graphics.Bitmap out = BitmapFactory.decodeByteArray(b, 0, b.length, how);
+                if (out == null) throw new IOException("desenho estragado");
+                return out;
+            }
+        } catch (org.json.JSONException e) { throw new IOException(e); }
+    }
     @Override public File ears() { return new File(getNoBackupFilesDir(), "ouvido"); }
     @Override public void copy(String s) {
         runOnUiThread(() -> {

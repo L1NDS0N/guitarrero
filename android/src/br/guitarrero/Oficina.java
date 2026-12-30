@@ -113,6 +113,7 @@ final class Oficina {
         run = Math.max(run, r);
         return met + Math.max(0, stars) + more;
     }
+    int many(String id) { int i = tem.indexOf(id); return i < 0 ? 0 : many.get(i); }
     /** Quantas repetidas de uma raridade há para juntar. */
     int spare(Table t, int rar) {
         int s = 0;

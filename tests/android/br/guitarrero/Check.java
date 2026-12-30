@@ -229,6 +229,8 @@ public final class Check {
         public void end(Job j, String title, String text) { must(jobs.contains(j), "acabou sem começar"); told.add(title == null ? "" : title + " | " + text); jobs.remove(j); }
         public void log(String s) { logs.add(s); }
         final File safe = vault; public File vault() { return safe; }
+        static volatile int fetched; static volatile boolean cut;
+        public Bitmap piece(String f) throws java.io.IOException { fetched++; if (cut) throw new java.io.IOException("sem internet"); return new Bitmap(ImageIO.read(new File(assets, "../teste/oficina/" + f.replace(".webp", ".png")))); }
         File ears; public File ears() { return ears; }
         public Map<String, ?> all() { return prefs; }
         public void drop(java.util.Collection<String> keys) { prefs.keySet().removeAll(keys); }
@@ -1880,6 +1882,7 @@ public final class Check {
                 case "gravar": RecCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
+                case "oficina": { File f = new File(new File(a[3]).getParentFile(), "oficina.json"); OficinaCheck.rules(f); OficinaCheck.paint(f, Files.readAllBytes(new File(assets, "tinta.bin").toPath())); OficinaCheck.screen(); break; }
                 case "pedais": PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); PedalCheck.screen(); break;
                 case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
                 case "gerador": TwinCheck.run(new File(a[3]).getParentFile()); break;

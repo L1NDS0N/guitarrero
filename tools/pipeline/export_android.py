@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Arte, notas e som do APK, a partir de shared/ e web/ (feitos por export_web.py): export_android.py PASTA"""
+import hashlib
 import json
 import shutil
 import sys
@@ -73,13 +74,17 @@ def main(out):
     shutil.copy(WEB / "assets/feira.webp", a)      # a folha do segundo cenário, aberta só quando ele é o escolhido
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/cena.wasm", out / "gen/br/guitarrero/Cena.java", "br.guitarrero"])
     (out / "gen/br/guitarrero/Cena.bin").replace(a / "cena.bin")
+    run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/oficina/simples.wasm", out / "gen/br/guitarrero/Tinta.java", "br.guitarrero", "solta"])      # quem pinta os botões
+    (out / "gen/br/guitarrero/Tinta.bin").replace(a / "tinta.bin")
+    pieces = {f.name: {"size": f.stat().st_size, "sha": hashlib.sha256(f.read_bytes()).hexdigest()} for f in sorted((WEB / "assets/oficina").glob("*.webp"))}
+    (a / "oficina-arquivos.json").write_text(json.dumps(pieces))               # os relevos e os aros, 1,2 MB, o aplicativo baixa quando precisa (Nets.java)
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
     for f in ("ps1.pak", "TEX.PAK"):                # o jogo do PS1 e a arte dele, para montar o disco (Burn.java)
         shutil.copy(WEB / "assets" / f, a)
-    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "pedais.json", "quintal.json", "treino.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "pedais.json", "oficina.json", "quintal.json", "treino.json"):
         shutil.copy(SHARED / f, a)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
     for f in ("rtc.js", "filters.js", "share.js"):

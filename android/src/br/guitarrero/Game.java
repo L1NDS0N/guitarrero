@@ -554,7 +554,8 @@ final class Game implements Rules.Events {
                 if (lastFinger[side] == id && c != null) { int was = c.did(); c.add(x, y); int did = c.did() & ~was; if (did != 0) edge(0, Thumbs.spin(side, did)); }
                 Rules.Note g = rules.glide;
                 if (g != null && (g.from.mask & (int) old[0]) != 0) {      // slide: o dedo muda de botão sem apertar de novo, e fica nele até soltar; na ligada, não sai de onde está
-                    if (g.tie == 0 && (m & g.mask) != 0) { old[0] = g.mask; old[3] = 2; edge(0, g.mask << 12); }
+                    int to = g.tie == 0 ? Thumbs.goal(g, Integer.numberOfTrailingZeros((int) old[0])) : -1;
+                    if (to >= 0 && (m >> to & 1) != 0) { old[0] = 1 << to; old[3] = 2; edge(0, 1 << to + 12); }
                     return;
                 }
                 if (board.pins || m == 0 || rules.dragging() || old[3] == 2 || old[3] != 0 && holding((int) old[0])) return;     // na nota de arrastar, passar por cima de outro botão não é apertar

@@ -64,6 +64,8 @@ final class Yard {
     /** Quem vai para o microfone: o músico do instrumento. calm: já no lugar, sem ir aos pulinhos. Vale até a próxima chamada. */
     void front(String part, boolean calm) { Cena.lead(Math.max(0, java.util.Arrays.asList(Studio.PARTS).indexOf(part)), calm ? 1 : 0); }
 
+    /** O cenário escolhido ainda não chegou: aparece o quintal. */
+    boolean waiting() { return place == 1 && shown != 1 && stage != null; }
     void draw(long t) {
         owed = Math.min(6, owed + Math.max(0, t - last) * 60 / 1000.0);
         last = t;

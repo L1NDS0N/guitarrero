@@ -33,7 +33,7 @@ final class GlStage implements Yard.Stage {
     private int size, art, wood, buffer, fair;
     private boolean three;
     /** De onde vem a folha da Feira (feira.webp), decodificada só quando ela é escolhida. */
-    interface Sheet { Bitmap get() throws java.io.IOException; }
+    interface Sheet { boolean ready(); Bitmap get() throws java.io.IOException; }      // ready: já está no aparelho; se não, manda buscar e responde na hora
     private Sheet sheet;                                    // null: já falhou nesta abertura
     GlStage(Sheet s) { sheet = s; }
     private final FloatBuffer plank = ByteBuffer.allocateDirect(4 * 180).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -126,7 +126,7 @@ final class GlStage implements Yard.Stage {
         GLES20.glVertexAttribPointer(2, 4, GLES20.GL_FLOAT, false, stride, 16);
     }
     @Override public boolean fair(boolean want) {
-        if (want && fair == 0 && sheet != null) {
+        if (want && fair == 0 && sheet != null && sheet.ready()) {
             Bitmap b = null;
             try { b = sheet.get(); } catch (java.io.IOException | OutOfMemoryError e) { android.util.Log.w("Guitarrero", "ERRO feira: " + e); }
             if (b == null) sheet = null; else { fair = texture(b, three, false); b.recycle(); }

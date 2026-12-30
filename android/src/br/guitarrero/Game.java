@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -36,6 +36,7 @@ final class Game implements Rules.Events {
         default Lan.Wifi wifi() { return null; }                    // null: sem Wi-Fi ou sem como usar; some a opção de sala na Wi-Fi
         default boolean camera() { return false; }                  // dá para tocar com gestos na frente da câmera
         default Hand.Wire hand(Hand h) { return null; }             // página que lê a câmera
+        default android.graphics.Bitmap piece(String file) throws IOException { throw new IOException("sem Oficina"); }       // desenho da Oficina (web/assets/oficina): do aparelho ou da internet; fora do laço
         default File vault() { return null; }                       // arquivo da conta, fora da cópia automática do Android; null: sem conta
         default void write(String title, Answer to) { }             // texto de várias linhas, digitado ou colado
         default void text(Answer to) { }                            // abre um arquivo de texto do aparelho
@@ -168,6 +169,7 @@ final class Game implements Rules.Events {
     final CupScreen cups;                                   // torneios (null sem servidor)
     final PalsScreen pals;                                 // quem joga pela internet (null sem servidor)
     final PapoScreen papos;                                 // chat da sala
+    final ButtonsScreen skins;                              // meus botões
     final RigScreen rack;                                   // a pedaleira
     final BellScreen bells;                                 // avisos com o jogo fechado
     final LifeScreen person;                                // resumo da partida e página da pessoa
@@ -248,6 +250,8 @@ final class Game implements Rules.Events {
         try { folk = new Folk(this, a, new JSONObject(Library.text(lib.files.asset("quintal.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
         cups = wan == null ? null : new CupScreen(this, a, wan);
         try { rack = new RigScreen(this, a, new Pedal.Table(Library.text(lib.files.asset("pedais.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
+        try { skins = new ButtonsScreen(this, a, new Oficina.Table(Library.text(lib.files.asset("oficina.json")))); } catch (IOException | JSONException e) { throw new IllegalStateException(e); }
+        board.skins = skins;
         bells = new BellScreen(this, a);
         bells.plan();
         papos = new PapoScreen(this, a);
@@ -298,7 +302,9 @@ final class Game implements Rules.Events {
                     String[] was = host.load(at, "0 0").split(" ");
                     if (b.optLong(0) > Long.parseLong(was[0]) || b.optInt(1) > Integer.parseInt(was[1])) host.save(at, Math.max(b.optLong(0), Long.parseLong(was[0])) + " " + Math.max(b.optInt(1), Integer.parseInt(was[1])));
                 }
-                person.join(pack.optJSONObject("got"));
+                JSONObject got = pack.optJSONObject("got");
+                person.join(got);
+                if (got != null) { List<String> ids = new ArrayList<>(); for (java.util.Iterator<String> i = got.keys(); i.hasNext(); ) ids.add(i.next()); skins.join(ids); }
                 campanha.join(pack.optJSONObject("car"));
                 settings();
                 talk.reload();
@@ -970,7 +976,8 @@ final class Game implements Rules.Events {
         hand.stop();
         if (rules.failed()) feel.fail(rules.now); else feel.stop();
         snd.stop();
-        person.finish(rules, song, endNow, !auto && !singing);       // cantando não conta nos números de quem toca, por enquanto
+        int[] stars = rules.failed() || rules.kit || match || attempt != null ? new int[2] : new int[] {Integer.parseInt(best(song)[1]), rules.stars()};
+        person.finish(rules, song, endNow, !auto && !singing, stars);       // cantando não conta nos números de quem toca, por enquanto
         if (!auto && !singing) bells.played(song, rules);
         if (!rules.failed()) snd.fx(rules.hits == rules.notes.length ? "cem" : "fim", 1, 0.55f);
         if (match) {
@@ -1195,6 +1202,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.SPACE) space.draw(vw);
         else if (screen == Screen.BELLS) bells.draw(vw);
         else if (screen == Screen.PEDALS) rack.draw(vw, t);
+        else if (screen == Screen.BUTTONS) skins.draw(vw, t);
         else if (screen == Screen.TUNER) tuner.draw(vw);
         else if (screen == Screen.SING) canto.draw(vw);
         else if (screen == Screen.YARD) folk.draw(vw);
@@ -1237,6 +1245,7 @@ final class Game implements Rules.Events {
             case SEAT: w = 552; break;
             case BELLS: h = BellScreen.UP_H; break;
             case PEDALS: h = RigScreen.UP_H; break;
+            case BUTTONS: h = ButtonsScreen.UP_H; break;
             case SING: w = 514; break;
             case TUNER: w = 640; break;
             case MEMES: w = 660; break;
@@ -1300,6 +1309,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.SPACE) space.back();
         else if (screen == Screen.BELLS) bells.back();
         else if (screen == Screen.PEDALS) rack.back();
+        else if (screen == Screen.BUTTONS) skins.back();
         else if (screen == Screen.TUNER) tuner.back();
         else if (screen == Screen.SING) canto.back();
         else if (screen == Screen.RANK) records.back();

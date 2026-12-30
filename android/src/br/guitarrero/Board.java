@@ -138,7 +138,10 @@ final class Board {
         arrow(x + ember.ox, y + ember.oy, r, dir, side, al);
     }
     /** Pino em pé na mesa: (x, y) é o centro da base. */
-    void pin(String id, float x, float y, float w, float al) { a.spr(id, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al)); }
+    void pin(String id, float x, float y, float w, float al) {
+        android.graphics.Bitmap own = a.skins.get(id);
+        if (own != null) a.image(own, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al)); else a.spr(id, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al));
+    }
     private static final float PIN = 1.14f, RAIL_W = 11, RAIL_H = 6;       // pino com a sombra, em pistas; trilho
 
     /** Uma das setas em fila, correndo para onde o dedo deve ir. */
@@ -348,7 +351,7 @@ final class Board {
             boolean dead = o.st == 2, sp = (o.flags & Rules.SP) != 0;
             Moves.Move move = dead || moves == null || moves.notes != p.notes ? null : moves.of(o);
             for (int l = 0; l < n; l++) if ((o.mask >> l & 1) != 0) {
-                boolean hopo = (o.flags & Rules.HOPO) != 0 || o.tie == Thumbs.HAMMER || o.to != null && o.to.tie == Thumbs.PULL && (o.to.mask >> l & 1) != 0;
+                boolean hopo = (o.flags & Rules.HOPO) != 0 && !a.skins.containsKey("GEM" + pick[l]) || o.tie == Thumbs.HAMMER || o.to != null && o.to.tie == Thumbs.PULL && (o.to.mask >> l & 1) != 0;
                 float mid = (l - (n - 1) / 2f) * lw;
                 int col = dead ? 0x5a5458 : p.spOn ? 0x5ad2ff : COLOR[pick[l]];
                 if (o.sus > 0 && (dead || o.to == null)) {
@@ -393,6 +396,8 @@ final class Board {
         for (int l = 0; l < n; l++) if (p.flame[l] > 0) fire(p, l, pw, pick[l], cx + (l - (n - 1) / 2f) * lw, now);
     }
 
+    ButtonsScreen skins;                                    // quem sabe se a onda do botão desta cor é de luz
+    private boolean bright(int color) { return skins == null || skins.lit(color); }
     /** Acerto: labareda, onda de choque na madeira e brasas. */
     void fire(Rules p, int l, float lw, int color, float x, double now) {
         boolean hold = p.hold[l] != null;
@@ -400,7 +405,9 @@ final class Board {
         a.glow(x, SY - 6, lw * 0.95f, COLOR[color], 0.55f * k);
         long i8 = (long) (now / 42 + l * 3) & 7;
         if (color == 5 && !p.spOn) a.dyed((int) i8, x - w / 2, SY - h + 9, w, h, k); else a.light((p.spOn ? "FLAME_SP" : "FLAME") + i8, x - w / 2, SY - h + 9, w, h, k);
-        if (!hold) { float r = lw * (0.5f + 0.9f * (1 - (1 - age) * (1 - age))); a.light((p.spOn ? "WAVE_SP" : "WAVE") + color, x - r, SY - r / 2, r * 2, r, 1 - age * age * age); }   // a onda leva a gravura do pino
+        android.graphics.Bitmap own = a.skins.get((p.spOn ? "WAVE_SP" : "WAVE") + color);
+        if (!hold && own != null) a.frame(own, Math.max(0, Math.min(Pintor.WAVES - 1, (int) (age * Pintor.WAVES))), x - lw * 1.5f, SY - lw * 0.84f, lw * 3, lw * 1.68f, bright(color));      // a do botão da Oficina já vem com os quadros e o sumiço
+        else if (!hold) { float r = lw * (0.5f + 0.9f * (1 - (1 - age) * (1 - age))); a.light((p.spOn ? "WAVE_SP" : "WAVE") + color, x - r, SY - r / 2, r * 2, r, 1 - age * age * age); }   // a onda leva a gravura do pino
         for (int i = 0; i < (detail > 1 ? 3 : 7); i++) {    // cada brasa com seu rumo, sempre o mesmo
             float t = hold ? (float) ((now / 520 + i * 0.37 + l * 0.2) % 1) : age * (0.8f + i % 3 * 0.1f), z = (1 - t) * (i % 2 == 1 ? 7 : 5) + 1.5f;
             if (t >= 0) a.light("SPARK", x + (float) Math.cos(i * 2.4 + l * 1.3) * lw * (0.15f + 0.62f * t) - z / 2, SY - 10 - (26 + i * 9) * t + 22 * t * t - z / 2, z, z, (1 - t) * 0.95f);
@@ -442,7 +449,9 @@ final class Board {
             int k = PICK[idx(p.lanes)][l];
             boolean on = (p.held >> l & 1) != 0;
             float r = b[2] * (on ? 0.94f : 1);
-            a.spr((on ? "PAD_ON" : "PAD") + k, b[0] - r * 1.12f, b[1] - r * 1.2f, r * 2.24f, r * 2.24f, on ? 255 : 225);
+            android.graphics.Bitmap own = a.skins.get("PAD" + k);
+            if (own != null) a.image(own, b[0] - r * 1.12f, b[1] - r * 1.2f, r * 2.24f, r * 2.24f, on ? 255 : 225);
+            else a.spr((on ? "PAD_ON" : "PAD") + k, b[0] - r * 1.12f, b[1] - r * 1.2f, r * 2.24f, r * 2.24f, on ? 255 : 225);
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
             int s = Thumbs.side(l, p.lanes);
             Rules.Note o = p.armed;

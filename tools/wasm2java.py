@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Converte o cenário em WebAssembly (web/assets/cena.wasm) numa classe Java, para o Android usar a mesma cena.
 
-Uso: wasm2java.py entrada.wasm Saida.java pacote
-Cobre só o que o clang gera para shared/cena; instrução desconhecida para com erro. Cada posição da pilha vira uma variável.
+Uso: wasm2java.py entrada.wasm Saida.java pacote [solta]
+solta: a memória só existe entre data() e free(), para quem trabalha de vez em quando (o motor da Oficina).
+Cobre só o que o clang gera para shared/cena e shared/oficina; instrução desconhecida para com erro. Cada posição da pilha vira uma variável.
 """
 import re
 import struct
@@ -29,8 +30,9 @@ ops(0x7c, L, L, ["a + b", "a - b", "a * b", "a / b", None, "a % b", None, "a & b
 ops(0x92, F, F, ["a + b", "a - b", "a * b", "a / b", "Math.min(a, b)", "Math.max(a, b)", "Math.copySign(a, b)"])
 ops(0xa0, D, D, ["a + b", "a - b", "a * b", "a / b", "Math.min(a, b)", "Math.max(a, b)", "Math.copySign(a, b)"])
 UN = {0x45: (I, I, "a == 0 ? 1 : 0"), 0x50: (L, I, "a == 0 ? 1 : 0"), 0x67: (I, I, "Integer.numberOfLeadingZeros(a)"), 0x68: (I, I, "Integer.numberOfTrailingZeros(a)"),
-      0x8b: (F, F, "Math.abs(a)"), 0x8c: (F, F, "-a"), 0x99: (D, D, "Math.abs(a)"), 0x9a: (D, D, "-a"), 0x9c: (D, D, "Math.floor(a)"), 0x9d: (D, D, "a < 0 ? Math.ceil(a) : Math.floor(a)"), 0x9f: (D, D, "Math.sqrt(a)"),
-      0xa7: (L, I, "(int) a"), 0xa8: (F, I, "(int) a"), 0xaa: (D, I, "(int) a"), 0xab: (D, I, "(int) (long) a"), 0xac: (I, L, "(long) a"), 0xad: (I, L, "a & 0xffffffffL"),
+      0x8b: (F, F, "Math.abs(a)"), 0x8c: (F, F, "-a"), 0x8d: (F, F, "(float) Math.ceil(a)"), 0x8e: (F, F, "(float) Math.floor(a)"), 0x8f: (F, F, "(float) (a < 0 ? Math.ceil(a) : Math.floor(a))"), 0x91: (F, F, "(float) Math.sqrt(a)"),
+      0x99: (D, D, "Math.abs(a)"), 0x9a: (D, D, "-a"), 0x9c: (D, D, "Math.floor(a)"), 0x9d: (D, D, "a < 0 ? Math.ceil(a) : Math.floor(a)"), 0x9f: (D, D, "Math.sqrt(a)"),
+      0xa7: (L, I, "(int) a"), 0xa8: (F, I, "(int) a"), 0xa9: (F, I, "(int) (long) a"), 0xaa: (D, I, "(int) a"), 0xab: (D, I, "(int) (long) a"), 0xac: (I, L, "(long) a"), 0xad: (I, L, "a & 0xffffffffL"),
       0xb2: (I, F, "(float) a"), 0xb3: (I, F, "(float) (a & 0xffffffffL)"), 0xb6: (D, F, "(float) a"), 0xb7: (I, D, "(double) a"), 0xb8: (I, D, "(double) (a & 0xffffffffL)"), 0xb9: (L, D, "(double) a"), 0xbb: (F, D, "(double) a"),
       0xbc: (F, I, "Float.floatToRawIntBits(a)"), 0xbe: (I, F, "Float.intBitsToFloat(a)"), 0xc0: (I, I, "(int) (byte) a"), 0xc1: (I, I, "(int) (short) a")}
 SAT = {0: (F, I, "(int) a"), 2: (D, I, "(int) a")}
@@ -201,7 +203,7 @@ class Module:
         return b, end
 
 
-def main(src, dst, package):
+def main(src, dst, package, loose=""):
     m = Module(Path(src).read_bytes())
     funcs = [Func(m, i, r, end).java for i, (r, end) in enumerate(m.code)]
     api = []
@@ -210,6 +212,8 @@ def main(src, dst, package):
         a, res = m.types[m.ftype[i]]
         sig = ", ".join(f"{t} a{k}" for k, t in enumerate(a))
         api.append(f"\tstatic {res[0] if res else 'void'} {name}({sig}) {{ {'return ' if res else ''}f{i}({', '.join(f'a{k}' for k in range(len(a)))}); }}")
+    room = f"ByteBuffer.allocateDirect({m.pages} << 16).order(ByteOrder.nativeOrder())"
+    reset = " ".join(f"g{i} = {g[3]};" for i, g in enumerate(m.globals))
     blob = b"".join(struct.pack("<ii", at, len(d)) + d for at, d in m.data)
     Path(dst).with_suffix(".bin").write_bytes(blob)
     Path(dst).write_text(f"""package {package};
@@ -221,13 +225,15 @@ import java.nio.ByteOrder;
 final class {Path(dst).stem} {{
 	private static final int MIN = Integer.MIN_VALUE; private static final long LMIN = Long.MIN_VALUE;
 	private static final boolean T = true;
-	static final ByteBuffer M = ByteBuffer.allocateDirect({m.pages} << 16).order(ByteOrder.nativeOrder());
+	static {"" if loose else "final "}ByteBuffer M{"" if loose else f" = {room}"};
 {chr(10).join(f"	private static {g[0]} g{i} = {g[3]};" for i, g in enumerate(m.globals))}
 	/** Põe os dados iniciais ({Path(dst).stem}.bin) na memória. */
 	static void data(byte[] b) {{
+{f"		M = {room}; {reset}" if loose else ""}
 		ByteBuffer d = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);
 		while (d.hasRemaining()) {{ int at = d.getInt(), n = d.getInt(); for (int i = 0; i < n; i++) M.put(at + i, d.get()); }}
 	}}
+{"	static void free() { M = null; }" if loose else ""}
 {chr(10).join(api)}
 {chr(10).join(funcs)}
 }}
@@ -236,4 +242,4 @@ final class {Path(dst).stem} {{
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

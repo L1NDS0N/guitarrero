@@ -40,6 +40,8 @@ final class Board {
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
     String[] letters;                                       // em Libras, a letra de cada pista
     float[][] pads = {};                                    // x, y, raio, um por pista
+    int kind;                                               // arranjo dos botões (Arrange), e onde a pessoa os pôs
+    String spots = "";
 
     // O que a pessoa liga e desliga na tela Opções
     boolean showBar = true, showChords = true, tint = true, strings = true;
@@ -63,23 +65,16 @@ final class Board {
     void say(String s, long t) { msg = s; msgAt = t; msgLines = null; }
     String saying() { return msg; }
 
-    /** 1+1, 2+2, 3+2 e 3+3 botões, num arco que acompanha o polegar. */
     void size(float vw, float vh, int lanes) {
         this.vw = hud.vw = vw; H = hud.H = vh; cx = vw / 2; drums = false;
         boolean tall = vh > vw;
         wide = hud.wide = pins && !tall;
         HY = tall ? TALL_HY : 85; SY = tall ? vh - LOW : 300; FAR = SY - HY;
-        float[][][] arc = {{{70, 262, 56}}, {{46, 226, 41}, {112, 290, 41}}, {{36, 216, 34}, {94, 250, 34}, {128, 311, 34}}};
-        int left = (lanes + 1) / 2;
         pads = new float[lanes][];
         if (pins) { for (int l = 0; l < lanes; l++) pads[l] = new float[] {laneX(l, lanes), SY, Math.min(BIG, lane(lanes)) / 2}; return; }
+        pads = Arrange.pads(kind, spots, lanes, vw, vh, lane(lanes) * lanes / 2 + RAIL_W);
         round = new double[lanes][];
-        for (int l = 0; l < lanes; l++) {
-            boolean r = l >= left;
-            float[] p = arc[(r ? lanes - left : left) - 1][r ? lanes - 1 - l : l];
-            pads[l] = new float[] {r ? vw - p[0] : p[0], p[1], p[2]};
-            round[l] = new double[] {pads[l][0], p[1], p[2] * 1.12};
-        }
+        for (int l = 0; l < lanes; l++) round[l] = new double[] {pads[l][0], pads[l][1], pads[l][2] * 1.12};
     }
     /** Os botões da esteira de bateria, no lugar dos de size. */
     void drums() {
@@ -143,7 +138,10 @@ final class Board {
         arrow(x + ember.ox, y + ember.oy, r, dir, side, al);
     }
     /** Pino em pé na mesa: (x, y) é o centro da base. */
-    void pin(String id, float x, float y, float w, float al) { a.spr(id, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al)); }
+    void pin(String id, float x, float y, float w, float al) {
+        android.graphics.Bitmap own = a.skins.get(id);
+        if (own != null) a.image(own, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al)); else a.spr(id, x - w / 2, y - w * 0.492f, w, w * 0.75f, (int) (255 * al));
+    }
     private static final float PIN = 1.14f, RAIL_W = 11, RAIL_H = 6;       // pino com a sombra, em pistas; trilho
 
     /** Uma das setas em fila, correndo para onde o dedo deve ir. */
@@ -353,7 +351,7 @@ final class Board {
             boolean dead = o.st == 2, sp = (o.flags & Rules.SP) != 0;
             Moves.Move move = dead || moves == null || moves.notes != p.notes ? null : moves.of(o);
             for (int l = 0; l < n; l++) if ((o.mask >> l & 1) != 0) {
-                boolean hopo = (o.flags & Rules.HOPO) != 0 || o.tie == Thumbs.HAMMER || o.to != null && o.to.tie == Thumbs.PULL && (o.to.mask >> l & 1) != 0;
+                boolean hopo = (o.flags & Rules.HOPO) != 0 && !a.skins.containsKey("GEM" + pick[l]) || o.tie == Thumbs.HAMMER || o.to != null && o.to.tie == Thumbs.PULL && (o.to.mask >> l & 1) != 0;
                 float mid = (l - (n - 1) / 2f) * lw;
                 int col = dead ? 0x5a5458 : p.spOn ? 0x5ad2ff : COLOR[pick[l]];
                 if (o.sus > 0 && (dead || o.to == null)) {
@@ -398,6 +396,8 @@ final class Board {
         for (int l = 0; l < n; l++) if (p.flame[l] > 0) fire(p, l, pw, pick[l], cx + (l - (n - 1) / 2f) * lw, now);
     }
 
+    ButtonsScreen skins;                                    // quem sabe se a onda do botão desta cor é de luz
+    private boolean bright(int color) { return skins == null || skins.lit(color); }
     /** Acerto: labareda, onda de choque na madeira e brasas. */
     void fire(Rules p, int l, float lw, int color, float x, double now) {
         boolean hold = p.hold[l] != null;
@@ -405,7 +405,9 @@ final class Board {
         a.glow(x, SY - 6, lw * 0.95f, COLOR[color], 0.55f * k);
         long i8 = (long) (now / 42 + l * 3) & 7;
         if (color == 5 && !p.spOn) a.dyed((int) i8, x - w / 2, SY - h + 9, w, h, k); else a.light((p.spOn ? "FLAME_SP" : "FLAME") + i8, x - w / 2, SY - h + 9, w, h, k);
-        if (!hold) { float r = lw * (0.5f + 0.9f * (1 - (1 - age) * (1 - age))); a.light((p.spOn ? "WAVE_SP" : "WAVE") + color, x - r, SY - r / 2, r * 2, r, 1 - age * age * age); }   // a onda leva a gravura do pino
+        android.graphics.Bitmap own = a.skins.get((p.spOn ? "WAVE_SP" : "WAVE") + color);
+        if (!hold && own != null) a.frame(own, Math.max(0, Math.min(Pintor.WAVES - 1, (int) (age * Pintor.WAVES))), x - lw * 1.5f, SY - lw * 0.84f, lw * 3, lw * 1.68f, bright(color));      // a do botão da Oficina já vem com os quadros e o sumiço
+        else if (!hold) { float r = lw * (0.5f + 0.9f * (1 - (1 - age) * (1 - age))); a.light((p.spOn ? "WAVE_SP" : "WAVE") + color, x - r, SY - r / 2, r * 2, r, 1 - age * age * age); }   // a onda leva a gravura do pino
         for (int i = 0; i < (detail > 1 ? 3 : 7); i++) {    // cada brasa com seu rumo, sempre o mesmo
             float t = hold ? (float) ((now / 520 + i * 0.37 + l * 0.2) % 1) : age * (0.8f + i % 3 * 0.1f), z = (1 - t) * (i % 2 == 1 ? 7 : 5) + 1.5f;
             if (t >= 0) a.light("SPARK", x + (float) Math.cos(i * 2.4 + l * 1.3) * lw * (0.15f + 0.62f * t) - z / 2, SY - 10 - (26 + i * 9) * t + 22 * t * t - z / 2, z, z, (1 - t) * 0.95f);
@@ -447,7 +449,9 @@ final class Board {
             int k = PICK[idx(p.lanes)][l];
             boolean on = (p.held >> l & 1) != 0;
             float r = b[2] * (on ? 0.94f : 1);
-            a.spr((on ? "PAD_ON" : "PAD") + k, b[0] - r * 1.12f, b[1] - r * 1.2f, r * 2.24f, r * 2.24f, on ? 255 : 225);
+            android.graphics.Bitmap own = a.skins.get("PAD" + k);
+            if (own != null) a.image(own, b[0] - r * 1.12f, b[1] - r * 1.2f, r * 2.24f, r * 2.24f, on ? 255 : 225);
+            else a.spr((on ? "PAD_ON" : "PAD") + k, b[0] - r * 1.12f, b[1] - r * 1.2f, r * 2.24f, r * 2.24f, on ? 255 : 225);
             if (on) a.glow(b[0], b[1], r * 1.5f, COLOR[k], 0.5f);
             int s = Thumbs.side(l, p.lanes);
             Rules.Note o = p.armed;
@@ -469,8 +473,9 @@ final class Board {
             if (mine && !two) hoop(e[0], e[1], e[2] * (1.04f + 0.6f * k), 1, 1.2f, to, 1); else if (two) hoop(e[0], e[1], e[2] * 1.04f, 1, 1.2f, to, 1);
             return;
         }
-        for (int pass = 0; pass < 2; pass++) for (int i = 0; i <= 24; i++) {      // engorda no caminho: sai fina de baixo do dedo e chega larga
-            float k = i / 24f, r = (2.5f + 5.5f * k) + (pass == 0 ? 3 : 0);
+        int dots = Math.max(24, (int) Math.hypot(e[0] - b[0], e[1] - b[1]) / 3);
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i <= dots; i++) {      // engorda no caminho: sai fina de baixo do dedo e chega larga
+            float k = i / (float) dots, r = (2.5f + 5.5f * k) + (pass == 0 ? 3 : 0);
             a.circle(b[0] + (e[0] - b[0]) * k, b[1] + (e[1] - b[1]) * k, r, pass == 0 ? 0xff10080a : 0xff000000 | mix(from, to, k));
         }
         for (int j = 0; j < 3; j++) {

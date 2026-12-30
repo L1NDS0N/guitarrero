@@ -507,7 +507,7 @@ static void pose(int i, int inst, int ph) {
 		P.nod += ((up * 1000 >> 12) - 460) * fry >> 12; P.look -= ((4096 - up) * 200 >> 12) * fry >> 12;
 		P.nod += (tug(S->beat) * 240 >> 12) * fry >> 12; P.dip += (16 + (tug(S->beat - 400) * 9 >> 12)) * fry >> 12; P.stride = 34 * fry >> 12; P.twist += (tug(S->beat / 4) * 130 >> 12) * fry >> 12;
 		P.hop = P.hop * (4096 - fry) >> 12; P.x = 60 * fry >> 12; P.z = -70 * fry >> 12;
-	} else if (i) P.look += toward[i] * (fry > loose ? fry : loose) >> 12;
+	} else if (i) P.look += toward[i] * (fry > loose ? fry : loose) >> (WIDE ? 13 : 12);      // na web e no Android, metade: o resto do rosto fica para a tela
 	if (loose && i) {                          // a turma para e balança junta, de braço para cima; zabumba e sanfona ficam só no embalo
 		int w = isin(S->beat / 2);
 		P.shift += (w * 30 >> 12) * loose >> 12;
@@ -638,7 +638,7 @@ static void hexa(const P3 *v, Rgb col, int tex, int bias) {
 		if (face_out(q) <= 0)
 			continue;
 		if (i == 0 && tex >= 0) {
-			spr_quad(A.d + bias, tex, q, lit(RGB(140, 134, 128), 3500 * A.k >> 12, 900), 0);
+			spr_quad(A.d + bias, tex, q, lit(RGB(140, 134, 128), 3500 * A.k >> 12, WIDE ? 1500 : 900), 0);      // com o fogo baixo o rosto ainda se lê na tela do celular
 			continue;
 		}
 		Rgb c[4] = {c8[f[i][0]], c8[f[i][1]], c8[f[i][2]], c8[f[i][3]]};
@@ -862,17 +862,18 @@ static void triangulo(const Actor *a, int hip, int sh, int ph, P3 sl, P3 sr) {
 	hold[0] = hl; hold[1] = hr;
 }
 
-// cabeça com o rosto; no medo, vira para o mato
+// cabeça com o rosto; no medo, vira para o mato. Na web e no Android só espia por cima do ombro, e o lado da cabeça é pele:
+// de costas, com o lado cor de cabelo, a barra no vermelho deixava um bloco preto no lugar de cada rosto (#222)
 static void head(const Actor *a, int idx, int sh, int ph, int tm, int sway) {
 	int back = S->scared && !(S->split && idx < 2);      // no susto olham para o breu; o músico de quem joga só treme, de cara para a tela
-	int look = back ? 1500 + (isin(tm * 40 + idx * 900) * 420 >> 12) : (tug(ph / 4 + idx * 999) * 120 >> 12) + P.look - sway / 2;
-	if (a->x > 0 && back) look = -look;
+	int look = back ? (WIDE ? 460 : 1500) + (isin(tm * 40 + idx * 900) * (WIDE ? 160 : 420) >> 12) : (tug(ph / 4 + idx * 999) * 120 >> 12) + P.look - sway / 2;
+	if ((WIDE ? A.x : a->x) > 0 && back) look = -look;      // para fora, onde quer que a troca de lugares o tenha posto
 	int hs = isin(look), hc = icos(look), oy = sh - 68;
 	P3 h[8];
 	skin_tex = -1;
 	for (int i = 0; i < 8; i++)
 		h[i] = rot((i & 1) ? 58 : -58, i < 4 ? -62 : 62, (i & 2) ? 50 : -50, hs, hc, oy);
-	hexa(h, a->hat ? RGB(50, 32, 24) : a->skin, a->face, -1);
+	hexa(h, a->hat && !WIDE ? RGB(50, 32, 24) : a->skin, a->face, -1);
 	if (P.mouth > 700 && A.z < 2800) {         // boca aberta por cima do rosto
 		DVECTOR m[4];
 		int mh = 3 + (P.mouth * 13 >> 12), sz = 0;

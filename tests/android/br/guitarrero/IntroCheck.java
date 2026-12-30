@@ -53,6 +53,7 @@ final class IntroCheck {
         Map<String, String> prefs = new HashMap<>();
         Check.Phone p = phone(vw, prefs, true, true);
         must(p.g.screen == Game.Screen.INTRO && p.g.intro.page.equals("ola"), "a primeira abertura é a apresentação: " + p.g.screen);
+        must(!p.snd.night, "os sons do menu na apresentação");
         for (int i = 0; i < 40; i++) p.step(16);
         p.shot("intro-ola");
         must(!prefs.containsKey("intro"), "só vale como vista depois de pular ou de chegar à música");
@@ -117,6 +118,7 @@ final class IntroCheck {
         p = phone(vw, prefs, true, true);
         p.tap(vw - 60, 30);
         must(p.g.screen == Game.Screen.MENU && "1".equals(prefs.get("intro")), "pular na primeira tela");
+        must(p.snd.night, "pulou para um menu mudo");
         p.step(16); Check.plank(p, 0); p.step(16); p.shot("intro-convite");
         for (int i = 0; i < 12 && p.g.screen == Game.Screen.SONGS; i++) { p.g.key(Game.Key.UP); p.step(16); }
         p.g.lib.songs.subList(1, p.g.lib.songs.size()).clear(); p.step(16); p.shot("intro-convite-grande");      // como no APK, com uma música só
@@ -154,6 +156,7 @@ final class IntroCheck {
         prefs.put("best2/coco-do-lobisomem/1/5", "900 3"); prefs.put("diff", "1");
         Check.Phone p = phone(800, prefs, true, true);
         must(p.g.screen == Game.Screen.MENU && "1".equals(prefs.get("intro")) && "1".equals(prefs.get("diff")), "quem já joga não é interrompido");
+        must(p.snd.night, "o jogo abriu com o menu mudo (#51)");
         p.join(); p.step(16);
         Check.plank(p, 1);
         must(p.g.screen == Game.Screen.ONLINE && p.g.tips.showing().equals("wifi"), "dica da Wi-Fi: " + p.g.screen + " " + p.g.tips.showing());

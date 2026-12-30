@@ -124,6 +124,9 @@ if espera '^ESTUDIO ' $limite; then
   [ "$expert" -ge 260 ] && [ "$expert" -le 330 ] && [ "$facil" -ge 30 ] && [ "$ms" -ge 70000 ] && [ "$ms" -le 78000 ] && ok "estúdio: $facil notas no Fácil e $expert no Expert" || no "estúdio: notas $facil a $expert, $ms ms"
   [ $velho = 0 ] || { adb logcat -d -v raw -s Guitarrero:V | grep -a 'ouvido: WebView velho' >/dev/null && [ "$gen" = 1 ] && ok "WebView velho: vale o jeito antigo, na hora" || no "WebView velho: gerador $gen"; }
   [ "$gen" -ge $separa ] && ok "estúdio: $([ "$gen" -ge 2 ] && echo "instrumentos separados no aparelho" || echo "banda toda junta")" || no "estúdio: caiu no gerador antigo"
+  if [ $separa = 2 ]; then                                  # as redes no motor nativo, sem cair no de reserva (#172)
+    log | grep -q '^OUVIDO motor nativo' && ! log | grep -q 'sem o motor nativo' && ok "separação no motor nativo" || { no "a separação não usou o motor nativo"; adb logcat -d -v time | grep -aE 'ouvido|UnsatisfiedLink|libouvido|FATAL' | cut -c7-240 | tail; }
+  fi
   if [ $separa = 2 ]; then                                  # a faixa do instrumento foi guardada e encaixada; adiante, Parar, e fechar o jogo no meio
     fx=$(adb logcat -d -v raw -s System.out:I System.err:W | tr -d '\r' | grep -a 'Guitarrero: faixa guitarra' | tail -1); echo "       $fx"
     echo "$fx" | grep -qE 'faixa guitarra, [0-9]{6} bytes, desvio -?[0-9.]+ ms' && ok "instrumento mais alto: faixa guardada em Opus" || no "a faixa do instrumento não foi guardada"
@@ -214,6 +217,12 @@ espera '^PLAY ' 15 && ok "menu: Tocar começa a partida" || no "o toque em Tocar
 sleep 2; adb shell input keyevent HOME; sleep 2
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
+# A noite do menu se cala fora da tela e volta com o jogo (#51)
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null
+if MARCA=. espera '^NOITE ligada' 20; then
+  adb shell input keyevent HOME; MARCA=. espera '^NOITE calada' 10 && ok "fora da tela: a noite do menu se cala" || no "a noite do menu continua fora da tela"
+  adb logcat -c; adb shell am start -n $P/.MainActivity >/dev/null; MARCA=. espera '^NOITE ligada' 10 && ok "de volta ao menu: a noite volta" || no "de volta ao menu, a noite ficou muda"
+else no "a noite do menu não ligou"; fi
 adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"
 caiu 'sair e voltar'
 # Procurar (#192): o campo é do Android, por cima do jogo, e responde a cada letra. Vai pelas setas: capa, grupo, Procurar; uma a mais, porque o Android pode gastar a primeira para sair do modo de toque
@@ -227,7 +236,7 @@ caiu 'procurar'
 # Tela "Configurar controle", só para a foto. Opções é a sétima tábua (Game.optionsLine)
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = v > 800 ? 800 : v; k = (v - 640) / 160; print 53 + 12 * k - v / 2, 346 + 94 * k - v / 2 }')      # as medidas de OptionsScreen
-tabua 6; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 88; sleep 2; foto controle
+tabua 6; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 124; sleep 2; foto controle
 caiu 'configurar controle'
 
 # Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade
@@ -246,6 +255,24 @@ elif espera '^MAO ligada' 90; then
   sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
 else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
 caiu 'tocar com gestos'
+
+# Meus botões e a Feira: os desenhos vêm da internet na primeira vez, e o aparelho pinta
+if [ $velho = 0 ]; then
+  MARCA=.; adb logcat -c; adb shell am force-stop $P
+  adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
+  tabua 6; sleep 2; canto "$assunto" 324; sleep 1; canto "$ajuste" 123; sleep 1      # Opções, Aparelho, Cenário
+  espera '^FEIRA' 60 && ok "Feira baixada e aberta" || no "a Feira não chegou"
+  sleep 3; foto feira
+  canto "$assunto" 276; sleep 1; canto "$ajuste" 278; sleep 2; foto botoes-abertos        # Controle, Meus botões
+  canto -207 281; sleep 1; canto 61 150                     # Estilo na fileira toda, e a primeira peça
+  for _ in $(seq 60); do [ "$(log | grep -c '^OFICINA')" -ge 6 ] && break; sleep 1; done
+  [ "$(log | grep -c '^OFICINA')" -ge 6 ] && ok "seis botões pintados" || no "botões: $(log | grep -c '^OFICINA') de 6"
+  log | grep '^OFICINA' | sed 's/^/       /'; sleep 2; foto botoes
+  adb logcat -d -v raw -s Guitarrero:V | grep -aE 'ERRO (oficina|feira)' && no "Oficina ou Feira com erro"
+  adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 5 >/dev/null
+  espera '^PLAY ' 40 && sleep 14; foto botoes-partida; cena 'Meus botões'
+  caiu 'Meus botões'
+fi
 # Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vira em-pe; sleep 2      # o Android ainda fecha o que sobrou do jogo depois de limpar

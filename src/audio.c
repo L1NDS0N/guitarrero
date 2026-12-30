@@ -265,7 +265,7 @@ static void star_update(void) {
 	if (!star_t) return;
 	int was = star_t, vol = 0x3a00;
 	star_t += frame_dt;
-	if (was < SAY_AT && star_t >= SAY_AT) sfx_go(1);
+	if (was < SAY_AT && star_t >= SAY_AT) voice(V_GO, SFX_ALMA, sfx_pitch[SFX_ALMA], 0x3a00, 0x3a00);
 	if (star_t >= SAY_AT) vol = star_t < SAY_END ? 0x1a00 : 0x1a00 + 0x2000 * (star_t - SAY_END) / RISE;
 	if (vol >= 0x3a00 && star_t >= SAY_END) { vol = 0x3a00; star_t = 0; }
 	SPU_CH_VOL_L(V_SP) = SPU_CH_VOL_R(V_SP) = vol;

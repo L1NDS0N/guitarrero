@@ -137,7 +137,9 @@ final class Game implements Rules.Events {
     private final List<float[]> sticks = new ArrayList<>(); // manches: qual, x e y, na ordem em que chegaram
     private boolean sticky;                                 // o controle em uso tem manche (Moons)
     private int moonTold;                                   // de que luas já disse, nesta música, como se faz
-    private static final float[][][] HOWL = {{}, {{1.12f, 0.22f}}, {{1, 0.42f}}, {}, {{0.8f, 0.5f}, {1.06f, 0.3f}}};      // o lobo uiva quando o fogo pega: longe no laranja, perto no verde e, no roxo, dois, um mais grosso
+    private static final float[][][] HOWL = {{}, {{1.12f, 0.22f}}, {{1, 0.32f}}, {}, {{0.8f, 0.34f}, {1.06f, 0.2f}}};      // o lobo uiva quando o fogo pega: longe no laranja, perto no verde e, no roxo, dois, um mais grosso
+    private static final String[] SPEECH = {"", "taca-saci", "taca-et", "", "taca-lobisomem"};      // e, por cima dele, o "taca o pau" na voz daquele fogo
+    private static final float[] LOUDER = {0, 0.6f, 0.75f, 0, 0.9f};
     private double taught = -1e9;                           // quando ensinou outro gesto, que o aviso da lua não atropela
     private static final String[] HOW = {"Segure e arraste até o anel!", "Segure uma e bata na outra!", "Solte na barra e segure a outra!"};      // slide, hammer-on e pull-off: como se faz, uma vez por visita
     private final boolean[] howTold = new boolean[3];
@@ -691,7 +693,7 @@ final class Game implements Rules.Events {
     @Override public void miss() { if (singing) return; missed(); feel.miss(rules.now); }
     /** O som do erro: a nota errada e, se a pessoa quer, o grito. */
     void missed() { snd.duck(true); snd.fx("miss", 0.9f + (float) Math.random() * 0.28f, cry ? 1 : 0); }
-    @Override public void star() { snd.fx("azul", 1, 0.6f); }      // o vidro, o "taca o pau, doido!" do lobisomem por cima do uivo dele, num arquivo só (tools/gritos.py)
+    @Override public void star() { snd.fx(board.moons != null && board.moons.fire == Moons.GREEN ? "roxo" : "azul", 1, 0.6f); }      // o vidro e o "taca o pau, doido!" por cima do uivo, num arquivo só (tools/gritos.py): a alma penada no azul e, com o verde aceso, o lobisomem do roxo
     @Override public void say(String s) { board.say(s, frameT); }
     @Override public void phrase(String kind) { say(words.pick(kind)); }
     String saying() { return board.saying(); }
@@ -1113,7 +1115,8 @@ final class Game implements Rules.Events {
             if (tilt.take() || star) rules.star();
             if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now, rules.spOn);
-            if (board.moons.lit > 0) for (float[] a : HOWL[board.moons.lit]) snd.fx("uivo", a[0], a[1]);
+            final int fire = board.moons.lit;
+            if (fire > 0) { for (float[] a : HOWL[fire]) snd.fx("uivo", a[0], a[1]); snd.fx(SPEECH[fire], 1, LOUDER[fire]); }
             if (board.moons.lever > 0 && song.part.isEmpty()) snd.lever(board.moons.lever, chart.chords.fromE(now));      // alavanca é da guitarra; o som dos outros instrumentos o dono ainda vai escolher
             board.moves.on = sticky && tricks;
             for (float[] v : spins) board.moves.stick((int) v[0], v[1]);

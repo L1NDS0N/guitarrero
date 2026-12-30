@@ -116,7 +116,7 @@ final class MovesCheck {
         Check.openOptions(o);
         must(o.g.panel.find(640, "moves") == null, "sem o manche, a opção não aparece");
         o.g.stick(0, 0.9f, 0); o.g.stick(0, 0, 0); o.step(16);
-        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.DOWN, Game.Key.DOWN, Game.Key.RIGHT, Game.Key.DOWN, Game.Key.DOWN, Game.Key.OK}) { o.g.key(k); o.step(16); }
+        for (Game.Key k : new Game.Key[] {Game.Key.DOWN, Game.Key.DOWN, Game.Key.DOWN, Game.Key.RIGHT, Game.Key.DOWN, Game.Key.OK}) { o.g.key(k); o.step(16); }
         must("0".equals(prefs.get("moves")), "Manobras em Opções: " + prefs);
         o.shot("manobra-opcao");
         System.out.println("  ok   manobras: puxada, empurrão, fole e dois manches no controle enchem a garrafa; quem não faz não perde nada; no toque e com a opção desligada elas somem");

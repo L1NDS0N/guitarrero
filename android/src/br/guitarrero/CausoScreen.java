@@ -219,7 +219,7 @@ final class CausoScreen {
         int n = scenes.length();
         float gap = 9, all = up ? vw - 20 : Math.min(780, vw - 24), w = up ? all : (all - gap * (n - 1)) / n, h = up ? Math.min(120, (full - 90 - gap * n) / n) : 210, x0 = (vw - all) / 2, y0 = up ? top + 72 : 90;
         for (int i = 0; i < n; i++) card(i, x0 + (up ? 0 : i * (w + gap)), y0 + (up ? i * (h + gap) : 0), w, h);
-        button(T.optString("back"), up ? 10 : 14, gy, 84, 46, false, true, this::back);
+        g.loose(T.optString("back"), up ? 10 : 14, gy, 84, Buttons.LEAST, false, false, this::back);
     }
     private void card(final int i, float x, float y, float w, float h) {
         boolean can = Causo.open(step, i), seen = Causo.seen(step, i), fresh = can && !seen;

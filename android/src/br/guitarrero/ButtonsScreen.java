@@ -93,7 +93,7 @@ final class ButtonsScreen {
         boolean up = g.upright();
         float ox = Math.max(12, (vw - 780) / 2), full = vw - ox * 2, lw = up ? full : full * 0.47f, rx = up ? ox : ox + lw + 8, rw = up ? full : full - lw - 8, top = up ? 180 - UP_H / 2 : 0, y0 = top + 50, h = 302;
         a.text("Meus botões", ox + 6, top + 27, 28, Art.CREAM, -1, true, true);
-        g.button("Voltar", ox + full - 100, top + 9, 100, 34, false, false, this::back);
+        g.close(ox + full, top + 4, true, this::back);
         bench(ox, y0, lw, h, t);
         shelf(rx, up ? y0 + h + 8 : y0, rw, up ? UP_H - 50 - h - 14 : h, up);
     }

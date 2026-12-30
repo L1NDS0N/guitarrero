@@ -108,7 +108,7 @@ final class Parts {
             String t = has ? Studio.name(k) + ": " + notes[3] + " no Expert" : run != null ? Studio.name(k) + (run.state == Queue.RUN ? ": " + Math.round(run.done * 100) + "%" : ": na fila") : "Fazer " + Studio.name(k).toLowerCase();
             g.button(t, bx, by, half, 42, on || k.equals(ask), false, () -> { if (run != null) { shut(); g.look(); } else if (!has) { ask = k; said = ""; } else if (!on) take(k); });
         }
-        g.button("X", x + in - 34, y + 13, 42, 42, false, false, this::shut);
+        g.close(x + in + 8, y + 6, this::shut);
         if (ask != null && s != null) {
             final String k = ask;
             boolean fast = !s.split.isEmpty() && (!k.equals("teclado") || s.split.contains(k));

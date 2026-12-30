@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oficina do Guitarrêro</title>
+<meta name="claude:search" content="Protótipo de personalização de um jogo de ritmo. A pessoa escolhe o bicho e o estilo de cada botão das notas, cola até três adesivos em um pedal de guitarra e em um amplificador, arrastando e girando, e vê a onda do acerto. Tudo é pintado na hora no próprio aparelho.">
+<link href="https://fonts.googleapis.com/css2?family=Bahiana&family=Overpass:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:#24130d;color:#f6e6c2;font:500 16px/1.45 Overpass,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1080px;margin:auto;padding:0 14px}
+h1{font:400 42px/1 Bahiana,Impact,sans-serif;margin:12px 0 8px}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+button{font:inherit;color:inherit;background:#4a2a1c;border:0;border-radius:8px;min-height:44px;padding:6px 10px;cursor:pointer;touch-action:manipulation}
+button[aria-selected=true],button[aria-pressed=true]{background:#f2c14b;color:#24130d;font-weight:800}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.4}
+#palco{display:block;width:100%;margin:10px 0 0;border-radius:10px;touch-action:pan-y}
+#palco.cola{touch-action:none}
+#recado{min-height:46px;margin:8px 0 6px}
+.linha{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.linha button{flex:1 1 auto}
+#estilos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+h2{font:400 26px/1 Bahiana,Impact,sans-serif;margin:16px 0 8px}
+#bichos{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+#bichos button{padding:4px 2px 6px;font-size:13px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+#bichos canvas{width:64px;height:64px;margin-bottom:3px;border-radius:6px}
+#tempo{font-size:14px;color:#d8b98a;margin:14px 0 26px}
+label{display:flex;gap:10px;align-items:center;min-height:44px}input{width:22px;height:22px;accent-color:#f2c14b}
+[hidden]{display:none!important}
+@media(min-width:860px){main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 26px}#tempo{grid-column:1/-1}}
+</style></head><body>
+<header><h1>Oficina</h1><nav role="tablist">
+<button role="tab" id="aba-botoes" aria-selected="true">Botões</button><button role="tab" id="aba-pedal" aria-selected="false">Pedal</button><button role="tab" id="aba-amp" aria-selected="false">Amplificador</button></nav></header>
+<main><section><canvas id="palco" tabindex="0" aria-label="A peça que você está montando"></canvas>
+<p id="recado" role="status">Abrindo a oficina…</p>
+<div class="linha" id="ferros" hidden><button id="menor">Menor</button><button id="maior">Maior</button><button id="girae" aria-label="Girar para a esquerda">↺ Girar</button><button id="girad" aria-label="Girar para a direita">Girar ↻</button><button id="cima">Pôr por cima</button><button id="tirar">Descolar</button></div></section>
+<section><h2>Estilo</h2><div id="estilos"></div>
+<label id="todos-l"><input type="checkbox" id="todos" checked> O mesmo estilo em todos os botões</label>
+<h2 id="titulo">Selos</h2><div id="bichos"></div></section>
+<p id="tempo"></p></main>
+<script src="motor.js"></script>
+<script>{
+const $ = id => document.getElementById(id), palco = $('palco'), g = palco.getContext('2d');
+const CORES = [[18,176,58],[222,32,30],[246,190,14],[30,92,236],[244,112,12],[146,44,220]], NOMES = ['verde','vermelho','amarelo','azul','laranja','roxo'], ESTILOS = ['Xilogravura','Neon','Vitral'];
+const RAIO = 110, FACE = 220, SLOTS = 4;                    // relevos: pontos por raio; textura do botão; lugares de bicho no motor
+let E, onde = 'botoes', escolhido = 0, colado = -1, fotos = {}, custo = {}, ondas = [], pronto = false;
+let est = { botoes: [['cururu',0],['guaiamum',0],['coruja',0],['morcego',0],['cascavel',0],['boi',0]], pedal: { s: 1, l: [['lacrau',0,0,1,0]] }, amp: { s: 2, l: [['zebu',0,-.05,.85,0]] } };
+try { const v = JSON.parse(localStorage.getItem('oficina1')); if (v && v.botoes) est = v; } catch {}
+const guarda = () => { try { localStorage.setItem('oficina1', JSON.stringify(est)); } catch {} };
+const ficha = n => BICHOS.find(b => b.n === n), mem = () => new Uint8Array(E.memory.buffer);
+const folha = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const abre = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(u)); i.src = u; });
+
+/* ---- motor */
+const dentro = []; let vez = 0;
+async function relevo(b) {
+  if (b.p) return;
+  const i = await abre(b.n + '.webp'), W = b.w + b.w % 2, c = folha(i.width, i.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0);
+  const d = x.getImageData(0, 0, i.width, i.height).data, p = new Uint8Array(8 * b.w * b.h);
+  [0,1,2,3,4,7,5,6].forEach((k, q) => { for (let y = 0; y < b.h; y++) for (let a = 0; a < b.w; a++) p[(k * b.h + y) * b.w + a] = d[(((q >> 1) * b.h + y) * i.width + (q % 2) * W + a) * 4]; });
+  b.p = p;
+}
+function lugar(n, presos = []) {                             // põe o relevo num dos lugares do motor, sem tirar os que estão em uso agora
+  let s = dentro.indexOf(n); if (s >= 0) return s;
+  do { s = vez++ % SLOTS; } while (presos.includes(dentro[s]));
+  const b = ficha(n), at = E.fig_at(s, b.w, b.h); mem().set(b.p, at); dentro[s] = n; return s;
+}
+function tira(w, h) { const c = folha(w, h), x = c.getContext('2d'), d = x.createImageData(w, h), a = E.out_at(); d.data.set(mem().subarray(a, a + w * h * 4)); x.putImageData(d, 0, 0); return c; }
+const meio = b => .43 * Math.hypot(b.w, b.h) / RAIO;
+function rosto(n, s, cor, lado = FACE) {
+  const b = ficha(n); if (!b.p) return null;
+  E.scene(lado, lado, lado * .46 / meio(b), lado / 2, lado / 2, .62); E.stick(lugar(n), 0, 0, 1, 0);
+  const c = CORES[cor]; E.paint(s, 1, c[0] << 16 | c[1] << 8 | c[2]); return tira(lado, lado);
+}
+const PECA = { pedal: { w: 504, h: 864, x: 14.4, y: 21.6, W: 475.2, H: 820.8, r: 172.8, cx: 237.6, cy: 455.5, canto: 21 }, amp: { w: 720, h: 720, x: 14.4, y: 50.4, W: 691.2, H: 655.2, r: 150, cx: 345.6, cy: 394.2, canto: 20 } };
+function pinta(q, k) {                                       // k: pontos pintados por ponto da folha
+  const p = PECA[q], v = est[q], w = Math.round(p.W * k), h = Math.round(p.H * k), t = performance.now(), l = v.l.filter(a => ficha(a[0]).p), nomes = l.map(a => a[0]);
+  E.scene(w, h, p.r * k, p.cx * k, p.cy * k, 1);
+  for (const a of l) E.stick(lugar(a[0], nomes), a[1], a[2], a[3], a[4]);
+  E.paint(v.s, 0, 0);
+  if (q === 'amp') { const f = (a, o) => (a * 720 - o) * k; E.grille(f(.078, p.x), f(.313, p.y), f(.922, p.x), f(.922, p.y), f(.5, p.x), f(.6175, p.y), 200 * k, v.s === 1); }
+  const c = tira(w, h); custo[k] = performance.now() - t; return c;
+}
+
+/* ---- palco */
+let pintado = {}, faces = [], larg = 0, alt = 0, dpr = 1, esc = 1, ox = 0, oy = 0;
+function mede() {
+  dpr = Math.min(2.5, devicePixelRatio || 1); larg = palco.parentElement.clientWidth;
+  if (onde === 'botoes') alt = Math.round(larg / 3 * .72 * 2 + 92);
+  else { const p = PECA[onde]; alt = Math.round(Math.min(onde === 'pedal' ? 520 : larg + 16, innerHeight * .64)); esc = Math.min((larg - 16) / p.w, (alt - 16) / p.h); ox = (larg - p.w * esc) / 2; oy = (alt - p.h * esc) / 2; }
+  palco.style.height = alt + 'px'; palco.width = Math.round(larg * dpr); palco.height = Math.round(alt * dpr); palco.classList.toggle('cola', onde !== 'botoes');
+}
+const cela = i => { const w = larg / 3; return { x: i % 3 * w + w / 2, y: (i / 3 | 0) * w * .72 + w * .36, w: w * .98 }; };
+function botao(i, x, y, w) {
+  const k = w / 256, s = est.botoes[i][1]; g.drawImage(fotos.aros, i * 256, s ? 192 : 0, 256, 192, x - w / 2, y - 96 * k, w, 192 * k);
+  const f = faces[i]; if (!f) return;
+  const cy = y + (96.9 - 96) * k, a = 77 * k, b = 38.5 * k; g.save(); g.beginPath(); g.ellipse(x, cy, a, b, 0, 0, 7); g.clip(); g.drawImage(f, x - a, cy - b, a * 2, b * 2);
+  if (s !== 1) { const l = g.createLinearGradient(x - a, cy - b, x + a * .3, cy + b); l.addColorStop(0, 'rgba(255,250,235,.22)'); l.addColorStop(.45, 'rgba(255,250,235,0)'); g.fillStyle = l; g.fillRect(x - a, cy - b, a * 2, b * 2); }
+  g.restore();
+  if (s === 1) { const c = CORES[i]; g.save(); g.shadowColor = `rgb(${c})`; g.shadowBlur = 10 * k * dpr; g.strokeStyle = `rgb(${c.map(v => v * .5 + 127 | 0)})`; g.lineWidth = 3 * k; g.beginPath(); g.ellipse(x, cy, a, b, 0, 0, 7); g.stroke(); g.restore(); }
+}
+function mesa() { g.setTransform(dpr, 0, 0, dpr, 0, 0); const w = 640, h = 320; for (let y = 0; y < alt; y += h) for (let x = 0; x < larg; x += w) g.drawImage(fotos.tabua, x, y, w, h); }
+function desenha() {
+  if (!pronto) return; mesa();
+  if (onde === 'botoes') {
+    for (let i = 0; i < 6; i++) { const c = cela(i); if (i === escolhido) { g.fillStyle = 'rgba(255,214,110,.20)'; g.beginPath(); g.ellipse(c.x, c.y + 4, c.w * .5, c.w * .34, 0, 0, 7); g.fill(); } botao(i, c.x, c.y, c.w); }
+    const y = alt - 42; g.fillStyle = 'rgba(12,6,4,.62)'; g.fillRect(0, y - 46, larg, 90); const w = Math.min(68, larg / 6.6); for (let i = 0; i < 6; i++) botao(i, larg / 2 + (i - 2.5) * w * 1.04, y, w);
+    for (const o of ondas) o.pinta(); return;
+  }
+  const p = PECA[onde], c = pintado[onde]; g.translate(ox, oy); g.scale(esc, esc);
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.roundRect(p.x + 6, p.y + 12, p.W, p.H, p.canto); g.fill();
+  if (c) { g.save(); g.beginPath(); g.roundRect(p.x, p.y, p.W, p.H, p.canto); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(c, p.x, p.y, p.W, p.H); g.restore(); }
+  g.drawImage(fotos[onde], 0, 0, p.w, p.h);
+  if (onde === 'pedal') { const l = g.createRadialGradient(252, 103, 2, 252, 103, 34); l.addColorStop(0, '#ffe2b0'); l.addColorStop(.35, '#ff4a1c'); l.addColorStop(1, 'rgba(255,60,20,0)'); g.fillStyle = l; g.fillRect(212, 63, 80, 80); }
+  const a = est[onde].l[colado]; if (a) { const b = ficha(a[0]), w = b.w / RAIO * p.r * a[3], h = b.h / RAIO * p.r * a[3]; g.save(); g.translate(p.x + p.cx + a[1] * p.r, p.y + p.cy - a[2] * p.r); g.rotate(a[4]); g.strokeStyle = '#fff'; g.lineWidth = 2 / esc; g.setLineDash([8 / esc, 6 / esc]); g.strokeRect(-w / 2, -h / 2, w, h); g.setLineDash([]); g.fillStyle = '#f2c14b'; g.beginPath(); g.arc(w / 2, h / 2, 11 / esc, 0, 7); g.fill(); g.restore(); }
+}
+let marcado = 0;
+const cheio = () => Math.min(1.05, Math.max(.6, esc * dpr));
+let leve = 1;                                              // quanto se encolhe a pintura enquanto o dedo arrasta
+function pede(rapido) {
+  cancelAnimationFrame(marcado); marcado = requestAnimationFrame(() => {
+    const k = cheio() * (rapido ? leve : 1); pintado[onde] = pinta(onde, k); desenha();
+    if (rapido) { if (custo[k] > 34 && leve > .4) leve *= .8; } else { $('tempo').textContent = `Seu aparelho pintou ${onde === 'pedal' ? 'o pedal' : 'o amplificador'} em ${Math.round(custo[k])} ms. No jogo isso só acontece ao trocar algo, nunca durante a música.`; }
+  });
+}
+function refaz(i) {
+  const l = i === undefined ? [0,1,2,3,4,5] : [i], t = performance.now(); let n = 0;
+  for (const k of l) { const f = rosto(...est.botoes[k], k); if (f) { faces[k] = f; n++; } }
+  if (n) $('tempo').textContent = `Seu aparelho pintou ${n === 1 ? 'o botão' : n + ' botões'} em ${Math.round(performance.now() - t)} ms. No jogo isso só acontece ao trocar algo, nunca durante a música.`;
+  desenha();
+}
+
+/* ---- onda do acerto: a forma é a do bicho, o jeito é o do estilo */
+function onda(i) {
+  const [n, s] = est.botoes[i], b = ficha(n); if (!b.p) return;
+  const T = 190, r = T * .19 / meio(b); E.scene(T, T, r, T / 2, T / 2, 1); E.stick(lugar(n), 0, 0, 1, 0);
+  const at = E.field(), d = new Float32Array(E.memory.buffer, at, T * T).slice(), c = folha(T, T), x = c.getContext('2d'), im = x.createImageData(T, T), q = im.data, cor = CORES[i], u = cor.map(v => v * .45 + 140), t0 = performance.now(), parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const k = r / 40; for (let z = 0; z < d.length; z++) d[z] *= k * 1.0;
+  const caco = new Int32Array(T * T), miolo = new Float32Array(T * T);
+  if (s === 2) for (let y = 0; y < T; y++) for (let a = 0; a < T; a++) { let m = 99, w = 99, id = 0, P = 0; const e = 10, X = a / e | 0, Y = y / e | 0; for (let v = Y - 1; v <= Y + 1; v++) for (let h = X - 1; h <= X + 1; h++) { const o = Math.sin(h * 127.1 + v * 311.7) * 43758.5, f = o - Math.floor(o), j = (f * 57) % 1, px = (h + .15 + f * .7) * e, py = (v + .15 + j * .7) * e, dd = Math.hypot(a - px, y - py); if (dd < m) { w = m; m = dd; id = (f * 1000) | 0; P = Math.min(T - 1, Math.max(0, py | 0)) * T + Math.min(T - 1, Math.max(0, px | 0)); } else if (dd < w) w = dd; } caco[y * T + a] = w - m < 1.3 ? -1 : id; miolo[y * T + a] = d[P]; }
+  const o = { pinta() {
+    const t = Math.min(1, (performance.now() - t0) / 620), R = .08 + 1.5 * (1 - (1 - t) ** 2), f = (1 - t) ** 1.2;
+    for (let z = 0; z < d.length; z++) {
+      const v = d[z], p = z * 4; let A = 0, C = cor;
+      if (v > 0) {
+        if (s === 0) { const e = (v - R) / .30; if (e > -1 && e < 0) { const l = Math.abs(((v * 11) % 1) - .5) * 2; C = l > .5 ? [255, 242, 212] : [20, 12, 12]; A = Math.min(1, f * 1.6); } else if (e >= 0 && e < .2) { C = cor; A = Math.min(1, f * 1.6); } }
+        else if (s === 1) { for (const w of [0, .3, .55]) { const e = Math.abs(v - R + w), h = Math.exp(-((e / .045) ** 2)), l = Math.exp(-((e / .13) ** 2)) * .5; if (h + l > A) { A = Math.min(1, h + l) * (1 - w); C = h > .5 ? u : cor; } } A = Math.min(1, A * f * 2.2); }
+        else if (caco[z] >= 0) { const e = (miolo[z] - R) / .5, w = caco[z] / 1000; if (e > -1 && e < 0 && w > .12 + t * .5) { C = w > .75 ? [255, 248, 222] : w > .45 ? cor : cor.map(v => v * .6); A = Math.min(1, f * 1.5); } }
+      }
+      q[p] = C[0]; q[p + 1] = C[1]; q[p + 2] = C[2]; q[p + 3] = A * 255;
+    }
+    x.putImageData(im, 0, 0); const e = cela(i), w = e.w * 1.75; g.save(); if (s === 1) g.globalCompositeOperation = 'lighter'; g.drawImage(c, e.x - w / 2, e.y - w * .28, w, w * .56); g.restore(); botaoPorCima(i, e, t); o.fim = t >= 1; } };
+  if (parado) return;
+  ondas = ondas.filter(v => v.i !== i); o.i = i; ondas.push(o); if (ondas.length === 1) requestAnimationFrame(anda);
+}
+function botaoPorCima(i, e, t) { const p = 1 + .06 * Math.sin(Math.PI * Math.min(1, t * 3)); botao(i, e.x, e.y, e.w * p); }
+function anda() { desenha(); ondas = ondas.filter(o => !o.fim); if (ondas.length) requestAnimationFrame(anda); else desenha(); }
+
+/* ---- comandos */
+const diz = t => { $('recado').textContent = t; };
+const estilo = () => onde === 'botoes' ? est.botoes[escolhido][1] : est[onde].s;
+function mostra() {
+  for (const t of ['botoes','pedal','amp']) $('aba-' + t).setAttribute('aria-selected', t === onde);
+  $('titulo').textContent = onde === 'botoes' ? 'Selos' : 'Adesivos'; $('todos-l').hidden = onde !== 'botoes';
+  $('estilos').innerHTML = ESTILOS.map((n, i) => `<button data-e="${i}" aria-pressed="${i === estilo()}">${n}</button>`).join('');
+  for (const b of $('bichos').children) b.setAttribute('aria-pressed', onde === 'botoes' ? est.botoes[escolhido][0] === b.dataset.b : est[onde].l.some(a => a[0] === b.dataset.b));
+  $('ferros').hidden = onde === 'botoes' || !est[onde].l[colado];
+}
+function vai(q) {
+  onde = q; colado = -1; ondas = []; mede(); mostra();
+  diz(q === 'botoes' ? 'Toque num botão para ver a onda do acerto e escolha um selo para ele.' : 'Toque num adesivo para colar. Arraste com um dedo; com dois, gire e mude o tamanho.');
+  if (q === 'botoes') refaz(); else pede();
+}
+for (const q of ['botoes','pedal','amp']) $('aba-' + q).onclick = () => vai(q);
+$('estilos').onclick = e => { const b = e.target.closest('button'); if (!b || !pronto) return; const s = +b.dataset.e;
+  if (onde === 'botoes') { if ($('todos').checked) { for (const v of est.botoes) v[1] = s; refaz(); } else { est.botoes[escolhido][1] = s; refaz(escolhido); } onda(escolhido); } else { est[onde].s = s; pede(); } guarda(); mostra(); };
+$('todos').onchange = () => { if ($('todos').checked) { const s = est.botoes[escolhido][1]; for (const v of est.botoes) v[1] = s; refaz(); guarda(); } mostra(); };
+$('bichos').onclick = e => { const b = e.target.closest('button'); if (!b || !pronto) return; const n = b.dataset.b, f = ficha(n); if (!f.p) return;
+  if (onde === 'botoes') { est.botoes[escolhido][0] = n; refaz(escolhido); onda(escolhido); diz(`${f.nome} no botão ${NOMES[escolhido]}.`); }
+  else { const l = est[onde].l, j = l.findIndex(a => a[0] === n);
+    if (j >= 0) { colado = j; diz(`${f.nome} já está colado: agora é ele que você mexe.`); desenha(); }
+    else if (l.length > 2) return diz('Cabem três adesivos. Descole um para pôr outro.');
+    else { l.push([n, l.length === 2 ? -.5 : l.length ? .5 : 0, l.length ? -.45 : 0, l.length ? .55 : onde === 'amp' ? .85 : 1, 0]); colado = l.length - 1; pede(); diz(`${f.nome} colado. ${l.length} de 3.`); } }
+  guarda(); mostra(); };
+const mexe = f => () => { const a = est[onde].l[colado]; if (!a) return; f(a); a[3] = Math.min(1.8, Math.max(.3, a[3])); pede(); guarda(); mostra(); };
+$('menor').onclick = mexe(a => a[3] /= 1.12); $('maior').onclick = mexe(a => a[3] *= 1.12); $('girae').onclick = mexe(a => a[4] -= .2); $('girad').onclick = mexe(a => a[4] += .2);
+$('cima').onclick = mexe(a => { const l = est[onde].l; l.splice(colado, 1); l.push(a); colado = l.length - 1; });
+$('tirar').onclick = mexe(a => { est[onde].l.splice(colado, 1); colado = -1; diz(`${ficha(a[0]).nome} voltou para a coleção.`); });
+
+/* ---- dedos */
+const dedos = new Map(); let pega = null;
+const ponto = e => { const r = palco.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const raio = ([x, y]) => { const p = PECA[onde]; return [((x - ox) / esc - p.x - p.cx) / p.r, -((y - oy) / esc - p.y - p.cy) / p.r]; };
+function quem(v) { const l = est[onde].l, dentroDe = j => { const a = l[j]; if (!a) return false; const b = ficha(a[0]), x = v[0] - a[1], y = -(v[1] - a[2]), c = Math.cos(a[4]), s = Math.sin(a[4]); return Math.abs(x * c + y * s) < b.w / RAIO / 2 * a[3] && Math.abs(-x * s + y * c) < b.h / RAIO / 2 * a[3]; }; if (dentroDe(colado)) return colado; for (let j = l.length - 1; j >= 0; j--) if (dentroDe(j)) return j; return -1; }
+const quina = a => { const b = ficha(a[0]), w = b.w / RAIO / 2 * a[3], h = b.h / RAIO / 2 * a[3], c = Math.cos(a[4]), s = Math.sin(a[4]); return [a[1] + w * c - h * s, a[2] - (w * s + h * c)]; };
+palco.onpointerdown = e => { if (!pronto) return; const p = ponto(e);
+  if (onde === 'botoes') { const i = [0,1,2,3,4,5].find(i => { const c = cela(i); return Math.abs(p[0] - c.x) < c.w / 2 && Math.abs(p[1] - c.y) < c.w * .36; }); if (i === undefined) return; escolhido = i; mostra(); onda(i); diz(`Botão ${NOMES[i]}: ${ficha(est.botoes[i][0]).nome}. Escolha outro selo, se quiser.`); return; }
+  palco.setPointerCapture(e.pointerId); dedos.set(e.pointerId, p); const v = raio(p), l = est[onde].l;
+  if (dedos.size === 1) { const a = l[colado], q = a && quina(a);
+    if (q && Math.hypot(v[0] - q[0], v[1] - q[1]) * PECA[onde].r * esc < 26) pega = { quina: true, d: Math.hypot(v[0] - a[1], v[1] - a[2]), g: Math.atan2(-(v[1] - a[2]), v[0] - a[1]), s: a[3], t: a[4] };
+    else { colado = quem(v); pega = colado < 0 ? null : { x: v[0] - l[colado][1], y: v[1] - l[colado][2] }; } mostra(); desenha(); }
+  else if (dedos.size === 2 && l[colado]) { const [a, b] = [...dedos.values()].map(raio), c = l[colado]; pega = { dois: true, d: Math.hypot(a[0] - b[0], a[1] - b[1]), g: Math.atan2(-(b[1] - a[1]), b[0] - a[0]), mx: (a[0] + b[0]) / 2 - c[1], my: (a[1] + b[1]) / 2 - c[2], s: c[3], t: c[4] }; } };
+palco.onpointermove = e => { if (!dedos.has(e.pointerId)) return; dedos.set(e.pointerId, ponto(e)); const a = onde !== 'botoes' && est[onde].l[colado]; if (!pega || !a) return; const lim = (v, m) => Math.min(m, Math.max(-m, v));
+  if (pega.dois) { if (dedos.size < 2) return; const [p, q] = [...dedos.values()].map(raio); a[3] = pega.s * Math.hypot(p[0] - q[0], p[1] - q[1]) / Math.max(.05, pega.d); a[4] = pega.t + Math.atan2(-(q[1] - p[1]), q[0] - p[0]) - pega.g; a[1] = lim((p[0] + q[0]) / 2 - pega.mx, 2.2); a[2] = lim((p[1] + q[1]) / 2 - pega.my, 2.6); }
+  else { const v = raio(ponto(e)); if (pega.quina) { a[3] = pega.s * Math.hypot(v[0] - a[1], v[1] - a[2]) / Math.max(.05, pega.d); a[4] = pega.t + Math.atan2(-(v[1] - a[2]), v[0] - a[1]) - pega.g; } else { a[1] = lim(v[0] - pega.x, 2.2); a[2] = lim(v[1] - pega.y, 2.6); } }
+  a[3] = Math.min(1.8, Math.max(.3, a[3])); pega.foi = true; pede(true); };
+palco.onpointerup = palco.onpointercancel = e => { dedos.delete(e.pointerId); if (onde === 'botoes') return; if (dedos.size) { const v = raio([...dedos.values()][0]), a = est[onde].l[colado]; const f = pega && pega.foi; pega = a ? { x: v[0] - a[1], y: v[1] - a[2], foi: f } : null; } else { if (pega && pega.foi) { pede(); guarda(); } pega = null; } };
+palco.onkeydown = e => { const a = onde !== 'botoes' && est[onde].l[colado], d = { ArrowLeft: [-.06, 0], ArrowRight: [.06, 0], ArrowUp: [0, .06], ArrowDown: [0, -.06] }[e.key]; if (a && d) { e.preventDefault(); a[1] += d[0]; a[2] += d[1]; pede(); guarda(); } };
+new ResizeObserver(() => { if (pronto && palco.parentElement.clientWidth !== larg) { mede(); if (onde === 'botoes') desenha(); else pede(); } }).observe(palco.parentElement);
+
+/* ---- abrir */
+(async () => {
+  $('bichos').innerHTML = BICHOS.map(b => `<button data-b="${b.n}"><canvas width="128" height="128"></canvas>${b.nome}</button>`).join('');
+  E = (await WebAssembly.instantiate(Uint8Array.from(atob(MOTOR), c => c.charCodeAt(0)), {})).instance.exports;
+  for (const n of ['aros','tabua','pedal','amp']) fotos[n] = await abre(n + '.webp');
+  const ja = new Set([...est.botoes.map(b => b[0]), ...est.pedal.l.map(a => a[0]), ...est.amp.l.map(a => a[0])]);
+  await Promise.all([...ja].map(n => relevo(ficha(n)))); pronto = true; vai('botoes');
+  const mini = b => { const c = $('bichos').querySelector(`[data-b=${b.n}] canvas`), k = 128; E.scene(k, k, k * .47 / meio(b), k / 2, k / 2, .55); E.stick(lugar(b.n), 0, 0, 1, 0); E.paint(0, 1, 0xd8a24a); c.getContext('2d').drawImage(tira(k, k), 0, 0); };
+  for (const b of [...BICHOS].sort((a, c) => ja.has(c.n) - ja.has(a.n))) { try { await relevo(b); mini(b); } catch { $('bichos').querySelector(`[data-b=${b.n}]`).disabled = true; } await new Promise(r => setTimeout(r)); }
+})().catch(e => diz('A oficina não abriu neste aparelho: ' + e.message));
+}</script></body></html>

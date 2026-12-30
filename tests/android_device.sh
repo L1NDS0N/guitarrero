@@ -218,9 +218,11 @@ sleep 2; adb shell input keyevent HOME; sleep 2
 adb shell am start -n $P/.MainActivity >/dev/null; sleep 3; foto volta
 adb shell pidof $P >/dev/null 2>&1 || adb shell ps | grep -q $P && ok "sair e voltar" || no "o app fechou"
 # A noite do menu se cala fora da tela e volta com o jogo (#51)
-adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null
+adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null
 if MARCA=. espera '^NOITE ligada' 20; then
-  adb shell input keyevent HOME; MARCA=. espera '^NOITE calada' 10 && ok "fora da tela: a noite do menu se cala" || no "a noite do menu continua fora da tela"
+  MARCA=. espera '^TRILHA ligada' 40 && ok "a trilha do menu baixa e toca" || no "a trilha do menu não tocou"
+  adb shell input keyevent HOME; MARCA=. espera '^TRILHA calada' 10 && ok "fora da tela: a trilha se cala" || no "a trilha do menu continua fora da tela"
+  MARCA=. espera '^NOITE calada' 10 && ok "fora da tela: a noite do menu se cala" || no "a noite do menu continua fora da tela"
   adb logcat -c; adb shell am start -n $P/.MainActivity >/dev/null; MARCA=. espera '^NOITE ligada' 10 && ok "de volta ao menu: a noite volta" || no "de volta ao menu, a noite ficou muda"
 else no "a noite do menu não ligou"; fi
 adb logcat -d -v raw -s Guitarrero:V | grep -E 'ERRO cen' && no "a placa de vídeo não pintou o quintal"

@@ -158,7 +158,6 @@ final class Thumbs {
      *  Depois de glides(): to e from são os mesmos, e tie, na segunda nota, diz qual é. No PULL a primeira nota ganha os dois botões, mas continua valendo uma. */
     static final int HAMMER = 1, PULL = 2;
     private static final int TIE_MIN = 150, TIE_MAX = 460, TIES = 2500, NEXT = 900;     // ms entre as duas; ms entre uma ligada e outra; e, com as marcas da música, o mínimo
-    /** Pista de onde a ligação sai: no PULL, a que se solta. */
     /** Aonde chega, no slide, o dedo que está na pista l; -1 se dali não sai nenhum. O slide de um acorde (#250) tem dois caminhos, na mesma ordem dos dois lados. */
     static int goal(Rules.Note b, int l) {
         if (l < 0 || (b.from.mask >> l & 1) == 0) return -1;
@@ -166,6 +165,7 @@ final class Thumbs {
         for (int k = Integer.bitCount(b.from.mask & (1 << l) - 1); k > 0; k--) m &= m - 1;
         return m == 0 ? -1 : Integer.numberOfTrailingZeros(m);
     }
+    /** Pista de onde a ligação sai: no PULL, a que se solta. */
     static int source(Rules.Note b) { return 31 - Integer.numberOfLeadingZeros(b.from.mask & ~b.mask); }
     private static boolean busy(Rules.Note n) { return n.pull != null || n.moon > 0 || n.to != null || n.from != null; }
     static void ties(Rules.Note[] notes, int lanes, int[][] moves) {

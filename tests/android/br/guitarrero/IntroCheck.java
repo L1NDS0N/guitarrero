@@ -178,7 +178,7 @@ final class IntroCheck {
             q.web = true; q.join();
             if (mine) { Object[] s = song("Trio - Coco Novo.mp3"); q.g.bring((File) s[0], (String) s[1], null, null); q.until(() -> !q.g.studio.busy, 16, "converter"); }
             Check.plank(q, 1); q.step(16);
-            q.tap(300, (360 - 290) / 2f + 124 + 23);         // Abrir sala na Wi-Fi
+            Check.host(q);
             q.until(() -> q.g.screen == Game.Screen.ROOM, 16, "abrir a sala");
             q.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); q.step(16);          // o que a página da ligação diz ao abrir
             q.g.talk.served = true;                         // o anfitrião só responde com duas pessoas; aqui basta a tela

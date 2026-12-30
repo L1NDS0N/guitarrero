@@ -118,9 +118,9 @@ final class ScoresCheck {
         must(p.g.screen == Game.Screen.RANK, "abrir os recordes no fim, ficou em " + p.g.screen);
         seen(p, "marcas-meu");
         must(p.g.records.book.find(id).mine.size() == 2 && p.g.records.book.find(id).mine.get(1).day == 0, "o recorde sem data continua valendo: " + p.g.records.book);
-        p.tap(400, 7 + 54 + 15); must(p.g.records.tab == 1, "aba da turma");
+        Check.on(p, "Da turma"); must(p.g.records.tab == 1, "aba da turma");
         seen(p, "marcas-turma");
-        p.tap(400 + 145, 7 + 90 + 14); seen(p, "marcas-turma-vazia");
+        Check.on(p, "A dois"); seen(p, "marcas-turma-vazia");
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.END, "voltar ao fim da partida, ficou em " + p.g.screen);
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.SONGS, "voltar às músicas");
         p.shot("marcas-lista");
@@ -135,7 +135,7 @@ final class ScoresCheck {
         for (Library.Song s : q.g.lib.songs) if (s.id.equals("coco-do-lobisomem")) q.g.song = s;
         Check.song(q, "Coco do Lobisomem"); Check.on(q, "Recordes"); seen(q, "marcas-antiga");
         must(q.g.screen == Game.Screen.RANK && q.g.records.book.maps.size() == 1 && q.g.records.book.maps.get(0).mine.get(0).score == 7650, "recorde antigo: " + q.g.records.book);
-        q.tap(320 - 212 + 160, 7 + 90 + 14); seen(q, "marcas-regra-antiga");                            // Difícil: só estrelas, da regra antiga
+        Check.on(q, "Difícil"); seen(q, "marcas-regra-antiga");                            // Difícil: só estrelas, da regra antiga
         must(q.g.records.book.maps.size() == 1, "pontos da regra antiga não entram: " + q.g.records.book);
         System.out.println("  ok   recordes: festa, convite, Meu, Da turma, recorde sem data e as duas entradas, telas de 640 e 800");
     }

@@ -375,6 +375,7 @@ final class Game implements Rules.Events {
     void toCloud() { if (cloudScreen != null) cloudScreen.open(screen); }
     void offLan() { if (lan) { closeLan(); if (screen == Screen.CUP) cups.open(); } }
     void quiet() { notice = ""; }
+    String nick() { return nick; }
     /** As músicas do jogo, sem as da pessoa. */
     List<Library.Song> ours() { List<Library.Song> l = new ArrayList<>(); for (Library.Song s : lib.songs) if (s.root == null) l.add(s); return l; }
     String title(String id) { for (Library.Song s : ours()) if (s.id.equals(id)) return s.title; return "Música nova"; }
@@ -1231,7 +1232,7 @@ final class Game implements Rules.Events {
             case MENU: w = Home.UP_W; h = Home.UP_H; break;
             case CAMPAIGN: w = CampanhaScreen.UP_W; h = CampanhaScreen.UP_H; break;
             case INTRO: w = 400; break;
-            case DRILLS: h = DrillScreen.UP_H + 14; break;
+            case DRILLS: if (drills.card()) h = DrillScreen.UP_H + 14; else { w = Steps.UP_W; h = DrillScreen.LIST_H; } break;
             case OPTIONS: w = 372; h = OptionsScreen.UP_H; break;
             case SEAT: w = 552; break;
             case BELLS: h = BellScreen.UP_H; break;
@@ -1242,7 +1243,7 @@ final class Game implements Rules.Events {
             case STUDIO: if (shelf.plain()) { w = Steps.UP_W; h = Steps.UP_H; } else h = 726; break;
             case SONGS: if (!parts.open()) { w = Steps.UP_W; h = Steps.UP_H; } break;
             case BLOCK: case SPACE: h = 690; break;
-            case RANK: w = 464; break;
+            case RANK: case ONLINE: w = Steps.UP_W; h = Steps.UP_H; break;
             case VOICE: h = 520; break;
             case LOBBY: h = Lobby.UP_H + 14; break;
             case CUP: h = CupScreen.UP_H + 14; break;
@@ -1981,7 +1982,6 @@ final class Game implements Rules.Events {
     }
     final Lobby lobby;
     Online wan() { return wan; }
-    String nick() { return nick; }
     String notice() { return notice; }
     void notice(String s) { notice = s; }
     /** Pela lista de salas: id de uma pública, ou null para criar uma. */
@@ -2227,25 +2227,28 @@ final class Game implements Rules.Events {
 
     private void drawOnline() {
         boolean inet = wan != null, wifi = wifi();
-        float x = vw / 2 - 190, y = card(430, inet && wifi ? 340 : 290, "duelo".equals(wish) ? "Duelo de Viola" : "Co-op na Fogueira"), by = y + 124;
+        String here = "duelo".equals(wish) ? "Duelo de Viola" : "Co-op na Fogueira";
+        Stall f = new Stall(this, a, vw, here, here, 860);
+        float sheet = Math.min(430, f.w), w = sheet - 36, x = f.x + f.w / 2 - w / 2, tall = inet && wifi ? 268 : 216, y = f.tall ? f.y - 38 : Math.max(f.y, f.y + (f.h - tall) / 2) - 38, by = y + 128, half = (w - 8) / 2, third = (w - 14) / 3;
+        a.paper(f.x + f.w / 2 - sheet / 2, y + 38, sheet, tall);
         a.text("Seu nome (aparece para os outros" + (inet ? " e no ranking)" : ")"), x + 66, y + 60, 13.5f, Art.INK, -1, false, false);
-        faceButton(pic, x, y + 53, 57, false, () -> { screen = Screen.FACES; focus = -1; });
-        button(nick, x + 66, y + 72, 218, 38, false, false, () -> host.ask("Seu nome", nick, Names.MAX, s -> nick = Names.clean(s)));
-        button("Sortear", x + 290, y + 72, 90, 38, false, false, () -> { String[] n = a.names.draw(nick); nick = n[0]; host.save("pic", pic = n[1]); });
+        faceButton(pic, x, y + 53, 57, false, () -> { screen = Screen.FACES; focus = -1; }); buttons.get(buttons.size() - 1).text = "Rosto";
+        button(nick, x + 66, y + 72, w - 162, Buttons.LEAST, false, false, () -> host.ask("Seu nome", nick, Names.MAX, s -> nick = Names.clean(s)));
+        button("Sortear", x + w - 90, y + 72, 90, Buttons.LEAST, false, false, () -> { String[] n = a.names.draw(nick); nick = n[0]; host.save("pic", pic = n[1]); });
         if (inet) {
-            button("Criar sala", x, by, 122, 46, true, true, () -> enter(nick, null));
-            button("Ver salas", x + 129, by, 122, 46, false, false, () -> { if (named()) lobby.open(); });
-            button("Com código", x + 258, by, 122, 46, false, false, () -> host.ask("As quatro letras da sala", "", 4, s -> enter(nick, s.trim().toUpperCase(java.util.Locale.ROOT))));
+            button("Criar sala", x, by, third, 46, true, true, () -> enter(nick, null));
+            button("Ver salas", x + third + 7, by, third, 46, false, false, () -> { if (named()) lobby.open(); });
+            button("Com código", x + 2 * third + 14, by, third, 46, false, false, () -> host.ask("As quatro letras da sala", "", 4, s -> enter(nick, s.trim().toUpperCase(java.util.Locale.ROOT))));
             by += 52;
         }
         if (wifi) {
-            button("Abrir sala na Wi-Fi", x, by, 185, 46, !inet, !inet, this::lanOpen);
-            button("Na mesma Wi-Fi", x + 195, by, 185, 46, false, false, this::lanFind);
+            button("Abrir sala na Wi-Fi", x, by, half, 46, !inet, !inet, this::lanOpen);
+            button("Na mesma Wi-Fi", x + half + 8, by, half, 46, false, false, this::lanFind);
             by += 52;
         }
-        lines(notice, by + 12, 380);
-        button("Voltar", x, by + 56, 120, 36, false, false, () -> { stands.leave(""); menu(); });
-        if (inet) button("Assistir com o código", x + 130, by + 56, 250, 36, false, false, () -> host.ask("As quatro letras da sala", "", 4, s -> watch(s.trim().toUpperCase(java.util.Locale.ROOT))));
+        if (inet) { button("Assistir com o código", x, by, w, Buttons.LEAST, false, false, () -> host.ask("As quatro letras da sala", "", 4, s -> watch(s.trim().toUpperCase(java.util.Locale.ROOT)))); by += 48; }
+        lines(notice, f.x + f.w / 2, by + 12, w);
+        f.rail(this, vw);
     }
 
     void faceButton(String key, float x, float y, float size, boolean on, Runnable go) {
@@ -2380,12 +2383,13 @@ final class Game implements Rules.Events {
         lines(notice, y + 258, 380);
         button("Voltar", x, y + 284, 120, 36, false, false, this::back);
     }
-    private void lines(String s, float y, float w) {        // quebra em até duas linhas
+    private void lines(String s, float y, float w) { lines(s, vw / 2, y, w); }
+    private void lines(String s, float x, float y, float w) {        // quebra em até duas linhas
         int cut = s.length();
         while (cut > 0 && a.width(s.substring(0, cut), 14) > w) cut = s.lastIndexOf(' ', cut - 1);
         if (cut <= 0) cut = s.length();
-        a.text(s.substring(0, cut), vw / 2, y, 14, 0xff7a1f12, 0, false, false);
-        a.text(s.substring(cut).trim(), vw / 2, y + 18, 14, 0xff7a1f12, 0, false, false);
+        a.text(s.substring(0, cut), x, y, 14, 0xff7a1f12, 0, false, false);
+        a.text(s.substring(cut).trim(), x, y + 18, 14, 0xff7a1f12, 0, false, false);
     }
 
     private void row(String title, String[] names, String[] values, String now, boolean mine, float x, float y, float w, Answer go) {

@@ -64,7 +64,7 @@ public final class Check {
         public void duck(boolean d) { }
         boolean low; public void lower(boolean l) { low = l; }
         public void fx(String n, float r, float v) { fx.add(n); }
-        boolean night; public void ambience(boolean a) { night = a; }
+        boolean night; public void ambience(boolean a) { night = a; } int theme; public void theme(int l) { theme = l; }
         final List<Integer> bar = new ArrayList<>(); public void lever(int way, int semis) { bar.add(way); }
         List<org.json.JSONArray> chains = new ArrayList<>(), demo; public void pedals(List<org.json.JSONArray> l) { chains = l; } public void hear(List<org.json.JSONArray> l, String p) { demo = l; timbre = p; }
         String timbre;

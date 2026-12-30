@@ -328,9 +328,13 @@ public final class Check {
             public int play(String n, float r, float v) { out.add(n); if (n.startsWith("miss")) vol[0] += v; return out.size(); }
             public void stop(int id) { cut.add(id); }
         });
-        c.miss(0, 1, true); c.miss(200, 1, true); must(out.equals(Arrays.asList("wrong", "miss")), "intervalo " + out);
+        c.miss(0, 1, true); c.miss(200, 1, true); must(out.size() == 2 && out.get(0).equals("wrong") && out.get(1).startsWith("miss"), "intervalo " + out);
         c.miss(500, 1, true); must(c.cries(560) == 2 && cut.isEmpty(), "dois gritos ao mesmo tempo");
         c.miss(960, 1, true); must(c.cries(970) == 3 && vol[0] <= 1.001f, "três gritos, volume " + vol[0]);
+        Cries d0 = new Cries(null);
+        Random rnd = new Random(4); String was0 = ""; int plain = 0; Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 2000; i++) { String s = d0.scream(rnd.nextDouble(), rnd.nextDouble(), rnd.nextDouble()); must(!s.split("-")[0].equals(was0.split("-")[0]), "o mesmo grito duas vezes: " + s); seen.add(was0 = s); if (!s.contains("-")) plain++; must(new File(assets, "sfx/" + s + ".ogg").isFile(), "falta o som " + s); }
+        must(seen.size() == 24 && plain > 900 && plain < 1100, "gritos: " + seen.size() + ", sem filtro " + plain);
         Cries d = new Cries(new Cries.Out() { public int play(String n, float r, float v) { return 1; } public void stop(int id) { } });
         for (int t = 0; t < 9000; t += 450) { d.miss(t, 0.9f, true); must(d.cries(t) <= 3, "gritos demais"); }
         int was = out.size(); c.miss(5000, 1, false); must(out.size() == was + 1 && out.get(was).equals("wrong"), "sem grito, só a nota errada");
@@ -1081,7 +1085,7 @@ public final class Check {
         while (p.g.screen == Game.Screen.PLAY) p.step(33);                                       // ninguém toca
         must(p.g.rules.failed() && p.snd.fx.contains("miss") && p.snd.fx.contains("gameover"), "fim de jogo: " + p.snd.fx);
         for (int i = 0; i < 70; i++) p.step(16);                                                // passada a tranca, o "taca o pau"
-        must(p.snd.fx.lastIndexOf("go") > p.snd.fx.indexOf("gameover"), "taca o pau no fim de jogo: " + p.snd.fx);
+        must(p.snd.fx.lastIndexOf("taca") > p.snd.fx.indexOf("gameover"), "taca o pau no fim de jogo: " + p.snd.fx);
         p.step(16); p.shot("fim-de-jogo");
         said("over", p.g.headline); said("danger", p.g.saying());
         p.g.key(Game.Key.BACK); p.step(16);

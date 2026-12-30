@@ -1093,7 +1093,7 @@ const cases = {
   },
   async 'filtros de voz'() {                                  // o código do filtro fora do navegador e, nele, com um tom conhecido no lugar do microfone
     const a = await open('?auto', { before: tone }), b = await open('?auto', { before: tone });
-    const pcm = await a.evaluate(async () => { const c = new OfflineAudioContext(1, 48000, 48000), d = await c.decodeAudioData(await (await fetch('assets/go.mp3')).arrayBuffer()); return [...d.getChannelData(0)]; });
+    const pcm = await a.evaluate(async b => { const c = new OfflineAudioContext(1, 48000, 48000), d = await c.decodeAudioData(Uint8Array.from(b).buffer); return [...d.getChannelData(0)]; }, [...fs.readFileSync(path.join(ROOT, 'assets/sfx/go.mp3'))]);       // a voz da casa, sem filtro
     await new Promise((ok, no) => {                          // noutro processo: são segundos de conta, e o servidor das salas mora neste
       const j = require('node:child_process').spawn(process.execPath, [path.join(__dirname, 'filters_test.mjs'), '-'], { stdio: ['pipe', 'ignore', 'pipe'] });
       let bad = ''; j.stderr.on('data', d => { bad += d; }); j.on('close', c => c ? no(new Error(bad)) : ok()); j.stdin.end(Buffer.from(Float32Array.from(pcm).buffer));
@@ -2796,9 +2796,9 @@ const cases = {
   async 'sons do erro'() {                                  // a corda só soa quando arrebenta, um grito não corta o outro, o quarto espera, e a pausa cala tudo
     const p = await open('?auto', { before: p => p.addInitScript(sizes => {
       window.shots = []; const read = BaseAudioContext.prototype.decodeAudioData; BaseAudioContext.prototype.decodeAudioData = function (b, ...a) { const n = sizes[b.byteLength]; return read.call(this, b, ...a).then(x => (x.of = n, x)); }; const go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop;
-      AudioBufferSourceNode.prototype.start = function (...a) { const s = { of: this.buffer.of, on: true }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; }); return go.apply(this, a); };
+      AudioBufferSourceNode.prototype.start = function (...a) { const s = { of: this.buffer.of, on: true, in: a[0] - this.context.currentTime }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; }); return go.apply(this, a); };
       AudioBufferSourceNode.prototype.stop = function (...a) { if (this.shot) this.shot.cut = true; return end.apply(this, a); };
-    }, Object.fromEntries(['miss', 'miss2', 'snap', 'wrong'].map(n => [fs.statSync(path.join(ROOT, `web/assets/${n}.mp3`)).size, n]))) });
+    }, Object.fromEntries([...fs.readdirSync(path.join(ROOT, 'web/assets/gritos')).map(f => [`gritos/${f}`, f.slice(0, -4)]), ...['snap', 'wrong', 'azul', 'taca', 'gameover'].map(n => [`${n}.mp3`, n])].map(([f, n]) => [fs.statSync(path.join(ROOT, 'web/assets', f)).size, n]))) });
     await begin(p, 'Coco do Lobisomem', 'Expert', 4);
     const kinds = () => p.evaluate(() => ({ snap: shots.filter(s => s.of === 'snap').length, wrong: shots.filter(s => s.of === 'wrong').length, cry: shots.filter(s => /^miss/.test(s.of)), t: guitarrero.play.combo }));
     await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda
@@ -2819,10 +2819,12 @@ const cases = {
       return out;
     });
     assert.deepStrictEqual([got.gap, got.two, got.whole, got.most <= 3, got.sum <= 1, got.mute], [1, 2, true, true, true, [1, 0]], JSON.stringify(got));
-    await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); });
+    await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); snd.star(); });
     await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await p.waitForFunction(() => shots.every(s => !s.on), null, { timeout: 700 });
-    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala'];
+    const said = await p.evaluate(async () => { const snd = await import('/js/sound.js'); shots.length = 0; snd.star(); snd.over(); return shots.map(s => [s.of, Math.round(s.in * 10) / 10]); });
+    assert.deepStrictEqual(said, [['azul', 0], ['gameover', 0], ['taca', 1]], 'o lobisomem fala no fogo azul, e 1 s depois da pancada');
+    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala; vidro, fala e uivo no fogo azul'];
   },
   async 'editor de notas'() {                               // música em branco, editada só com o dedo a 640x360, testada, salva, tocada e no disco de PS1
     const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), ed = '#editor';

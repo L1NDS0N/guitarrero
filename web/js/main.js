@@ -76,7 +76,7 @@ import { pieces, Strike } from './kit.js';
 import { drawHome, dressIcons, resume as lastSong } from './home.js';
 import { front as upper, leave, setupBack } from './voltar.js';
 import { Previa } from './previa.js';
-import { Passos, cover, COVERS, SHEET, FACE, HARD } from './passos.js';
+import { Passos, cover, COVERS, SHEET, PART, DIFF, FACE, HARD } from './passos.js';
 import { ask, Minhas } from './minhas.js';
 import { renamed } from './find.js';
 
@@ -310,7 +310,6 @@ async function begin(voice = false) {
   if (!sel || voice !== true && !sel.notes[opt.diff] || loading) return;
   singing = voice === true;                                // o clique do botão também chega aqui
   byHand = opt.hand && !!maos && !auto && !singing;
-  if (byHand && maos.green) return openHand();               // guitarra no braço: antes, mostrar os dedos
   if (byHand && maos.signs && !maos.school.ready) return openHand();     // ainda não sabe nenhuma letra: primeiro a escolinha
   await load(sel);
   if (chart && screen === 'carregando' && !loading && $('#carga-erro').hidden) aim(() => restart(FULL));
@@ -1725,7 +1724,7 @@ function setupHand() {
   const box = $('#mao');
   maos = new Maos(box, {
     save: (on, fix) => { if (!room) opt.hand = on; opt.handFix = fix; store(); drawHandButtons(); if (screen === 'musicas') drawList(); },
-    close: () => box.close(), star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem os gestos!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
+    close: () => { box.close(); if (opt.hand && screen === 'musicas' && steps?.at === PART) steps.go(DIFF); }, star: () => { if (screen === 'jogo' && air) input.cmds.push('star'); }, lost: () => { air = null; if (match) { if (byHand) say('A câmera parou: toque sem os gestos!', performance.now()); byHand = false; noHand = true; } else if (screen === 'jogo' && byHand) pause('A câmera parou.'); }, offset: () => opt.offset,
     mode: m => { opt.handMode = m; store(); drawHandButtons(); if (screen === 'musicas') drawList(); }, learn: l => { opt.signs = l; store(); }, arm: k => { opt.arm = k; store(); }, room: () => !!(match || room),
   }, { fix: opt.handFix, mode: opt.handMode, known: opt.signs, arm: opt.arm });
   box.onclose = () => { if (maos.shown) maos.leave(); if (!opt.hand || screen !== 'musicas') maos.close(); };

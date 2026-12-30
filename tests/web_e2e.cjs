@@ -2398,27 +2398,34 @@ const cases = {
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [b, `mesmas setas no celular e no controle; ${r.hits} acertos e ${r.misses} erros apontando o manche; o teclado toca sem`];
   },
-  async 'guitarra no braço'() {                             // #169: mostra os dedos uma vez, vê as cores no braço, e a partida é com quatro notas; os pontos das mãos são inventados
+  async 'guitarra no braço'() {                             // #169: vê as cores no braço, pousa os dedos uma vez, sem aula, e a partida é com quatro notas; os pontos das mãos são inventados
     const p = await open('', { kept: { ...SEEN, diff: 2, lanes: 5 }, before: lens }), base = JSON.parse(fs.readFileSync(path.join(__dirname, 'maos/braco.json')))[0].points.find(Boolean);
     await p.evaluate(base => {                              // up: os dedos no ar, do indicador ao mínimo. A câmera de mentira segue ligada, mas quem fala é esta mão
       window.up = []; const hear = guitarrero.maos.camera.on;
-      const hand = (up, dx, dy) => base.map(([x, y], i) => { const f = i - 5 >> 2, n = (i - 5) % 4, b = base[5 + f * 4]; if (i > 4 && n && up.includes(f)) { x += (b[0] - x) * 0.22 * n; y += (b[1] - y) * 0.22 * n; } return [x + dx, y + dy]; });
+      const hand = up => base.map(([x, y], i) => { const f = i - 5 >> 2, n = (i - 5) % 4, b = base[5 + f * 4]; if (i > 4 && n && up.includes(f)) { x += (b[0] - x) * 0.22 * n; y += (b[1] - y) * 0.22 * n; } return [x, y + 0.05]; });
+      const of = (l, k) => l.reduce((s, i) => s + base[i][k] / l.length, 0), w = 4 / 3, x = (of([5, 9, 13, 17], 0) - base[0][0]) * w, y = of([5, 9, 13, 17], 1) - base[0][1], n = Math.hypot(x, y);      // a mão do braço, que atravessa a tela por baixo dos dedos
+      const arm = base.map(p => { const a = (p[0] - base[0][0]) * w, b = p[1] - base[0][1]; return [of([8, 12, 16, 20], 0) + ((a * x + b * y) / n + n) / w, of([8, 12, 16, 20], 1) + 0.05 + (b * x - a * y) / n]; });
       guitarrero.maos.camera.on = m => { if (m.lost) hear(m); };
-      setInterval(() => { if (guitarrero.maos.live) hear({ t: performance.now() - 40, hands: [hand(up, 0, 0.05), hand([0, 1, 2, 3], 0.3, -0.5)], wide: 4 / 3 }); }, 25);
+      window.pousada = false; let last = 0; setInterval(() => { const now = performance.now(); if (guitarrero.maos.live && now - last > (guitarrero.screen === 'jogo' ? 20 : 120)) { last = now; hear({ t: performance.now() - 40, hands: [pousada ? hand(up) : null, arm], wide: w }); } }, 25);      // até a partida, oito leituras por segundo, como num celular simples
     }, base);
     await step(p, 'instrumento'); await p.click('#com-mao');
     await p.click('#mao [data-modo=braco]'); await shot(p, 'braco-desenho');
     await p.click('#mao >> text=Ligar a câmera');
-    await p.waitForFunction(() => /Pouse/.test(document.querySelector('.mao-recado').textContent), null, { timeout: 30000 }); await shot(p, 'braco-pousar');
-    await p.waitForFunction(() => /levante os quatro/.test(document.querySelector('.mao-recado').textContent), null, { timeout: 15000 });
-    await p.evaluate(() => { up = [0, 1, 2, 3]; });
+    await p.waitForFunction(() => /Agora pouse/.test(document.querySelector('.mao-recado').textContent), null, { timeout: 30000 }); await shot(p, 'braco-pousar');
+    assert.strictEqual(await p.evaluate(() => guitarrero.maos.hands.bands(4 / 3).spots.length), 4, 'só com o braço à vista as cores já estão nele');
+    await p.evaluate(() => { pousada = true; });
     await p.waitForFunction(() => /Pronto!/.test(document.querySelector('.mao-recado').textContent), null, { timeout: 15000 });
+    await p.evaluate(() => { up = [0, 1, 2, 3]; }); await p.waitForTimeout(600);
     await p.evaluate(() => { up = [0, 1, 3]; });
     await p.waitForFunction(() => document.querySelectorAll('.mao-pinos span.aceso').length === 1, null, { timeout: 5000 }); await shot(p, 'braco-toca');
     assert.strictEqual(await p.locator('.mao-pinos span').count(), 4, 'com cinco cordas, são quatro cores');
     const kept = await p.evaluate(() => JSON.parse(localStorage.guitarrero));
-    assert(kept.hand && kept.handMode === 'braco' && kept.arm.tips.length === 4, 'guardado neste aparelho');
+    assert(kept.hand && kept.handMode === 'braco' && !kept.arm, 'sem a aula, nada se guarda');
     await p.evaluate(() => { up = [0, 1, 2, 3]; }); await p.locator('#mao').getByRole('button', { name: 'Pronto', exact: true }).click();
+    const at = () => p.getAttribute('#menu', 'data-passo');
+    assert.strictEqual(await at(), 'dificuldade', 'com a câmera ligada, o passo seguinte é a dificuldade');
+    await p.click('#passos >> text=Instrumento'); assert.strictEqual(await at(), 'instrumento'); await shot(p, 'braco-passos');
+    await p.click('#passos >> text=Dificuldade'); assert.strictEqual(await at(), 'dificuldade', 'o rodapé também leva para a frente');
     await begin(p, 'Baião do Quintal', 'Difícil', 5);
     await p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.air, null, { timeout: 30000 });
     assert.strictEqual(await p.evaluate(() => guitarrero.play.lanes), 4);

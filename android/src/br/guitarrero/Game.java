@@ -677,6 +677,7 @@ final class Game implements Rules.Events {
     }
     /** Letras de Libras; na sala, a mão é sempre a pinça. */
     private boolean signs() { return hand.signs && !match && room == null; }
+    private boolean aimed;                                  // a tela dos gestos foi aberta pelo cartão do passo 2
     private boolean onArm() { return hand.arm && !match && room == null; }
     private String byWay() { return signs() ? "libras" : onArm() ? "braco" : Hand.PINCH; }      // na sala, a mão é sempre a pinça
     private int nowLanes() { return onDrill() ? 4 : set() ? mLanes : byHand && signs() ? Libras.KEYS.length : byHand && onArm() ? Math.min(4, lanes) : kit() ? Kit.LANES : lanes; }
@@ -1172,6 +1173,7 @@ final class Game implements Rules.Events {
         camera();
         if (match && byHand && screen == Screen.LOADING && hand.why != null) { byHand = false; noHand = true; }      // na sala ninguém espera: começa com os polegares
         boolean team = room != null || match;
+        if (aimed && !hand.adjusting) { aimed = false; if (hand.on && screen == Screen.SONGS && steps.at == Steps.PART) steps.go(Steps.DIFF); }      // ligou a câmera: falta a dificuldade
         hand.step(t, byHand && screen == Screen.PLAY && endAt == 0, screen == Screen.LOADING || aiming || team && iReady(), team ? handed() || byHand : attempt == null && (hand.on || byHand) && AIM.contains(screen));
         Runnable r;
         synchronized (this) { r = ready; if (!byHand && !singing || byHand && hand.air != null || singing && canto.live() || screen != Screen.LOADING) ready = null; else r = null; }
@@ -1732,7 +1734,7 @@ final class Game implements Rules.Events {
         }
         if (x != null) l.add(new Steps.Card("mais", "Outro", "Instrumentos", "radio", false, false, () -> parts.open(s)));
         if (canto != null && canto.can(s)) l.add(new Steps.Card("voz", "Cantar", "No microfone", "cantora", false, false, canto::open));
-        if (hand.able) l.add(new Steps.Card("gestos", "Com gestos", !hand.on ? "Pela câmera" : hand.label(), "et", hand.on, false, () -> hand.adjust(lanes)));      // desligar e trocar de jeito é lá dentro
+        if (hand.able) l.add(new Steps.Card("gestos", "Com gestos", !hand.on ? "Pela câmera" : hand.label(), "et", hand.on, false, () -> { aimed = true; hand.adjust(lanes); }));      // desligar e trocar de jeito é lá dentro
         return l;
     }
     private static String face(String part) { return part.equals("baixo") ? "baixista" : part.equals("bateria") ? "zabumbeira" : part.equals("teclado") ? "sanfoneiro" : part.equals("voz") ? "cantora" : "guitarrista"; }

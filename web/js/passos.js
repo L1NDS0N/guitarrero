@@ -242,7 +242,7 @@ export class Passos {
     $('#tocar').disabled = !H.can() || at === COVERS && this.guest;
     document.querySelectorAll('#passos button').forEach((b, i) => {
       const done = i < Math.max(0, at - 1), here = i === Math.max(0, at - 1);
-      b.disabled = !done; b.className = done ? 'feito' : ''; b.toggleAttribute('aria-current', here); b.firstChild.textContent = done ? '✓' : i + 1;
+      b.disabled = here || !s; b.className = done ? 'feito' : ''; b.toggleAttribute('aria-current', here); b.firstChild.textContent = done ? '✓' : i + 1;
       if (here) b.setAttribute('aria-current', 'step');
     });
     if (!s) return;

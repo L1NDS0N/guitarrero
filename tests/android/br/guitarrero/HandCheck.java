@@ -212,7 +212,7 @@ final class HandCheck {
         must(p.g.hand.adjusting, "o botão das opções abre a tela da câmera");
     }
 
-    /** Guitarra no braço (#169): primeiro mostrar os dedos, e depois a partida com quatro notas; é sempre a página que lê, e o recorde é à parte. */
+    /** Guitarra no braço (#169): Tocar começa a partida, com quatro notas, sem exigir aula nenhuma; é sempre a página que lê, e o recorde é à parte. */
     private static void arm(float vw) throws Exception {
         Map<String, String> prefs = new HashMap<>();
         prefs.put("lanes", "5");
@@ -224,10 +224,10 @@ final class HandCheck {
         w.say("pronto"); w.say("salvar", "on", true, "fix", 0); w.say("modo", "mode", "braco"); w.say("sair"); p.step(16);
         must("1 0 braco 0".equals(prefs.get("mao")) && p.g.hand.label().contains("teste"), "jeito guardado: " + prefs);
         p.shot("braco-musicas-" + (int) vw);
-        Check.on(p, "Tocar"); p.step(16);
-        must(p.g.screen == Game.Screen.SONGS && p.g.hand.adjusting && w.last().getString("mode").equals("braco") && w.last().isNull("arm"), "sem mostrar os dedos, Tocar leva à câmera: " + w.last());
-        w.say("braco", "v", new JSONObject("{\"size\":0.3}")); w.say("sair"); p.step(16);
-        must(prefs.get("braco").contains("0.3"), "os dedos ficam guardados");
+        must(p.g.steps.at == Steps.DIFF, "com a câmera ligada, o passo seguinte é a dificuldade: " + p.g.steps.at);
+        Check.on(p, "Instrumento"); p.step(16); must(p.g.steps.at == Steps.PART, "o rodapé leva para trás"); Check.on(p, "Dificuldade"); p.step(16); must(p.g.steps.at == Steps.DIFF, "e para a frente");
+        w.say("braco", "v", new JSONObject("{\"size\":0.3}"));
+        must(prefs.get("braco").contains("0.3"), "a aula, para quem a faz, fica guardada");
         Check.on(p, "Tocar");
         for (int i = 0; i < 60; i++) { p.step(16); Thread.sleep(3); }
         must(w.last().getString("k").equals("tocar") && w.last().getInt("lanes") == 4 && w.last().getString("mode").equals("braco") && w.last().getJSONObject("arm").getDouble("size") == 0.3, "pedido de tocar: " + w.last());

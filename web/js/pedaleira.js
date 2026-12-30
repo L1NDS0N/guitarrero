@@ -4,6 +4,7 @@ import { amp, amps, chains, flip, free, knobs, move, put, rig, RIGS, room, shelf
 
 const el = (tag, cls = '', ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const button = (text, act, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = act; return b; };
+const DRUMS = 'bateria';                                     // sem amplificador, e o balanço dela é a virada
 const COLS = 6, SWING = 3.2;                                 // por linha da folha (tools/pedais_art.py); balanços por segundo da prévia, enquanto ninguém põe o dedo
 
 export class Pedaleira {
@@ -17,15 +18,15 @@ export class Pedaleira {
   get demoAmp() { return this.#on ? this.#box_().id : null; }
   /** Quantos pedais soam na prévia; null: calada. */
   get demo() { return this.#on ? this.#sound().length : null; }
-  // Cada instrumento tem a sua montagem; enquanto a pessoa não monta a do baixo ou a do teclado, vale a da guitarra
-  #kept(part) { return rig(this.#T, this.#home.got(), (part === 'guitarra' ? null : this.#opt.rigs?.[part]) ?? this.#opt.rig, part); }
+  // Cada instrumento tem a sua montagem; enquanto a pessoa não monta a do baixo ou a do teclado, vale a da guitarra. A bateria começa vazia: o efeito dela soa em todo acerto
+  #kept(part) { return rig(this.#T, this.#home.got(), (part === 'guitarra' ? null : this.#opt.rigs?.[part]) ?? (part === DRUMS ? [] : this.#opt.rig), part); }
   get list() { return this.#kept(this.#part); }
   /** O amplificador de um instrumento, com os botões de cada um. */
-  #amps(part = this.#part) { return amps(this.#T, this.#home.got(), this.#opt.amps?.[part] ?? this.#opt.amps?.guitarra); }
+  #amps(part = this.#part) { return amps(this.#T, this.#home.got(), part === DRUMS ? null : this.#opt.amps?.[part] ?? this.#opt.amps?.guitarra); }
   #build({ id, set }) { return id ? amp(this.#T, id, set) : null; }
   get part() { return this.#part; }
   /** Leva para a partida os pedais ligados e o amplificador do instrumento que se vai tocar. */
-  use(part = 'guitarra') { const on = RIGS.includes(part); if (on) this.#part = part; const a = on && this.#amps(part); this.#home.snd.setPedals(on ? chains(this.#T, this.#kept(part)) : [], a ? this.#build({ id: a.on, set: knobs(a, a.on) }) : null); }
+  use(part = 'guitarra') { const on = RIGS.includes(part); if (on) this.#part = part; const a = on && this.#amps(part); this.#home.snd.setPedals(on ? chains(this.#T, this.#kept(part)) : [], a ? this.#build({ id: a.on, set: knobs(a, a.on) }) : null, part === DRUMS); }
   /** Os que vieram com estas conquistas, pelo nome. */
   won(ids) { return [...this.#T.vagas.filter(v => ids.includes(v)).map(() => 'Vaga nova na pedaleira'), ...this.#T.pedais.filter(p => ids.includes(p.by)).map(p => `Pedal novo: ${p.name}`), ...this.#T.amps.filter(a => ids.includes(a.by)).map(a => `Amplificador novo: ${a.name}`)]; }
 
@@ -34,7 +35,7 @@ export class Pedaleira {
   #save(list) { if (this.#part === 'guitarra') this.#opt.rig = list; else this.#opt.rigs = { ...this.#opt.rigs, [this.#part]: list }; this.#home.store(); this.use(this.#part); }
   #seen() { return Math.max(0, this.#T.amps.findIndex(a => a.id === this.#amps().on)); }
   #keep(mine) { this.#opt.amps = { ...this.#opt.amps, [this.#part]: mine }; this.#home.store(); this.use(this.#part); this.#play(); }
-  #turn_(part) { this.#part = part; this.#pick = 0; this.#amp = this.#seen(); this.#solo = null; if (this.#on) { this.#home.snd.hear(null); this.#play(); } this.#draw(`[data-de="${part}"]`); this.#box.querySelector('.estante-pedais').scrollTop = 0; }
+  #turn_(part) { this.#part = part; if (part === DRUMS && this.#tab === 'amp') this.#tab = 'pedais'; this.#pick = 0; this.#amp = this.#seen(); this.#solo = null; if (this.#on) { this.#home.snd.hear(null); this.#play(); } this.#draw(`[data-de="${part}"]`); this.#box.querySelector('.estante-pedais').scrollTop = 0; }
 
   /* ------------------------------------------------ prévia */
 
@@ -111,12 +112,12 @@ export class Pedaleira {
 
     const hear = button(this.#on ? 'Parar' : 'Ouvir', () => this.#listen(!this.#on).then(() => this.#draw('#ped-ouvir')), 'principal'), plain = button('Sem efeito', () => { this.#dry = !this.#dry; this.#play(); this.#draw('#ped-limpo'); });
     hear.id = 'ped-ouvir'; plain.id = 'ped-limpo'; plain.setAttribute('aria-pressed', this.#dry);
-    const strip = el('div', 'balanco', el('i'), el('span', '', 'Balançar'));
+    const strip = el('div', 'balanco', el('i'), el('span', '', this.#part === DRUMS ? 'Virada' : 'Balançar'));
     const drag = e => { const r = strip.getBoundingClientRect(); this.#finger = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) / 0.44)); };
     strip.onpointerdown = e => { strip.setPointerCapture(e.pointerId); drag(e); }; strip.onpointermove = e => { if (this.#finger !== null) drag(e); }; strip.onpointerup = strip.onpointercancel = () => { this.#finger = null; };
     const solo = this.#solo, said = this.#on || this.#home.snd.canPedal() || !this.#tried ? solo ? `Ouvindo só: ${solo.name}` : now ? by(now[0]).text : 'Escolha um pedal da coleção para começar.' : 'Este navegador não toca os pedais.';
 
-    const tabs = el('div', 'opcoes', ...[['pedais', `Pedais ${mineAll.filter(p => free(p, got)).length}/${mineAll.length}`], ['prontas', 'Combinações'], ['amp', 'Amplificador']].map(([k, t]) => { const b = button(t, () => { this.#tab = k; this.#draw(`[data-ped="${k}"]`); }); b.dataset.ped = k; b.setAttribute('aria-pressed', k === this.#tab); return b; }));
+    const tabs = el('div', 'opcoes', ...[['pedais', `Pedais ${mineAll.filter(p => free(p, got)).length}/${mineAll.length}`], ['prontas', 'Combinações'], ...this.#part === DRUMS ? [] : [['amp', 'Amplificador']]].map(([k, t]) => { const b = button(t, () => { this.#tab = k; this.#draw(`[data-ped="${k}"]`); }); b.dataset.ped = k; b.setAttribute('aria-pressed', k === this.#tab); return b; }));
     const shelf_ = this.#tab === 'amp' ? this.#room(got) : this.#tab === 'pedais' ? el('ul', 'colecao', ...mineAll.map(p => {
       const open = free(p, got), on = list.some(o => o[0] === p.id), full = !on && list.length >= spots;
       const use = button(on ? 'Tirar' : full ? 'Cheia' : 'Pôr', () => { if (!on) this.#pick = list.length; again(put(T, got, list, p.id), `[data-pedal="${p.id}"] button`); }), try_ = button('Ouvir', () => this.#alone({ name: p.name, chain: [p.id] }, `[data-pedal="${p.id}"] button:last-child`));

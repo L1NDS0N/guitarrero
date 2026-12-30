@@ -20,7 +20,7 @@ interface Sound {
     /** O volume da música do menu, de 0, desligada, a 3; ela toca junto com a noite. */
     void theme(int level);
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
-    default void pedals(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp) { }      // os pedais ligados e o amplificador (Pedal), para a faixa do instrumento
+    default void pedals(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp, boolean drums) { }      // os pedais ligados e o amplificador (Pedal), para a faixa do instrumento
     default void sway(boolean held, double bend) { }                        // a nota longa na mão e o balanço
     default void hear(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp, String part) { }        // prévia da pedaleira, em repetição; null cala
     default void lean(double bend) { }                                      // o balanço da prévia; ela se cala sozinha se isto parar de chegar

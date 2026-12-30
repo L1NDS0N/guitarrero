@@ -66,7 +66,7 @@ public final class Check {
         public void fx(String n, float r, float v) { fx.add(n); }
         boolean night; public void ambience(boolean a) { night = a; } int theme; public void theme(int l) { theme = l; }
         final List<Integer> bar = new ArrayList<>(); public void lever(int way, int semis) { bar.add(way); }
-        List<org.json.JSONArray> chains = new ArrayList<>(), demo; org.json.JSONObject amp, demoAmp; public void pedals(List<org.json.JSONArray> l, org.json.JSONObject a) { chains = l; amp = a; } public void hear(List<org.json.JSONArray> l, org.json.JSONObject a, String p) { demo = l; demoAmp = a; timbre = p; }
+        List<org.json.JSONArray> chains = new ArrayList<>(), demo; org.json.JSONObject amp, demoAmp; public void pedals(List<org.json.JSONArray> l, org.json.JSONObject a, boolean d) { chains = l; amp = a; } public void hear(List<org.json.JSONArray> l, org.json.JSONObject a, String p) { demo = l; demoAmp = a; timbre = p; }
         String timbre;
         boolean held; double leaned, bend; public void sway(boolean h, double b) { held = h; bend = b; } public void lean(double b) { leaned = b; }
         boolean wide; public void wide(boolean w) { wide = w; }

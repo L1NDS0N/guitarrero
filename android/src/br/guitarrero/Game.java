@@ -784,8 +784,9 @@ final class Game implements Rules.Events {
     long[][] leads = {}, sings = {}, views = {};            // onde é solo vocal, onde há voz, e quando a câmera chega perto
     private int near(double now) { return cam && !board.still && !tall() ? Lens.reach(views, now) : 0; }
 
+    private Kit.Strike strike;                              // na bateria, o que abre os pedais
     private boolean again;                                  // recomeço: só a cortina
-    private void play(Rules.Note[] notes) {
+    private void play(Rules.Note[] notes) throws JSONException {
         int kind = trial != null ? Entrance.NONE : calm ? Entrance.FADE : again && !match ? Entrance.AGAIN : Entrance.FULL, d = set() ? mDiff : diff;
         enter.open(kind, notes.length == 0 ? song.lead : notes[0].ms, Board.ahead(d, SPEED[speed]), song.lead);
         again = false; endAt = 0;
@@ -808,6 +809,7 @@ final class Game implements Rules.Events {
         if (match) { stands.start(rules, matchOff, k); meet(n); } else { board.mate = null; board.duo = null; }
         showLyrics();
         moonTold = 0; taught = -1e9;
+        strike = !signs && !singing && song.part.equals("bateria") ? new Kit.Strike(Kit.notes(chart.notes, d)) : null;      // a bateria abre os pedais a cada acerto (#205)
         board.moons = new Moons(singing || rules.kit || !moonsOn ? new Rules.Note[0] : notes, chart.beats, chart.bar, n, chart.moves);
         board.moonView.calm = calm;
         board.moves = new Moves(singing || rules.kit ? new Rules.Note[0] : notes, board.moons, chart.beats, chart.bar, n, set() ? mDiff : diff);
@@ -1136,7 +1138,7 @@ final class Game implements Rules.Events {
             }
             boolean held = false;
             for (Rules.Note n : rules.hold) held |= n != null;
-            rules.bend = tilt.step(t, held, board.moons.busy(now)); snd.sway(held, rules.bend);        // a lua (#22) tem a vez no manche
+            rules.bend = tilt.step(t, held, board.moons.busy(now)); if (strike != null) strike.step(now, rules.notes, rules.hits); snd.sway(strike != null ? strike.held : held, strike != null ? strike.bend : rules.bend);        // a lua (#22) tem a vez no manche
             if (tilt.take() || star) rules.star();
             if (board.moons.touch) board.moons.curl(curl(0), curl(1)); else for (float[] v : spins) board.moons.turn((int) v[0], v[1], v[2]);
             board.moons.step(now, rules.spOn);

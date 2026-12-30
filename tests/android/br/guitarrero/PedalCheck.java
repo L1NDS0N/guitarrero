@@ -30,12 +30,24 @@ final class PedalCheck {
             must(worst < 1e-6, ids + " soa diferente da web: " + worst);
         }
         Pedal.Table t = new Pedal.Table(table.toString());
+        JSONArray live = o.getJSONArray("live");            // a bateria: os pedais ouvem sempre, e abrem e fecham a cada acerto
+        float[] skins = Pedal.riff((int) o.getDouble("rate"), "bateria");
+        for (int k = 0; k < live.length(); k++) {
+            JSONArray ids = live.getJSONObject(k).getJSONArray("chain"), out = live.getJSONObject(k).getJSONArray("out");
+            List<JSONArray> chains = new ArrayList<>(); for (Object id : ids) chains.add(t.get((String) id).chain);
+            Pedal.Board b = new Pedal.Board(o.getDouble("rate"), chains, null, true);
+            for (int i = 0; i < 24000; i++) {
+                b.step(skins[i], i % 7200 < 4000, i > 15000 ? 1 : 0);
+                if (i % 7 == 0) worst = Math.max(worst, Math.max(Math.abs(b.a - out.getJSONArray(i / 7).getDouble(0)), Math.abs(b.b - out.getJSONArray(i / 7).getDouble(1))));
+            }
+            must(worst < 1e-5, ids + " na bateria soa diferente da web: " + worst);
+        }
         JSONArray amps = o.getJSONArray("amps"), boxes = o.getJSONArray("boxes");
         for (int k = 0; k < amps.length(); k++) {
             JSONObject c = amps.getJSONObject(k); JSONArray out = c.getJSONArray("out");
             int[] set = new int[3]; for (int i = 0; i < 3; i++) set[i] = c.getJSONArray("set").getInt(i);
             Pedal.Amp one = null; for (Pedal.Amp a : t.amps) if (a.id.equals(c.getString("id"))) one = a;
-            Pedal.Board b = new Pedal.Board(o.getDouble("rate"), java.util.Collections.singletonList(t.get("roda").chain), one.build(set));
+            Pedal.Board b = new Pedal.Board(o.getDouble("rate"), java.util.Collections.singletonList(t.get("roda").chain), one.build(set), false);
             for (int i = 0; i < x.length(); i++) {
                 b.step(x.getDouble(i), i > 500 && i < 11000, Math.sin(i / 700.0));
                 if (i % 7 == 0) worst = Math.max(worst, Math.max(Math.abs(b.a - out.getJSONArray(i / 7).getDouble(0)), Math.abs(b.b - out.getJSONArray(i / 7).getDouble(1))));

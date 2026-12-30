@@ -666,8 +666,10 @@ const cases = {
     await p.click('#op-lanes [data-v=pecas]'); assert.strictEqual(await lanesNow(p), 'Peças'); await shot(p, 'bateria-lista'); await p.click('#ajustes-pronto');
     assert.strictEqual(await p.evaluate(() => JSON.parse(localStorage.guitarrero).lanes), 5, 'as cordas dos outros instrumentos ficam como estavam');
     await pick(p, '#op-diff', 'Difícil'); await p.click('#tocar'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
+    await p.evaluate(() => { window.fx = [0, 0]; const s = guitarrero.strike, go = s.step.bind(s); s.step = (...a) => { go(...a); fx[0] += s.held; fx[1] += s.bend; }; });      // os pedais abrem a cada acerto, e a virada inteira os segura (#205)
     await at(p, 4500); await shot(p, 'bateria-comeco'); await at(p, 19000); await shot(p, 'bateria');
     const s = await stat(p); assert(await p.evaluate(() => guitarrero.play.kit && guitarrero.play.lanes === 5 && !guitarrero.moons.list.length)); assert(s.misses === 0 && s.hits > 50, JSON.stringify(s));
+    assert((await p.evaluate(() => fx)).every(n => n > 10), 'os pedais da bateria não abriram');
     await p.evaluate(() => { guitarrero.play.auto = false; });
     for (const [l, k] of ['KeyB', 'KeyD', 'KeyF', 'KeyJ', 'KeyK'].entries()) { await p.keyboard.down(k); await p.waitForFunction(l => guitarrero.play.held === 1 << l, l, { timeout: 3000 }); await p.keyboard.up(k); }
     assert(p.urls.some(u => /bateria\.webp$/.test(u)), 'desenho das peças');

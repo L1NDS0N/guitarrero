@@ -31,6 +31,9 @@
   {"id": "grave", "name": "Chão batido", "text": "Acerte 200 notas no baixo", "stat": "hits.baixo", "need": 200},
   {"id": "baixeiro", "name": "Baixeiro", "text": "Acerte 1.500 notas no baixo", "stat": "hits.baixo", "need": 1500},
   {"id": "alicerce", "name": "Alicerce da casa", "text": "Acerte 6.000 notas no baixo", "stat": "hits.baixo", "need": 6000},
+  {"id": "batuque", "name": "Couro quente", "text": "Acerte 200 notas na bateria", "stat": "hits.bateria", "need": 200},
+  {"id": "batedor", "name": "Batedor de lata", "text": "Acerte 1.500 notas na bateria", "stat": "hits.bateria", "need": 1500},
+  {"id": "terreiro", "name": "Dono do terreiro", "text": "Acerte 6.000 notas na bateria", "stat": "hits.bateria", "need": 6000},
   {"id": "torneio", "name": "Entrou na roda", "text": "Jogue um torneio até ele acabar", "stat": "cup.play", "need": 1},
   {"id": "campeao", "name": "Dono do terreiro", "text": "Vença um torneio com 4 pessoas ou mais", "stat": "cup.win", "need": 1}
  ],

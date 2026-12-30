@@ -107,13 +107,14 @@ const TAMED = 1;                                            // segundos: a medid
 export class Board {
   a = 0; b = 0;                                             // o que sai: a no lugar da faixa, no volume dela; b somado à gravação, para o som sem efeito sair de lá
   #rate; #all; #n = 0; #w = 0; #bend = 0; #in = 0; #out = 0; #gain = 1; #u = 0; #c = { bend: 0, wave: 0, turn: true };
-  #amp; #vol; #still = { bend: 0, wave: 0, turn: true }; #ain = 0; #aout = 0; #again = 1; #au = 0; #fin = 0; #fout = 0; #top = 8;
-  constructor(rate, chains, amp = null) {
-    this.#rate = rate;
+  #amp; #vol; #still = { bend: 0, wave: 0, turn: true }; #ain = 0; #aout = 0; #again = 1; #au = 0; #fin = 0; #fout = 0; #top = 8; #live; #level; #qin = 0; #qout = 0; #lid = 8;
+  /** live: os pedais ouvem sempre, mesmo fechados, e o eco é do que acabou de soar. É assim na bateria (#205), em que o efeito abre e fecha a cada acerto. */
+  constructor(rate, chains, amp = null, live = false) {
+    this.#rate = rate; this.#live = live; this.#level = live ? TAMED : LEVEL;
     this.#all = chains.flat().map(b => ({ run: OPS[b.op](b, rate), step: (b.lfo ?? 0) / rate, p: 0, wet: num(b.wet, 1), dry: num(b.dry, 0), own: b.op === 'octave' }));
     this.#amp = amp?.chain.map(b => OPS[b.op](b, rate)) ?? null; this.#vol = 10 ** ((amp?.vol ?? 0) / 20);
   }
-  get idle() { return this.#w === 0 && !this.#amp; }
+  get idle() { return this.#w === 0 && !this.#amp && !(this.#live && this.#all.length); }
   /** Uma amostra da faixa. held: há nota longa na mão; bend: o balanço, de -1 a 1. */
   step(s, held, bend) {
     this.#stomp(s, held, bend);
@@ -134,7 +135,7 @@ export class Board {
   }
   #stomp(s, held, bend) {
     const goal = held && this.#all.length ? 1 : 0, r = this.#rate, c = this.#c;
-    if (goal === 0 && this.#w === 0) { this.a = s; this.b = 0; this.#u = 0; return; }
+    if (goal === 0 && this.#w === 0 && !(this.#live && this.#all.length)) { this.a = s; this.b = 0; this.#u = 0; return; }
     this.#w += (goal - this.#w) / (IN * r); if (Math.abs(goal - this.#w) < 1e-3) this.#w = goal;
     this.#bend += (bend - this.#bend) / (HAND * r);
     c.bend = this.#bend; c.turn = this.#n === 0; this.#n = (this.#n + 1) % EVERY;
@@ -145,10 +146,14 @@ export class Board {
       y = o.own ? z : z * line(o.wet, c) + y * line(o.dry, c);
     }
     // Pedal nenhum muda o volume: o que sai acompanha o que entrou. A nota começa com a medida depressa, enquanto o efeito ainda entra. No silêncio a medida para, e o eco não cresce
-    const u = this.#u++, k = Math.max(1 / (LEVEL * r), 1 / (u + 1)), go = Math.max(8 / (LEVEL * r), 1 / (u / 8 + 1));
+    const u = this.#u++, k = Math.max(1 / (this.#level * r), 1 / (u + 1)), go = Math.max(8 / (this.#level * r), 1 / (u / 8 + 1));
     this.#in += (s * s - this.#in) * k; this.#out += (y * y - this.#out) * k;
     if (this.#in > 1e-6 && this.#out > 1e-9) this.#gain += (clamp(Math.sqrt(this.#in / this.#out), 0.05, 8) - this.#gain) * go;
-    y *= this.#gain;
+    if (this.#live) {                                       // a caixa logo depois do bumbo: o mesmo limite do amplificador, em step, mas sem abaixar o eco
+      const f = 1 / (QUICK * r); this.#qin += (s * s - this.#qin) * f; this.#qout += (y * y - this.#qout) * f;
+      const cap = this.#qout > 1e-9 ? Math.max(1, SLACK * Math.sqrt(this.#qin / this.#qout)) : 8; this.#lid = Math.min(cap, this.#lid + (cap - this.#lid) * f * 2);
+      y *= Math.min(this.#gain, this.#lid);
+    } else y *= this.#gain;
     this.a = s + (y - s) * this.#w; this.b = (y - s) * this.#w;
   }
 }
@@ -157,8 +162,8 @@ export class Board {
 
 /** Já é da pessoa? got: as conquistas dela (prize.js). Pedal com bloco de um jogo mais novo, não. */
 export const free = (p, got) => !!p && known(p) && (p.by === null || got.includes(p.by));
-/** Os instrumentos de nota longa, que têm pedaleira; e se um pedal, ou uma combinação, serve ao instrumento: sem para, serve a todos. */
-export const RIGS = ['guitarra', 'baixo', 'teclado'], fits = (p, part) => !p.para || p.para.includes(part);
+/** Os instrumentos com pedaleira: os de nota longa, e a bateria, que a abre a cada acerto (Strike, em kit.js); e se um pedal, ou uma combinação, serve ao instrumento: sem para, serve a todos. */
+export const RIGS = ['guitarra', 'baixo', 'teclado', 'bateria'], fits = (p, part) => !p.para || p.para.includes(part);
 /** O que aparece na coleção de um instrumento: primeiro o que é só dele. */
 export const shelf = (list, part) => [...list.filter(p => p.para?.includes(part)), ...list.filter(p => !p.para)];
 /** Quantas vagas a pessoa já tem. Em T.vagas, a conquista que abre cada uma; null: aberta desde o início. */
@@ -202,9 +207,10 @@ export function amp(T, id, set) {
 
 const TUNE = [[0, 1.4, 55], [1.5, 0.3, 58], [1.8, 0.3, 60], [2.1, 1.7, 62], [3.9, 0.3, 60], [4.2, 1.6, 57]];        // segundo, duração, nota
 export const RIFF = 6;                                      // segundos, e recomeça
-/** RIFF segundos do instrumento em som limpo: corda dedilhada na guitarra e no baixo, palheta de sanfona no teclado. */
+/** RIFF segundos do instrumento em som limpo: corda dedilhada na guitarra e no baixo, palheta de sanfona no teclado, pele e prato na bateria. */
 export function riff(rate, part = 'guitarra') {
   if (part === 'teclado') return reeds(rate);
+  if (part === 'bateria') return drums(rate);
   const low = part === 'baixo';
   const out = new Float32Array(RIFF * rate);
   for (const [at, long, note] of TUNE) for (const up of low ? [-24] : [0, 7]) {
@@ -215,6 +221,23 @@ export function riff(rate, part = 'guitarra') {
       const j = (k + 1) % (n + 1), v = ring[k] * f + ring[j] * (1 - f), y = (v + was) * 0.4994;
       was = v; ring[k] = y; k = j;
       out[from + i] += y * (up === 7 ? 0.4 : 0.6) * Math.min(1, (end - i) / (0.05 * rate));
+    }
+  }
+  return out;
+}
+const BEAT = [[0, 0], [1, 2], [2, 1], [3, 2], [4, 0], [5, 0], [6, 1], [7, 2], [8, 0], [9, 2], [10, 1], [11, 2], [12, 0], [13, 1], [14, 0], [15, 2], [16, 3], [16.5, 3], [17, 1], [17.5, 3], [18, 3], [18.5, 1], [19, 3], [19.5, 3], [20, 4]];       // colcheia de 0,3 s, peça (as de kit.js); a virada no fim
+const SKIN = [[52, 60, 9, 0, 0.9], [185, 60, 16, 0.5, 0.45], [0, 1, 40, 0.3, 0], [105, 30, 9, 0.05, 0.7], [0, 1, 3, 0.4, 0]];       // de cada peça: hz da pele, o quanto cai na pancada, o quanto some por segundo, chiado e pele
+function drums(rate) {
+  const out = new Float32Array(RIFF * rate);
+  let seed = 11;
+  for (const [at, k] of BEAT) {
+    const [hz, drop, fade, hiss, skin] = SKIN[k], from = Math.round(at * 0.3 * rate);
+    let p = 0, was = 0;
+    for (let i = 0; i < rate && from + i < out.length; i++) {
+      const t = i / rate;
+      seed = (seed * 16807) % 2147483647; const w = seed / 1073741823.5 - 1, high = (w - was) * 0.5; was = w;       // o prato e o chimbal não têm grave
+      p += (hz + drop * Math.exp(-t * 40)) / rate;
+      out[from + i] += 0.8 * Math.min(1, t * 1000) * Math.exp(-fade * t) * (skin * Math.sin(TAU * p) + hiss * (skin ? w : high));
     }
   }
   return out;
@@ -235,8 +258,8 @@ function reeds(rate) {
 if (typeof registerProcessor === 'function') registerProcessor('pedaleira', class extends AudioWorkletProcessor {
   constructor(o) {
     super();
-    this.board = new Board(sampleRate, o.processorOptions?.chains ?? [], o.processorOptions?.amp); this.held = false; this.bend = 0;
-    this.port.onmessage = ({ data: d }) => { if (d.done) this.done = true; if (d.chains) this.board = new Board(sampleRate, d.chains, d.amp); if ('held' in d) { this.held = d.held; this.bend = d.bend; } };
+    this.board = new Board(sampleRate, o.processorOptions?.chains ?? [], o.processorOptions?.amp, o.processorOptions?.live); this.held = false; this.bend = 0;
+    this.port.onmessage = ({ data: d }) => { if (d.done) this.done = true; if (d.chains) this.board = new Board(sampleRate, d.chains, d.amp, d.live); if ('held' in d) { this.held = d.held; this.bend = d.bend; } };
   }
   process([[x]], [[a], [b]]) {
     if (this.done) return false;

@@ -1,6 +1,8 @@
 package br.guitarrero;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -29,6 +31,42 @@ final class Kit {
             int left = few(n.mask & 6, 1), right = few(n.mask & 24, 1);
             n.worth = Integer.bitCount(n.mask);
             n.mask = left | right | (left != 0 && right != 0 ? 0 : n.mask & 1);
+        }
+    }
+
+    /* ---------------------------------------------- os pedais da bateria (#205): ela não tem nota longa. Cada acerto abre o efeito por um instante, e a virada fechada sem erro o segura mais */
+
+    private static final int OPEN = 300, ECHO = 1400, TOMS = 3, NEAR = 400, CLOSE = 700;       // ms aberto num acerto e no fim da virada; tambores que fazem uma virada; ms entre as notas dela, e até a que a fecha
+    private static boolean roll(int m) { return (m & 8) != 0 || (m & 2) != 0 && (m & 20) == 0; }
+    /** As viradas, {primeira, última}: tambores seguidos, com ou sem caixa no meio, até a nota que as fecha. A máscara é a das peças. */
+    static List<int[]> fills(Rules.Note[] notes) {
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i < notes.length; i++) {
+            if (!roll(notes[i].mask)) continue;
+            int k = i, toms = 0;
+            for (; k < notes.length && roll(notes[k].mask) && (k == i || notes[k].ms - notes[k - 1].ms <= NEAR); k++) if ((notes[k].mask & 8) != 0) toms++;
+            int end = k < notes.length && !roll(notes[k].mask) && notes[k].ms - notes[k - 1].ms <= CLOSE ? k : k - 1;
+            if (toms >= TOMS) out.add(new int[] {i, end});
+            i = k - 1;
+        }
+        return out;
+    }
+    /** Quando o efeito soa. step, a cada quadro, com as notas julgadas (st: 1 acerto, 2 erro) e os acertos até agora: held e bend são os da nota longa, em Pedal. */
+    static final class Strike {
+        boolean held; double bend;
+        private final List<int[]> fills;
+        private int next, was;
+        private double open = -1, echo = -1;
+        Strike(Rules.Note[] pieces) { fills = fills(pieces); }
+        void step(double now, Rules.Note[] notes, int hits) {
+            if (hits > was) open = now + OPEN;
+            was = hits;
+            for (; next < fills.size() && notes[fills.get(next)[1]].st != 0; next++) {
+                boolean clean = true;
+                for (int i = fills.get(next)[0]; i <= fills.get(next)[1]; i++) clean &= notes[i].st == 1;
+                if (clean) echo = now + ECHO;
+            }
+            bend = now < echo ? 1 : 0; held = now < open || bend > 0;
         }
     }
 }

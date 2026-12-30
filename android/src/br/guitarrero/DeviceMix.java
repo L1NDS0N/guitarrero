@@ -117,7 +117,7 @@ final class DeviceMix {
     synchronized void volume(float v) { volume = v; if (track != null) track.setVolume(v); }
     void blue(boolean on) { blend.blue(on); }
     void missed(boolean on) { blend.missed(on); }
-    void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject amp) { blend.pedals(l, amp); }
+    void pedals(java.util.List<org.json.JSONArray> l, org.json.JSONObject amp, boolean drums) { blend.pedals(l, amp, drums); }
     void sway(boolean held, double bend) { blend.sway(held, bend); }
     synchronized void echo(int effect, float level) { if (track != null) { if (effect != 0) track.attachAuxEffect(effect); track.setAuxEffectSendLevel(level); } }
 }

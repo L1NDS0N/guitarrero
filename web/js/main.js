@@ -68,6 +68,7 @@ import { Motion } from './motion.js';
 import { drawCue } from './cue.js';
 import { optionsScreen } from './options.js';
 import { reach as nearTaps } from './press.js';
+import { pieces, Strike } from './kit.js';
 import { drawHome, dressIcons, resume as lastSong } from './home.js';
 import { front as upper, leave, setupBack } from './voltar.js';
 import { Passos, COVERS, SHEET, FACE, HARD } from './passos.js';
@@ -97,7 +98,7 @@ const HOW = ['Segure e arraste até o anel!', 'Segure uma e bata na outra!', 'So
 let moons = null, told = 0, taught = -1e9;                   // luas do manche; told: de que tipos já disse, nesta música, como se faz; taught: quando ensinou outro gesto, que a lua não atropela
 let moves = null;                                            // manobras do manche (tricks.js)
 let botoes = null;                                          // os botões da esteira (botoes.js)
-let rack = null;                                            // a pedaleira (pedaleira.js)
+let rack = null, strike = null;                             // a pedaleira (pedaleira.js); strike: na bateria, o que a abre (kit.js)
 let vida = null, intro = null, tips = null, heard = false;               // heard: tocou uma música própria com acordes nesta visita
 let maos = null, byHand = false, air = null;                 // byHand: a partida de agora, ou a próxima, é com a mão na câmera; air: o que ela belisca
 let canto = null, singing = false;                           // cantar (canto.js); singing: a partida de agora, ou a próxima, é na voz
@@ -516,6 +517,7 @@ function restart(how = AGAIN) {
   setMoves(moves = new Moves(moons, chart.beats, chart.bars, lanes, play.diff, singing || kit ? [] : play.notes));
   chart.beatI = 0;
   over = 0;
+  strike = !signs && !singing && studio.partOf(tune ?? sel) === 'bateria' ? new Strike(pieces(chart.notes, diff).map((mask, i) => ({ mask, ms: chart.notes[diff][i][0] }))) : null;      // a bateria abre os pedais a cada acerto (#205)
   resetView(); shown.kit = kit;
   if (singing) { canto.play(chart, opt.diff); low(LOW); }
   if (match && !mate.crowd) meetRival(lanes);
@@ -772,7 +774,7 @@ function frame(t) {
     if (bonus) play.trick(bonus.n);
     if (how) say(how, performance.now());
     play.bend = motion.step(t, play, moons.busy(now));      // a lua (#22) tem a vez no manche
-    snd.sway(motion.held, play.bend);
+    if (strike) strike.step(now, play.notes, play.hits); snd.sway(strike ? strike.held : motion.held, strike ? strike.bend : play.bend);
     const lua = moons.near(now);
     if (lua & ~told && now - taught > 1500) { told |= lua; say(moons.touch ? lua === TWIN ? 'Luas duplas: os dois polegares, de baixo para cima!' : lua === HALF ? 'Meia-lua: aperte e dê meia volta, atrás da brasa!' : 'Lua inteira: de baixo para cima, a volta toda!' : 'Gire o manche com a lua!', performance.now()); }
     if (play.glide && !shownHow[play.glide.tie ?? 0]) { shownHow[play.glide.tie ?? 0] = true; taught = now; say(HOW[play.glide.tie ?? 0], performance.now()); }
@@ -1812,4 +1814,4 @@ try {
   $('#abertura').textContent = 'O jogo não carregou. Recarregue a página.';
 }
 // Leitura do estado para o teste automático (tests/web_e2e.cjs)
-window.guitarrero = { motion, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get steps() { return steps; }, get botoes() { return botoes; }, get pads() { return padsNow(); }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get historia() { return historia; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };
+window.guitarrero = { motion, get strike() { return strike; }, crowd, get stands() { return stands; }, get memes() { return memes; }, get folk() { return folk; }, get records() { return records; }, yardCost, yardGL, get detail() { return detail; }, get screen() { return screen; }, get play() { return play; }, get steps() { return steps; }, get botoes() { return botoes; }, get pads() { return padsNow(); }, get vida() { return vida; }, get cups() { return cups; }, get gente() { return gente; }, get intro() { return intro; }, get treino() { return treino; }, get historia() { return historia; }, get campanha() { return campanha; }, get saying() { return saying(); }, get lyric() { return lyricAt(snd.position() - opt.offset); }, get mate() { return mate; }, get duo() { return duo; }, get voice() { return voice; }, get block() { return block; }, get match() { return match; }, get ghost() { return ghost; }, get net() { return net; }, get chart() { return chart; }, get rack() { return rack; }, get maos() { return maos; }, get air() { return air; }, get canto() { return canto; }, get singing() { return singing; }, get moons() { return moons; }, get moves() { return moves; }, get editor() { return editor; }, now: () => snd.position() - opt.offset };

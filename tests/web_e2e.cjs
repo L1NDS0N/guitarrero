@@ -2818,7 +2818,20 @@ const cases = {
     await p.evaluate(() => { guitarrero.play.flame.fill(170); }); await p.waitForTimeout(40); await shot(p, 'botoes-onda');
     const same = await p.evaluate(async () => { const { skins } = await import('/js/art.js'), g = k => { const c = skins.get(k), d = c.getContext('2d').getImageData(c.width / 2 - 40, 60, 80, 70).data; let s = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) s[i % 4] += d[i]; return s; }; const a = g('GEM0'), b = g('GEM_SP0'); return [a[1] > a[0] * 1.2 && a[1] > a[2] * 1.2, b[2] > b[0] * 1.2]; });
     assert.deepStrictEqual(same, [true, true], 'cada botão na cor da pista, e no fogo azul, azul');
-    return [p, 'peças que caem, botões montados, guardados e na esteira; tela em cinco tamanhos'];
+    // mais estrelas com menos pontos: contam uma vez só, e ficam no recorde; a peça que já se tinha não é nova
+    const short = JSON.parse(fs.readFileSync(path.join(SONGS, 'catalog.json')));
+    short.songs.find(s => s.id === 'coco-do-lobisomem').length_ms = 5000;
+    const q = await open('', { kept: { ...SEEN, best: { 'coco-do-lobisomem/0/4/2': { score: 900000, stars: 4, pct: 88 } } }, before: q => q.route('**/data/catalog.json', r => r.fulfill({ json: short })) });
+    await q.evaluate(() => { const b = guitarrero.botoes, f = b.finish.bind(b); window.seen = []; b.finish = (n, day, old, now, best) => { window.seen.push([old, now]); return f(n, day, old, now, best); }; });
+    await begin(q, 'Coco do Lobisomem', 'Fácil', 4);
+    for (let i = 0; i < 2; i++) {
+      await q.evaluate(() => { guitarrero.play.hits = guitarrero.play.notes.length; guitarrero.play.score = 10; });
+      await q.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 30000 });
+      if (!i) { await q.click('#fim-solo .recomecar'); await q.waitForFunction(() => guitarrero.screen === 'jogo'); }
+    }
+    assert.deepStrictEqual(await q.evaluate(() => [window.seen, JSON.parse(localStorage.guitarrero).best['coco-do-lobisomem/0/4/2']]), [[[4, 5], [5, 5]], { score: 900000, stars: 5, pct: 88 }], 'as estrelas novas valem uma vez');
+    assert.deepStrictEqual(await q.evaluate(() => { const b = guitarrero.botoes; b.join(['e.neon']); return b.finish({ got: [{ id: 'cheias' }], met: [] }, 20900, 0, 0, 0); }), [], 'a conquista não anuncia peça que já era da pessoa');
+    return [p, 'peças que caem, botões montados, guardados e na esteira; estrelas que valem uma vez; tela em cinco tamanhos'];
   },
   async 'mais alto'() {                                      // o som que sai de verdade: 25% da faixa, 60% no fogo azul, na mesma amostra que a música, com a faixa em Opus e em ADPCM
     const p = await open(''), got = await p.evaluate(async () => {

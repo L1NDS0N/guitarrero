@@ -98,6 +98,30 @@ final class OficinaCheck {
         }
         System.out.println("  ok   oficina: a tela, a esteira e a falta de internet, deitado e em pé");
     }
+    /** Mais estrelas com menos pontos: contam uma vez só, e ficam no recorde. Sem acertar nada, nada. */
+    static void stars() throws Exception {
+        java.util.Map<String, String> prefs = new java.util.concurrent.ConcurrentHashMap<>();
+        Check.Phone p = new Check.Phone(800, prefs, null, true);
+        String key = "best2/coco-do-lobisomem/0/4";
+        int[] n = new int[4];
+        for (int i = 0; i < 4; i++) {
+            if (i == 1) prefs.put(key, "900000 4");
+            Prize z = p.g.person.prize;                     // metas do dia já cumpridas: aqui só contam as estrelas
+            z.day = Life.today(); z.met.clear(); for (List<Prize.Mark> l : p.g.person.table.goals) for (Prize.Mark m : l) z.met.add(m.id);
+            p.step(16); p.g.open("coco-do-lobisomem", 0, 4, 1); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "começar");
+            for (int k = 0; k < 20; k++) p.step(16);
+            for (Rules.Note x : p.g.rules.notes) x.st = 1;
+            if (i > 0) { p.g.rules.hits = p.g.rules.notes.length; p.g.rules.score = 10; }
+            p.snd.pos = 1e7; p.until(() -> p.g.screen == Game.Screen.END, 16, "acabar");
+            n[i] = p.g.skins.mine.n;
+        }
+        must(n[0] == 0 && n[1] == 4 && n[3] == 4, "sorteios das estrelas: " + java.util.Arrays.toString(n));      // dois sorteios, de dois números cada
+        must("900000 5".equals(prefs.get(key)), "recorde: " + prefs.get(key));
+        Prize.News news = new Prize.News(); news.got.add(p.g.person.table.mark("cheias"));
+        p.g.skins.join(java.util.Arrays.asList("e.neon"));
+        must(p.g.skins.finish(news, 20900, 0, 0, 0).isEmpty(), "a conquista não anuncia peça que já era da pessoa");
+        System.out.println("  ok   oficina: estrelas novas valem uma vez, e a peça que já se tinha não é nova");
+    }
     private static double tone(android.graphics.Bitmap b, int shift) { int[] px = new int[40 * 34]; b.getPixels(px, 0, 40, 44, 30, 40, 34); double s = 1; for (int v : px) s += v >> shift & 255; return s; }
     private static void painted(Check.Phone p, int n) throws Exception { for (int i = 0; i < 1500 && p.g.a.skins.size() != n; i++) { p.step(16); Thread.sleep(10); } must(p.g.a.skins.size() == n, "pintados: " + p.g.a.skins.keySet()); }
     private static void settle(Check.Phone p) throws Exception { for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(20); } }

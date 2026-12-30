@@ -22,6 +22,7 @@ interface Sound extends Gesto.Out {
     void lower(boolean on);                                                 // música mais baixa enquanto a outra pessoa fala
     default void pedals(java.util.List<org.json.JSONArray> chains, org.json.JSONObject amp, boolean drums) { }      // os pedais ligados e o amplificador (Pedal), para a faixa do instrumento
     default void sway(boolean held, double bend) { }                        // a nota longa na mão e o balanço
+    default void choir(int semi) { }                                        // cantando: a segunda voz de agora, em semitons (Coro); 0 cala
     default boolean gesturing() { return false; }                           // há faixa separada para o gesto mexer (Gesto)
     @Override default void gesture(int kind, double len) { }
     @Override default void turn(double part, boolean won) { }

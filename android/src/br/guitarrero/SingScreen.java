@@ -10,6 +10,8 @@ final class SingScreen {
     private final Mic mic;
     private volatile Sing sing;
     private float[] range = {53, 67};
+    private int[] by = {};                                  // de quantos semitons é a segunda voz em cada trecho (Coro)
+    private static final int HOLD = 250;                    // ms: ela espera isto por outra leitura afinada
     boolean free;                                           // Cantoria: só letra e faixas, sem microfone, pontos nem recorde
     private volatile boolean on, live, over;                // on: o microfone é daqui; live: já chegou som; over: a música acabou
 
@@ -44,7 +46,21 @@ final class SingScreen {
     void play(Library.Chart c, int diff) {
         String ms = late(), out = mic.out();
         sing = new Sing(c.melody, diff, ms.isEmpty() ? Sing.GUESS + g.offset() : Integer.parseInt(ms), phones(out) ? Sing.QUIET : Sing.LEAK);
-        range = Sing.range(c.melody);
+        range = Sing.range(c.melody); by = Coro.second(c.melody, c.raw);
+    }
+    private boolean second() { return !g.host.load("coro", "1").equals("0"); }
+    /** A faixa da voz desta música, se é para a segunda voz soar. */
+    Lift voice(Library.Song s) { return free || !second() ? null : s.voice; }
+    /** De quantos semitons é a segunda voz agora: só com a pessoa afinada; 0 é nenhuma. */
+    int other(double now) {
+        Sing s = sing;
+        if (free || !on || over || s == null) return 0;
+        synchronized (s) {
+            double[] last = s.trail.peekLast();
+            if (last == null || last[2] == 0 || now - s.heard() > s.lag + HOLD) return 0;
+            int i = -1; while (i + 1 < s.notes.length && s.notes[i + 1].ms <= now + 30) i++;
+            return i < 0 || now > s.notes[i].end + HOLD ? 0 : by[i];
+        }
     }
     /** all: acabou a música. */
     void step(double now, Rules play, boolean robot, boolean all) {
@@ -129,11 +145,11 @@ final class SingScreen {
         String ms = late(), out = mic.out();
         y = g.redo.text("Cada faixa é uma sílaba: mais alta, mais aguda. O risco é a sua voz, e a faixa acende quando você acerta. Qualquer oitava vale.", x, y, in, 14.5f, Art.INK) + 6;
         y = g.redo.text(out.startsWith(TunerScreen.BLUETOOTH) ? "Fone Bluetooth atrasa, e o atraso varia. Com fio é melhor." : phones(out) ? "Fone com fio: é o melhor para cantar." : "Use fone com fio, se tiver: sem fone, a música entra no microfone.", x, y, in, 14.5f, Art.RED) + 6;
-        y = g.redo.text(ms.isEmpty() ? "O atraso da voz ainda não foi medido. Acerte uma vez, leva dez segundos." : "Atraso da voz: " + ms + " ms, já descontado.", x, y, in, 14.5f, Art.INK) + 6;
+        y = g.redo.text("Atraso da voz: " + (ms.isEmpty() ? "falta medir, leva dez segundos" : ms + " ms, já descontado") + ". Só karaokê: sem microfone nem pontos.", x, y, in, 14.5f, Art.INK) + 6;
         long best = g.sung(s);
-        y = g.redo.text("Só karaokê: letra e faixas, sem microfone e sem pontos.", x, y, in, 14.5f, Art.INK) + 6;
         g.redo.text((best > 0 ? String.format(java.util.Locale.GERMANY, "No %s, seu recorde cantando é %,d. ", g.level(), best) : "") + "O microfone só ouve durante a música. Nada é gravado nem sai do aparelho.", x, y, in, 12.5f, 0xcc2a1510);
         y = (Art.H - 306) / 2 + 246;
+        if (s.voice != null) g.button("Segunda voz quando afinar: " + (second() ? "ligada" : "desligada"), x, y - 44, in, 36, false, false, () -> g.host.save("coro", second() ? "0" : "1"));
         g.button(ms.isEmpty() ? "Acertar o atraso" : "Medir de novo", x, y, 140, 42, false, false, () -> g.tuner.open(Game.Screen.SING));
         g.button("Só karaokê", x + 148, y, 116, 42, false, false, () -> start(true));
         g.button("Começar a cantar", x + 272, y - 2, in - 272, 46, true, true, () -> start(false));

@@ -72,7 +72,7 @@ final class MoveView {
             if (!m.lastOk) { stick(px, py, 0, true, al); continue; }
             a.glow(px, py, SIZE * 0.95f, blue ? 0x5abeff : 0xffaa46, 0.8f * al);
             stick(px, py, s, false, al); arrow(px, py, s, now, blue, al);
-            moon.ember(px, py, SIZE, false, s * TURN, 7, blue, al);
+            moon.ember(px, py, SIZE, false, s * TURN, 7, blue, al, 0);
             if (!still) for (int i = 0; i < 8; i++) { float r = SIZE * (0.4f + 0.5f * (1 - al)), z = 9 * al + 1; a.light("SPARK", px + (float) Math.cos(i * 2.4) * r - z / 2, py + (float) Math.sin(i * 2.4) * r - z / 2 + 22 * (1 - al) * (1 - al), z, z, al); }
         }
         if (x == null || now <= x.n.ms - Moves.SHOW) return;
@@ -83,7 +83,7 @@ final class MoveView {
             double hand = x.dir == 0 ? m.x[s < 0 ? 0 : 1] : Math.abs(m.x[1]) > Math.abs(m.x[0]) ? m.x[1] : m.x[0], show = pump ? s * Math.cos(Math.PI * (now - x.n.ms) / x.beat) : s * (still ? 1 : Ember.push(now));
             stick(px, py, (float) (Math.abs(hand) > 0.25 ? hand : show), false, al);
             for (int d = -1; d < 2; d += 2) if (pump ? still || (show < 0 ? -1 : 1) == d : d == s) arrow(px, py, d, now, blue, al);
-            if (m.part > 0.08) moon.ember(px, py, SIZE, false, (float) (s * TURN * m.part), 7, blue, al);
+            if (m.part > 0.08) moon.ember(px, py, SIZE, false, (float) (s * TURN * m.part), 7, blue, al, 0);
         }
     }
     /** A flecha por fora do aro, do lado d. */

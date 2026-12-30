@@ -34,7 +34,7 @@ final class RivalCheck {
                 boolean[] bar = new boolean[beats.length];
                 for (int i = 0; i < beats.length; i++) beats[i] = b.getInt(i) + off;
                 for (int i = 0; i < bars.length(); i++) bar[bars.getInt(i)] = true;
-                Thumbs.dress(notes, lanes, diff, bits, beats, bar, null);
+                Thumbs.dress(notes, lanes, diff, bits, beats, bar, null, null);
                 return new Rules(notes, diff, lanes, false, "dupla", CrowdCheck.QUIET);
             }, lanes, off);
             JSONArray s = o.getJSONArray("steps");

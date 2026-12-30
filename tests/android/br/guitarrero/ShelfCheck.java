@@ -16,7 +16,7 @@ final class ShelfCheck {
 
     static void run() throws Exception {
         for (float[] s : new float[][] {{800, 360}, {640, 360}, {960, 360}, {440, 978}, {440, 782}, {440, 700}}) finger(s[0], s[1]);
-        pad();
+        pad(); tour();
         System.out.println("  ok   minhas músicas: todas, pilhas, artista, letras, busca, Mais, Arrumar e apagar em seis telas, com o dedo e com o controle");
     }
     private static File fill(File dir, boolean many) throws Exception {
@@ -85,7 +85,16 @@ final class ShelfCheck {
         go(p, Game.Key.BACK); must(Check.has(p, "Por artista"), "voltar fecha o artista"); Check.on(p, "Todas");
         // Procurar
         Check.on(p, "Procurar"); p.step(16); must(p.typing != null, "a busca chama o teclado"); p.typing.got("trio"); p.step(16); must(pieces(p).size() == 5 && Check.has(p, "Trio da Lua"), "achados: " + pieces(p)); tidy(p, to + "procurar");
+        p.typing.got("o"); p.step(16); int last = 0; while (!"campo".equals(p.g.buttons.get(last).text)) last++;      // com o dedo, o último achado sobe até sair de baixo do teclado do aparelho
+        for (int i = 0; i < 25; i++) drag(p, -90);
+        Game.Button low = p.g.buttons.get(last - 1); must(low.h > 60 && low.y + low.h <= (vw > 500 ? 240 : 360 + p.g.lift - vh / p.g.zoom * .35f), "o último achado ficou embaixo do teclado: " + low.text + " " + (low.y + low.h));
         p.typing.got("zzz"); p.step(16); must(pieces(p).isEmpty(), "nada achado"); p.shot(to + "nada"); Check.on(p, "Fechar"); p.step(16); must(p.typing == null && Check.has(p, "Todas"), "o X fecha a busca");
+        // A lista fica onde estava ao fechar o Mais, a busca e o artista
+        for (int i = 0; i < 2; i++) drag(p, -90);
+        float y = where(p, "Peixe Vivo");
+        Check.on(p, "Mais"); p.step(16); go(p, Game.Key.BACK); must(where(p, "Peixe Vivo") == y, "fechar o Mais mexeu na lista: " + y + ", " + where(p, "Peixe Vivo"));
+        Check.on(p, "Procurar"); p.step(16); Check.on(p, "Fechar"); p.step(16); must(where(p, "Peixe Vivo") == y, "fechar a busca mexeu na lista");
+        Check.on(p, "Por artista"); p.step(16); drag(p, -60); float pile = where(p, "Trio da Lua"); piece(p, "Trio da Lua"); go(p, Game.Key.BACK); must(where(p, "Trio da Lua") == pile, "sair do artista mexeu nas pilhas"); Check.on(p, "Todas");
         // Mais
         Check.on(p, "Mais"); tidy(p, to + "mais"); Check.on(p, "Por gênero"); must(p.g.studio.by.equals("genero"), "organizar por gênero"); Check.on(p, "Por artista"); Check.on(p, "Notas de guitarra  >"); p.step(16); must(p.g.parts.open(), "instrumentos das novas"); go(p, Game.Key.BACK);
         Check.on(p, "Espaço e limpeza"); must(p.g.screen == Game.Screen.SPACE, "a limpeza"); go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.STUDIO, "e de volta");
@@ -116,6 +125,15 @@ final class ShelfCheck {
         must(text(p).equals("Voltar"), "à esquerda, Voltar: " + text(p)); go(p, Game.Key.LEFT); must(text(p).equals("Jogo Rápido"), "e a barra: " + text(p));
         go(p, Game.Key.RIGHT); go(p, Game.Key.DOWN); must(p.g.focus < 15, "de Voltar para a lista: " + text(p)); String name = text(p); go(p, Game.Key.OK); must(p.g.screen == Game.Screen.SONGS && p.g.song.title.equals(name), "OK abre o perfil");
         go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.STUDIO, "e volta"); go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.MENU, "e sai");
+    }
+    private static float where(Check.Phone p, String name) { p.step(16); for (Game.Button b : p.g.buttons) if (name.equals(b.text)) return b.y + b.h; return -1; }
+    /** Da Campanha: o Voltar devolve a ela, até passando pelo perfil; quem saiu pela barra já não volta para lá. */
+    private static void tour() throws Exception {
+        Check.Phone p = phone(800, 360, fill(new File(Check.out, "minhas"), true), new HashMap<>(Map.of("lanes", "4", "diff", "1")));
+        Check.square(p, 0); p.step(16); must(p.g.screen == Game.Screen.CAMPAIGN, "abrir a Campanha: " + p.g.screen);
+        p.g.studio(false); p.step(16); piece(p, "Coco do Lobisomem"); go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.STUDIO, "do perfil a Minhas Músicas"); go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.CAMPAIGN, "e à Campanha: " + p.g.screen);
+        p.g.studio(false); p.step(16); Check.on(p, "Jogo Rápido"); p.step(16); must(p.g.screen == Game.Screen.SONGS, "pela barra, a Jogar"); Check.song(p, "Peixe Vivo"); Check.on(p, "Arrumar"); p.step(16);
+        Check.on(p, "Apagar"); Check.on(p, "Apagar"); p.step(16); must(p.g.screen == Game.Screen.STUDIO && pieces(p).size() == 14, "apagada, a lista"); go(p, Game.Key.BACK); must(p.g.screen == Game.Screen.MENU, "e daí ao Início, não à Campanha: " + p.g.screen);
     }
     private static void go(Check.Phone p, Game.Key k) { p.g.key(k); p.step(16); p.step(16); }
     private static String text(Check.Phone p) { return p.g.focus < 0 || p.g.focus >= p.g.buttons.size() ? "nada " + p.g.focus : "" + p.g.buttons.get(p.g.focus).text; }

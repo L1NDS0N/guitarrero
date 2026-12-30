@@ -356,6 +356,26 @@ const cases = {
     await shot(p, 'publicada');
     return [p, `só a música de fábrica, ${s.hits} notas certas`];
   },
+  async 'fileira das capas'() {                              // outro redesenho não puxa a fileira do dedo, não tira o foco do grupo, e no convite não há o que tocar
+    const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true });
+    await p.click('#abrir-musicas'); await p.waitForFunction(() => document.querySelector('#lista [aria-current=true]')); await p.waitForTimeout(400);
+    const left = () => p.evaluate(() => document.querySelector('#lista').scrollLeft), picked = () => p.evaluate(() => document.querySelector('#lista [aria-current=true]').dataset.id), start = await left(), was = await picked();
+    const bump = whole => p.evaluate(whole => { for (let i = 0; i < 3; i++) whole ? guitarrero.steps.list() : guitarrero.steps.draw(); }, whole);
+    const finger = await p.context().newCDPSession(p), touch = (type, x) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 150 }] });
+    await touch('touchStart', 600);
+    for (let x = 590; x >= 300; x -= 10) { await touch('touchMove', x); await p.waitForTimeout(16); if (x % 50 === 0) await bump(x % 100 === 0); }
+    const moved = await left() - start; assert(moved > 240, `300 pontos de dedo andaram ${moved}`);
+    await touch('touchEnd'); await p.waitForTimeout(700); assert.notStrictEqual(await picked(), was, 'a capa do meio é a escolhida');
+    // Até o convite: Tocar apaga, e redesenhar não traz a fileira de volta; a capa ao lado o acende
+    const end = async () => { await p.evaluate(() => { const l = document.querySelector('#lista'); l.dispatchEvent(new Event('touchstart')); l.scrollTo({ left: 1e5, behavior: 'instant' }); }); await p.waitForFunction(() => document.querySelector('#tocar').disabled); };
+    await end(); const far = await left(); await bump(false); await bump(true); await p.waitForTimeout(500); assert(Math.abs(await left() - far) < 3, 'o convite saiu do meio'); assert(await p.isDisabled('#tocar'));
+    await p.focus('#convite'); await p.keyboard.press('ArrowLeft'); await p.waitForFunction(() => !document.querySelector('#tocar').disabled); assert.strictEqual(await p.evaluate(() => document.activeElement.dataset.id), await picked());
+    await p.waitForTimeout(700); assert(await p.isEnabled('#tocar'), 'voltou ao convite sozinha');
+    await end(); await p.click('#lista li:nth-last-child(2) button'); assert(await p.isEnabled('#tocar'), 'no perfil se toca'); await p.click('#trocar');
+    // O foco no grupo do alto
+    await p.focus('#op-aba [data-v=minhas]'); await bump(false); assert.strictEqual(await p.evaluate(() => document.activeElement.dataset.v), 'minhas', 'o grupo do alto perdeu o foco');
+    return [p, `300 pontos de dedo com redesenhos: ${Math.round(moved)}; no convite, Tocar apagado; o grupo guarda o foco`];
+  },
   async menu() {                                           // teclado e mouse no menu; e o cenário sem placa de vídeo
     const p = await open('?nitido&auto'), on = () => p.evaluate(() => document.activeElement.textContent.trim());
     assert(await p.evaluate(() => guitarrero.yardGL()), 'cenário sem WebGL');
@@ -740,6 +760,12 @@ const cases = {
       assert.deepStrictEqual(await p.evaluate(least => [...document.querySelectorAll('#busca button, #busca input')].map(b => [b.id || b.textContent, b.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.right > innerWidth || r.height < least || r.width < least).map(([n]) => n), h < 384 ? 41 : 46), [], `busca em ${w} x ${h}`);
       await p.click('#busca-fechar');
     }
+    // Duas abas com as mesmas letras nos mesmos lugares: a letra leva à música da aba em que se está
+    const cat = JSON.parse(fs.readFileSync(path.join(SONGS, 'catalog.json')));
+    cat.categories.push({ id: 'outra', name: 'Outra' }); [2, 3].forEach((i, k) => Object.assign(cat.songs[i], { title: ['Baile', 'Caju'][k], category: 'outra' })); cat.songs[4].category = 'longe';
+    const q = await open('', { before: q => q.route('**/data/catalog.json', r => r.fulfill({ json: cat })) }), chosen = () => q.textContent('#lista [aria-current=true] > span');
+    await q.click('#abrir-musicas');
+    for (const [tab, name] of [['quintal', 'Coco do Lobisomem'], ['outra', 'Caju']]) { await q.click(`#op-aba [data-v=${tab}]`); await q.click('#letras [data-v=C]'); assert.strictEqual(await chosen(), name); await q.click('#letras [data-v=B]'); }
     return [p, 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas'];
   },
   async 'sons do menu'() {                                  // #189: cada gesto toca o seu som, um só, com o dedo, o teclado e o mouse; na partida, nenhum; desligado, nada
@@ -839,6 +865,13 @@ const cases = {
     await p.click('#estudio-modo [data-v=todas]'); await p.keyboard.press('ArrowDown'); assert(await p.evaluate(() => document.querySelector('#estudio-lista').contains(document.activeElement)), 'a seta desce para a lista');
     await p.keyboard.press('Enter'); assert.strictEqual(await p.getAttribute('#menu', 'data-passo'), 'perfil'); await p.keyboard.press('Escape'); await p.waitForFunction(() => document.querySelector('#estudio').open);
     await p.click('#estudio-procurar'); await p.keyboard.type('TRIO'); assert.strictEqual(await p.textContent('#estudio-conta'), '6 achados'); await p.fill('#estudio-texto', 'zzz'); assert.match(await p.textContent('#estudio-lista'), /Nada com esse nome/); await p.keyboard.press('Escape'); assert.strictEqual(await look(), 'todas');
+    // Quem veio da Campanha volta a ela, até passando pelo perfil de uma música; e a lista fica onde estava ao sair do artista e da busca
+    await p.click('#fechar-estudio'); await p.waitForFunction(() => !document.querySelector('#estudio').open); await p.click('#abrir-campanha'); await p.evaluate(() => document.querySelector('#abrir-estudio').click()); await p.locator('#estudio-lista button').first().click(); assert.strictEqual(await p.getAttribute('#menu', 'data-passo'), 'perfil');
+    await p.click('#voltar-menu'); await p.waitForFunction(() => document.querySelector('#estudio').open); await p.click('#fechar-estudio'); await p.waitForFunction(() => !document.querySelector('#estudio').open); assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'campanha', 'o Voltar perdeu a Campanha');
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'menu'); await enter(); await p.setViewportSize({ width: 640, height: 360 });
+    const top = () => p.evaluate(() => document.querySelector('#estudio-corpo').scrollTop), roll = y => p.evaluate(y => { document.querySelector('#estudio-corpo').scrollTop = y; }, y);
+    await roll(150); const rolled = await top(); assert(rolled > 60); await p.click('#estudio-procurar'); await p.keyboard.type('zzz'); await p.click('#estudio-largar'); assert.strictEqual(await top(), rolled, 'fechar a busca mexeu na lista');
+    await p.click('#estudio-modo [data-v=artista]'); await roll(60); const piles = await top(); assert(piles > 10); await p.locator('#estudio-lista .pilha').first().evaluate(b => b.click()); await roll(0); await p.click('#fechar-estudio'); assert.strictEqual(await top(), piles, 'sair do artista mexeu nas pilhas'); await p.setViewportSize({ width: 921, height: 411 });
     // Trocar o nome guarda os convidados, e só mexe no artista
     const kept = () => p.evaluate(async () => (await (await import('/js/studio.js')).list()).map(({ artist, place, ...s }) => [artist, JSON.stringify(s)])), was = await kept();
     await p.click('#estudio-modo [data-v=artista]'); await p.locator('#estudio-lista .pilha', { hasText: 'Trio Fogueira' }).click(); await p.click('#estudio-artista button'); await p.fill('#pergunta input', 'Trio da Lua'); await p.click('#pergunta [type=submit]'); await p.waitForFunction(() => document.querySelector('#estudio-titulo').textContent === 'Trio da Lua');

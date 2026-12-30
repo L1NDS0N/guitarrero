@@ -1842,7 +1842,7 @@ final class Game implements Rules.Events {
     /** Abre uma música do Estúdio, para arrumar. */
     void show(String id) { if (studio.find(id) != null) shelf.tidy(id, false); }
     /** Do perfil para Arrumar, e de volta. */
-    void tidy(String id) { studio(true); shelf.tidy(id, true); }
+    void tidy(String id) { if (!steps.origin) fromTour = false; studio(true); shelf.tidy(id, true); }
     void sheet() { screen = Screen.SONGS; boolean from = steps.origin; steps.start(Steps.SHEET); steps.origin = from; }
     /** Uma música do Estúdio vira a escolhida, com o perfil aberto; falso: ela ainda não está na lista. */
     boolean choose(String id) {

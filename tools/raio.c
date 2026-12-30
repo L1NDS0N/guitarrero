@@ -1,4 +1,4 @@
-// Traçador de caminhos dos cenários pintados à mão (tools/feira.py): triângulos, lâmpadas e céu, na câmera da cena do jogo.
+// Traçador de caminhos dos cenários pintados à mão (tools/feira.py e tools/palcos.py): triângulos, lâmpadas e céu, na câmera da cena do jogo.
 // clang -O3 -march=native -ffast-math -o raio tools/raio.c -lm -lpthread; raio cena.bin saida.f32 largura altura amostras modo alvo processos [x0 y0 x1 y1]
 // modo: 0 luz do céu, 1 lâmpadas, 2 fogo (branco), 3 recorte de um boneco com tudo; saída: r, g, b, a em float por ponto.
 #include <math.h>
@@ -7,6 +7,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+// Os palcos da carreira (tools/palcos.py) mudam a câmera, por -D, e o céu: TARDE, NOITE ou MANHA. Sem nada disso, a praça da Feira
+#ifndef EYE
+#define EYE 411
+#define VIEW_W 625
+#define VIEW_H 240
+#define VIEW_Y 64
+#endif
+#if defined TARDE || defined NOITE || defined MANHA
+#define PALCO 1
+#else
+#define PALCO 0
+#endif
 typedef struct { float x, y, z; } V;
 #define V(a, b, c) ((V) {(a), (b), (c)})
 static inline V add(V a, V b) { return V(a.x + b.x, a.y + b.y, a.z + b.z); }
@@ -128,6 +140,29 @@ static inline float clamp(float v, float a, float b) { return v < a ? a : v > b 
 static inline float step(float a, float b, float v) { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
 static V lerp(V a, V b, float k) { return add(mul(a, 1 - k), mul(b, k)); }
 
+#if PALCO
+static V sky(V d, int stars) {
+	float e = d.y / sqrtf(d.x * d.x + d.z * d.z + 1e-9f), az = d.x / (fabsf(d.z) + .001f), cl = stars && e > 0 ? step(.50f, .74f, fbm(az * 2.2f + 5 + e * 2, e * 9, 3, 6)) * step(.01f, .10f, e) : 0;
+#ifdef TARDE
+	V low = V(2.1f, .86f, .26f), half = V(1.25f, .56f, .34f), high = V(.26f, .34f, .66f), puff = V(2.2f, 1.05f, .55f);
+#elif defined MANHA
+	V low = V(1.35f, 1.10f, .84f), half = V(.62f, .80f, .98f), high = V(.24f, .46f, .86f), puff = V(1.7f, 1.6f, 1.5f);
+#else
+	V low = V(.085f, .070f, .170f), half = V(.030f, .038f, .125f), high = V(.010f, .017f, .070f), puff = V(.075f, .080f, .165f);
+#endif
+	if (e < -.02f) return mul(low, .25f);
+	V c = lerp(e < .14f ? lerp(low, half, step(-.02f, .12f, e)) : lerp(half, high, step(.08f, .48f, e)), puff, cl * .55f);
+#ifdef NOITE
+	if (stars && d.z > 0) {
+		float x = az * 210, y = e * 210, h = hash(floorf(x), floorf(y), 4), u = x - floorf(x) - .5f, v = y - floorf(y) - .5f, m = hypotf(az - MOON_X, e - MOON_Y);
+		if (h > .982f) c = add(c, mul(V(.9f, .95f, 1.2f), (1 - cl) * (h - .982f) * 55 * step(.32f, .05f, hypotf(u, v))));
+		c = add(c, mul(V(.20f, .24f, .38f), expf(-m * 9)));
+		if (m < .052f) c = mul(V(2.6f, 2.5f, 2.1f), .72f + .5f * fbm(az * 60, e * 60, 1, 4));
+	}
+#endif
+	return c;
+}
+#else
 // O céu: fim de tarde virando noite, com o último clarão atrás da serra
 static V sky(V d, int stars) {
 	float e = d.y / sqrtf(d.x * d.x + d.z * d.z + 1e-9f), az = d.x / (fabsf(d.z) + .001f);
@@ -141,6 +176,7 @@ static V sky(V d, int stars) {
 	}
 	return c;
 }
+#endif
 
 static V texel(int id, float u, float v) {
 	Tex *t = &tx[id];
@@ -245,7 +281,7 @@ static V shade(V o, V d, int mode, int want, uint32_t *s, float *alpha) {
 		if (want > 0 && !b && q->tag != want) { *alpha = 0; break; }
 		V p = add(o, mul(d, h.t)), n, c = surface(q, &h, p, &n);
 		if (m->kind == 4) { if (mode == 1 || mode == 3) if (!b) sum = add(sum, had(k, m->emit)); break; }
-		if (m->kind == 9) { if (mode == 0) sum = add(sum, had(k, c)); break; }
+		if (m->kind == 9) { if (mode == 0 || PALCO) sum = add(sum, had(k, c)); break; }
 		V geo = unit(cross(sub(vt[q->b].p, vt[q->a].p), sub(vt[q->c].p, vt[q->a].p)));
 		if (dot(geo, d) > 0) geo = mul(geo, -1);
 		if (dot(n, geo) < 0) n = mul(n, -1);
@@ -278,8 +314,8 @@ static void *work(void *x) {
 			for (int i = 0; i < 4; i++) rnd(&s);
 			V c = V(0, 0, 0); float a = 0;
 			for (int i = 0; i < SPP; i++) {
-				float fx = (px + rnd(&s)) / W * 625 - 312.5f, fy = 64 - (y + rnd(&s)) / H * 240, al;
-				V v = shade(V(0, 411, 0), unit(V(fx, fy, 256)), MODE, MODE == 3 ? AIM : -2, &s, &al);
+				float fx = ((px + rnd(&s)) / W - .5f) * VIEW_W, fy = VIEW_Y - (y + rnd(&s)) / H * VIEW_H, al;
+				V v = shade(V(0, EYE, 0), unit(V(fx, fy, 256)), MODE, MODE == 3 ? AIM : -2, &s, &al);
 				float l = fmaxf(v.x, fmaxf(v.y, v.z)); if (l > 6) v = mul(v, 6 / l);        // sem vaga-lumes
 				c = add(c, v); a += al;
 			}

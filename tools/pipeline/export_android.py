@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Arte, notas e som do APK, a partir de shared/ e web/ (feitos por export_web.py): export_android.py PASTA"""
+import hashlib
 import json
 import shutil
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -69,16 +71,20 @@ def main(out):
     art.resize((art.width * 3 // 4, art.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "opcoes.webp", quality=72, method=6)
     keeps = Image.open(WEB / "assets/vida.webp").convert("RGBA")
     keeps.resize((keeps.width * 3 // 4, keeps.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "vida.webp", quality=74, alpha_quality=70, method=6)
-    shutil.copy(WEB / "assets/feira.webp", a)      # a folha do segundo cenário, aberta só quando ele é o escolhido
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/cena.wasm", out / "gen/br/guitarrero/Cena.java", "br.guitarrero"])
     (out / "gen/br/guitarrero/Cena.bin").replace(a / "cena.bin")
+    run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/oficina/simples.wasm", out / "gen/br/guitarrero/Tinta.java", "br.guitarrero", "solta"])      # quem pinta os botões
+    (out / "gen/br/guitarrero/Tinta.bin").replace(a / "tinta.bin")
+    far = [WEB / "assets/feira.webp", *sorted((WEB / "assets/oficina").glob("*.webp"))]      # o que só serve a quem escolhe: a Feira e os botões da Oficina, 1,5 MB, baixado na primeira vez (Nets.java)
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()       # de onde o aplicativo baixa quando o site já tem outra versão
+    (a / "arquivos.json").write_text(json.dumps({"commit": commit} | {str(f.relative_to(WEB / "assets")): {"size": f.stat().st_size, "sha": hashlib.sha256(f.read_bytes()).hexdigest()} for f in far}))
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):
         shutil.copy(WEB / "assets" / f, a)
     shutil.copy(ROOT / "android/isrg-root-x1.pem", a)
     shutil.copy(SHARED / "catalog.json", a)
     for f in ("ps1.pak", "TEX.PAK"):                # o jogo do PS1 e a arte dele, para montar o disco (Burn.java)
         shutil.copy(WEB / "assets" / f, a)
-    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "pedais.json", "quintal.json", "treino.json"):
+    for f in ("server.json", "phrases.json", "nomes.json", "apresenta.json", "vida.json", "pedais.json", "oficina.json", "quintal.json", "treino.json", "causo.json", "causo-bonecos.json", "causo-arquivos.json"):
         shutil.copy(SHARED / f, a)
     shutil.copytree(ROOT / "android/voz", a / "voz", dirs_exist_ok=True)       # página da ligação direta, com os mesmos rtc.js, filters.js e share.js da web
     for f in ("rtc.js", "filters.js", "share.js"):
@@ -91,7 +97,7 @@ def main(out):
     shutil.copytree(ROOT / "android/mao", a / "mao", dirs_exist_ok=True)       # página que lê a mão pela câmera; as redes o aplicativo baixa na primeira vez (Nets.java)
     for f in ("camera", "hands", "air", "libras", "escola", "maos", "hand-worker", "olho"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "mao")
-    for f in ("olho.wasm", "olho-rapido.wasm", "sinais.webp", "arquivos.json", "LICENCA.txt"):
+    for f in ("olho.wasm", "olho-rapido.wasm", "arquivos.json", "LICENCA.txt"):
         shutil.copy(WEB / "assets/mao" / f, a / "mao")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)
@@ -99,7 +105,8 @@ def main(out):
         if f.stem not in BUNDLE:
             f.unlink()
     jobs = [(WEB / "songs" / f"{s}.mp3", a / "songs" / f"{s}.ogg", ["-b:a", "64k"]) for s in sorted(BUNDLE)]
-    jobs += [(WEB / "assets/ambience.mp3", a / "sfx/ambience.ogg", ["-ac", "1", "-ar", "32000", "-q:a", "1"])]
+    quiet = {"ambience": "16000", "coruja": "16000", "angola": "16000", "fogueira": "22050"}             # a noite do menu toca baixinho e sem agudo: vai mais leve
+    jobs += [(WEB / f"assets/{n}.mp3", a / f"sfx/{n}.ogg", ["-ac", "1", "-ar", rate, "-q:a", "0"]) for n, rate in quiet.items()]
     # O resto em Opus, metade do tamanho com o mesmo som. O SoundPool guarda até 1 MB aberto: em estéreo, uns 5,4 s; por isso cem e o uivo do fogo azul acabam um pouco antes, já quase mudos
     say = lambda rate, ch, *more: ["-c:a", "libopus", "-ar", "48000", "-b:a", rate, "-ac", ch, *more]
     jobs += [(f, a / "sfx" / f"{f.stem}.ogg", say("14k" if "-" in f.stem else "24k", "1")) for f in sorted((WEB / "assets/gritos").glob("*.mp3"))]

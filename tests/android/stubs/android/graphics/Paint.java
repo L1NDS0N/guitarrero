@@ -4,11 +4,12 @@ public class Paint {
     public enum Style { FILL, STROKE }
     public enum Align { LEFT, CENTER, RIGHT }
     public enum Join { ROUND }
-    int color = 0xff000000; float stroke = 1, size = 12; Style style = Style.FILL; Align align = Align.LEFT; boolean add; Typeface face;
+    int color = 0xff000000; float stroke = 1, size = 12; Style style = Style.FILL; Align align = Align.LEFT; boolean add; LightingColorFilter filter; Typeface face;
     public Paint() { }
     public Paint(int flags) { }
     public void setXfermode(PorterDuffXfermode x) { add = x != null; }
     public void setFilterBitmap(boolean b) { }
+    public void setColorFilter(LightingColorFilter f) { filter = f; }
     public void setAlpha(int a) { color = color & 0xffffff | a << 24; }
     public void setColor(int c) { color = c; }
     public void setStyle(Style s) { style = s; }

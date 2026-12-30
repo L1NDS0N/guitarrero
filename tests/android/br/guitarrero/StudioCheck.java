@@ -230,14 +230,14 @@ final class StudioCheck {
         Check.plank(w, 1);
         must(w.g.screen == Game.Screen.STUDIO && w.g.studio.list().get(0).stale(), "música antiga reconhecida");
         w.shot("refazer-lista");
-        w.tap(550, 232); w.step(16);
+        Check.fix(w, w.g.studio.list().get(0).title); Check.on(w, "Atualizar música  >"); w.step(16);
         must(w.g.redo.of != null, "abrir o cartão das notas");
         w.shot("refazer-antiga");
         Map<String, String> before = all(dir);
         must(w.g.studio.list().get(0).lacks().toString().equals("[notas, acordes, volume]") && all(dir).equals(before), "o que falta: " + w.g.studio.list().get(0).lacks());
         w.g.key(Game.Key.BACK); w.step(16);
         must(w.g.screen == Game.Screen.STUDIO && w.g.redo.of == null, "voltar fecha só o cartão");
-        w.tap(550, 232); w.step(16);
+        Check.on(w, "Atualizar música  >"); w.step(16);
         w.tap(298, 30 + 162); w.step(16);                   // Atualizar música
         w.shot("refazer-andando");
         w.until(() -> !w.g.redo.busy(), 16, "refazer");
@@ -253,7 +253,7 @@ final class StudioCheck {
         // Recorde: o mapa novo começa do zero; depois de tocar, é dele
         w.tap(603, 30 + 27); w.step(16);                    // o X
         w.g.auto = true;
-        w.tap(700, 268);                                    // Tocar
+        Check.on(w, "Tocar");
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a refeita");
         must(w.g.rules.notes.length == x.notes[1], "a partida usa as notas novas");
         // as notas voltam no meio da partida: o recorde dela não vale para as outras, e "Tocar de novo" abre as que valem
@@ -307,7 +307,7 @@ final class StudioCheck {
         Map<String, String> prefs = new HashMap<>();
         prefs.put("best2/" + id + "/1/4", "5000 4");
         Check.Phone p = Check.phone(dir, prefs);
-        p.step(16); Check.plank(p, 1); p.tap(550, 232); p.step(16);
+        p.step(16); Check.plank(p, 1); Check.fix(p, p.g.studio.list().get(0).title); Check.on(p, "Atualizar música  >"); p.step(16);
         Studio.Item x = p.g.studio.list().get(0);
         must(x.untuned() && p.g.redo.of != null, "acordes antigos reconhecidos");
         x.hand = true; p.g.studio.save(); p.step(16);       // notas da pessoa: pergunta, e ficando com as dela só o resto se atualiza
@@ -438,14 +438,14 @@ final class StudioCheck {
         p.step(16); Check.plank(p, 1);
         must(p.g.screen == Game.Screen.STUDIO, "abrir Minhas músicas");
         p.shot("editor-lista-vazia-640");
-        p.tap(296, 28);                                     // Começar em branco
+        Check.on(p, "Mais"); Check.on(p, "Começar em branco");
         p.until(() -> !p.g.studio.busy, 16, "escutar");
         final Studio.Item x = p.g.studio.list().get(0);
         must(x.empty() && p.g.studio.status.equals("1 música pronta para editar."), "em branco: " + p.g.studio.status);
         p.step(16);
         p.shot("editor-lista-640");
         final Editor e = p.g.editor;
-        p.tap(570, 232);                                    // Editar
+        Check.fix(p, x.title); Check.on(p, "Editar notas");
         p.until(() -> e.desk != null, 16, "abrir o editor");
         p.shot("editor-vazio-640");
         // Pôr, juntar, escolher, arrastar, esticar, tirar e voltar atrás: o mesmo caminho do teste da web
@@ -691,9 +691,9 @@ final class StudioCheck {
         must(p.g.lib.songs.size() == songs && !p.g.lib.categories.containsValue("Só dela") && p.g.studio.list().size() == 1, "música sem notas entrou na partida");
         p.step(16); Check.plank(p, 1);
         p.shot("em-branco");
-        p.tap(700, 268); p.step(16);
+        Check.fix(p, "Rascunho"); Check.on(p, "Tocar"); p.step(16);
         must(p.g.screen == Game.Screen.STUDIO, "tocou uma música sem notas");
-        p.tap(550, 232); p.step(16);
+        Check.on(p, "Criar as notas  >"); p.step(16); must(p.g.redo.of != null, "criar as notas");
         p.shot("em-branco-cartao");
         p.g.redo.of = null;
         // a pessoa põe notas: entra na partida, e a de antes não é guardada vazia

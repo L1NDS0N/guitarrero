@@ -42,6 +42,11 @@ final class HomeCheck {
         List<String> letters = Find.letters(titles), some = java.util.Arrays.asList("Samba Lelê", "99 Luas", "Sertão");
         Check.must(letters.size() == o.getJSONArray("alpha").length(), "letras: " + letters);
         for (int i = 0; i < letters.size(); i++) { JSONArray q = o.getJSONArray("alpha").getJSONArray(i); Check.must(q.getString(0).equals(letters.get(i)) && q.getInt(1) == Find.first(some, letters.get(i)), "letra " + q); }
+        List<Integer> alone = new ArrayList<>();
+        StringBuilder stacked = new StringBuilder();
+        for (Find.Hit h : Find.shelf(songs, alone)) stacked.append(stacked.length() > 0 ? " " : "").append(h.artist).append(':').append(h.of.toString().replaceAll("[\\[\\] ]", "").replace(',', '.'));
+        Check.must(stacked.toString().equals(o.getString("stacked")) && alone.toString().replace(" ", "").equals(o.getJSONArray("alone").toString()), "estante: " + stacked + " " + alone);
+        for (int i = 0; i < o.getJSONArray("calls").length(); i++) { JSONArray q = o.getJSONArray("calls").getJSONArray(i); Check.must(Find.renamed(q.getString(0), q.getString(1)).equals(q.getString(2)), "nome trocado: " + q); }
         List<float[]> row = java.util.Arrays.asList(new float[] {0, 0, 10, 10}, new float[] {20, 0, 10, 10}, new float[] {40, 0, 10, 10}, new float[] {18, 30, 10, 10});
         Check.must(Steps.near(row, 0, 1, 0) == 1 && Steps.near(row, 1, 1, 0) == 2 && Steps.near(row, 2, 1, 0) == 2 && Steps.near(row, 1, 0, 1) == 3 && Steps.near(row, 3, 0, -1) == 1 && Steps.near(row, 0, -1, 0) == 0, "o controle anda diferente da web");
         System.out.println("  ok   início: Continuar e capas iguais às da web");

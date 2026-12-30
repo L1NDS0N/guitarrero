@@ -274,6 +274,15 @@ public final class Check {
         List<String> all = new ArrayList<>(); for (Game.Button b : p.g.buttons) all.add(b.text);
         must(false, "sem o botão " + text + " em " + p.g.screen + ": " + all);
     }
+    /** Em Minhas Músicas, a janela de arrumar uma delas, pelo caminho da pessoa: a lista, o perfil, Arrumar; sem notas, direto da lista. */
+    static void fix(Phone p, String title) {
+        for (int i = 0; i < 2; i++) p.step(16);
+        on(p, title); p.step(16);
+        if (p.g.screen == Game.Screen.SONGS) on(p, "Arrumar");
+        p.step(16);
+        must(has(p, "Nome") && has(p, "Subir"), "arrumar " + title);
+    }
+    static void back(Phone p) { p.g.key(Game.Key.BACK); p.step(16); p.step(16); }
     static boolean has(Phone p, String text) { for (Game.Button b : p.g.buttons) if (text.equals(b.text)) return true; return false; }
     /** Do Início, ou de onde se está na escolha, até uma música: o perfil dela. */
     static void song(Phone p, String title) {
@@ -598,7 +607,7 @@ public final class Check {
         plank(q, 1);                                   // Pôr minhas músicas
         must(q.g.screen == Game.Screen.STUDIO, "abrir o estúdio");
         q.shot("estudio-vazio");
-        q.tap(200, 324);                                    // Escolher músicas
+        on(q, "Escolher músicas");
         q.step(16);
         must(q.g.parts.asking() && !q.g.studio.busy, "perguntar os instrumentos antes de escutar");
         q.tap(400 + 100, 30 + 79); q.step(16);              // Baixo também
@@ -611,17 +620,15 @@ public final class Check {
         must(w.g.screen == Game.Screen.STUDIO && !w.g.queue.open, "voltar da fila fica no Estúdio");
         must(w.g.studio.status.equals("2 músicas prontas para tocar. ruim: O aparelho não abriu este arquivo."), w.g.studio.status);
         w.typed = "Festa";
-        w.tap(710, 158);                                    // Nova aba, na última música
-        w.step(16);
-        w.tap(620, 195);                                    // Subir
-        w.step(16);
+        fix(w, "Baião Novo"); on(w, "Nova"); w.step(16);
+        on(w, "Subir"); w.step(16);
         List<Studio.Item> l = w.g.studio.list();
         must(l.get(0).title.equals("Baião Novo") && l.get(0).tab.equals("Festa") && l.get(1).title.equals("Forró da Vó") && l.get(1).artist.equals("Zé"), "organizar");
-        w.shot("estudio");
+        w.shot("estudio-arrumar"); back(w); back(w); w.shot("estudio");
         must(w.heard.size() == 6 && "guitarra,baixo".equals(prefs.get("partes")), "instrumentos pedidos: " + w.heard + prefs);
         parts(w, dir, l.get(0));
         w.g.auto = true;
-        w.tap(700, 260);                                    // Tocar
+        w.g.toMenu(); w.step(16); plank(w, 1); fix(w, "Baião Novo"); on(w, "Tocar");
         w.until(() -> w.g.screen == Game.Screen.PLAY, 16, "tocar a música do estúdio");
         must(w.snd.silence == 2000 && w.g.song.title.equals("Baião Novo") && w.snd.loaded.startsWith("meu-"), "áudio do estúdio");
         while (w.g.screen == Game.Screen.PLAY) {
@@ -653,7 +660,7 @@ public final class Check {
         must(r.g.lib.songs.size() == 7 && r.g.lib.songs.get(5).title.equals("Baião Novo"), "ordem no catálogo");
         r.step(16);
         plank(r, 1);
-        for (int i = 0; i < 4; i++) { r.tap(480, 260); r.step(16); }        // Apagar, Apagar mesmo?
+        for (String t : new String[] {"Baião Novo", "Forró da Vó"}) { fix(r, t); on(r, "Apagar"); r.step(16); on(r, "Cancelar"); r.step(16); must(r.g.studio.list().size() > 0 && has(r, "Subir"), "desistir de apagar"); on(r, "Apagar"); r.step(16); on(r, "Apagar"); r.step(16); }
         must(r.g.queue.files().size() == 1, "o som da que não entrou fica para tentar de novo"); r.g.queue.show(); r.step(16); r.tap(150, 324); r.step(16);       // Limpar a lista
         must(r.g.studio.list().isEmpty() && r.g.lib.songs.size() == 5 && dir.listFiles().length == 2 && new File(dir, "charts").list().length == 0, "apagar");
         System.out.println("  ok   estúdio: notas iguais às da web; escolher, converter, organizar, tocar, reabrir e apagar");
@@ -663,7 +670,7 @@ public final class Check {
         must(x.part.equals("guitarra") && x.others.keySet().toString().equals("[baixo]") && !x.stale(), "guitarra e baixo prontos, o resto para depois: " + x.others.keySet());
         String guitar = x.chart, bass = x.others.get("baixo").chart;
         w.g.auto = false;
-        w.tap(480, 54 + 125 + 16); w.step(16);              // Instrumento
+        fix(w, x.title); on(w, "Instrumento: Guitarra  >"); w.step(16);
         must(w.g.parts.of == x, "abrir o cartão dos instrumentos");
         w.shot("instrumentos");
         w.tap(400 + 100, 30 + 76 + 18); w.step(16);         // Baixo
@@ -1932,6 +1939,7 @@ public final class Check {
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
                 case "passos": StepsCheck.run(); break;
+                case "minhas": ShelfCheck.run(); break;
                 case "telas": HomeCheck.same(new File(new File(a[3]).getParentFile(), "home.json")); screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "3": fingers(3, 640, "3-trilhas"); break;

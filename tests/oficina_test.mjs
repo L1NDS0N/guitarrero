@@ -24,7 +24,7 @@ tally.forEach((n, r) => assert(Math.abs(n / N * 100 - T.chances[r]) < 0.5, `rari
 let mean = 0; for (let s = 0; s < 300; s++) { const q = of.fresh(s * 7919); while (q.tem.length < 20) of.draw(q, T, []); mean += q.n / 600; }
 
 { // o que rende sorteio: a mesma sequência não paga duas vezes no dia
-  const q = of.fresh(1); assert.strictEqual(of.rolls(q, T, 9, { met: 1, stars: 2, best: 260 }), 5); assert.strictEqual(of.rolls(q, T, 9, { met: 0, stars: -3, best: 260 }), 0); assert.strictEqual(of.rolls(q, T, 9, { met: 0, stars: 0, best: 900 }), 1); assert.strictEqual(of.rolls(q, T, 10, { met: 0, stars: 0, best: 100 }), 1);
+  const q = of.fresh(1); assert.strictEqual(of.rolls(q, T, 9, { met: 1, stars: of.shine(2, 5), best: 260 }), 5); assert.strictEqual(of.rolls(q, T, 9, { met: 0, stars: of.shine(4, 3), best: 260 }), 0); assert.strictEqual(of.rolls(q, T, 9, { met: 0, stars: 0, best: 900 }), 1); assert.strictEqual(of.rolls(q, T, 10, { met: 0, stars: 0, best: 100 }), 1);
   assert(of.has(q, T, [], T.casa[0]) && !of.has(q, T, [], 'e.neon') && of.has(q, T, ['cheias'], 'e.neon'), 'casa e conquista');
   assert(!of.put(q, T, [], 0, { style: 'neon' }) && of.worn(q, T, []).every(u => !u), 'o que não se tem não se usa');
   assert(of.put(q, T, ['cheias'], 2, { style: 'neon', all: true }) && of.worn(q, T, ['cheias']).every(u => u[1] === 'neon') && of.worn(q, T, []).every(u => !u));
@@ -39,7 +39,7 @@ const steps = [], q = of.fresh(-123456789), mine = []; let day = 20800;
 for (let k = 0; k < 400; k++) {
   if (!rnd(3)) day++;
   if (!rnd(40)) mine.push(marks[rnd(marks.length)]);
-  const m = { met: rnd(3), stars: rnd(4) - 1, best: rnd(600) }, lane = rnd(6), seal = rnd(2) ? T.bichos[rnd(20)].id : null, style = rnd(2) ? T.estilos[rnd(20)].id : null, whole = !rnd(4), rar = rnd(4), join = rnd(25) ? [] : [ids[rnd(40)], 'e.outra'];
+  const m = { met: rnd(3), ...(([a, b]) => ({ old: a, now: b, stars: of.shine(a, b) }))([rnd(6), rnd(6)]), best: rnd(600) }, lane = rnd(6), seal = rnd(2) ? T.bichos[rnd(20)].id : null, style = rnd(2) ? T.estilos[rnd(20)].id : null, whole = !rnd(4), rar = rnd(4), join = rnd(25) ? [] : [ids[rnd(40)], 'e.outra'];
   const n = of.rolls(q, T, day, m), won = Array.from({ length: n }, () => of.draw(q, T, mine)), fused = of.melt(q, T, mine, rar);
   of.join(q, T, join); const ok = of.put(q, T, mine, lane, { seal, style, all: whole }); const off = rnd(9) ? null : lane - 1; if (off !== null) of.plain(q, off); 
   steps.push({ day, got: [...mine], ...m, lane, seal, style, all: whole, rar, join, ...off === null ? {} : { plain: off }, want: { won: won.map(w => `${w.id}${+w.isNew}`), fused: fused ? `${fused.id}${+fused.isNew}` : '', ok, spare: [0, 1, 2, 3].map(r => of.spare(q, T, r)), worn: of.worn(q, T, mine).map(u => (u ? u.join('+') : '')) } });

@@ -102,7 +102,9 @@ final class Oficina {
         dry = r >= 2 ? 0 : dry + 1;
         return pick(t, got, r, false);
     }
-    /** Depois de uma partida: quantos sorteios ela rende. met: metas cumpridas agora; stars: estrelas a mais no recorde da música; best: a maior sequência, que rende uma vez por dia em cada marca. */
+    /** Quantos sorteios as estrelas de uma música rendem: um por melhorar, dois por chegar às cinco. */
+    static int shine(int old, int now) { return now <= old ? 0 : now >= 5 ? 2 : 1; }
+    /** Depois de uma partida: quantos sorteios ela rende. met: metas cumpridas agora; stars: os das estrelas (shine); best: a maior sequência, que rende uma vez por dia em cada marca. */
     int rolls(Table t, int today, int met, int stars, int best) {
         if (day != today) { day = today; run = 0; }
         int r = 0;

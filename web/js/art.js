@@ -49,6 +49,8 @@ function frame() {                               // borda de 12 pontos do PS1 em
   return c;
 }
 
+/** Desenhos que a pessoa trocou, os botões da Oficina (botoes.js): nome -> imagem inteira, no lugar do da folha. Só a esteira de quem joga os usa (view.js). */
+export const skins = new Map();
 export function spr(c, name, x, y, w, h) {
   const p = pos[name];
   c.drawImage(sheet, p[0], p[1], p[2], p[3], x, y, w, h);

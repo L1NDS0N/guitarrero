@@ -30,7 +30,7 @@ const server = http.createServer((q, r) => {
 
 function data() {                                           // notas válidas e cópia igual à fonte
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/catalog.json')));
-  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', 'pedais.json', 'quintal.json', 'treino.json', ...cat.songs.map(s => s.chart)])
+  for (const f of ['catalog.json', 'server.json', 'phrases.json', 'nomes.json', 'apresenta.json', 'vida.json', 'pedais.json', 'oficina.json', 'quintal.json', 'treino.json', ...cat.songs.map(s => s.chart)])
     assert.deepStrictEqual(fs.readFileSync(path.join(ROOT, 'shared', f)), fs.readFileSync(path.join(WEB, 'data', f)), `${f}: web/data diferente de shared`);
   for (const s of cat.songs) {
     const ch = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared', s.chart)));
@@ -2680,6 +2680,41 @@ const cases = {
     await p.reload(); await p.waitForFunction(() => window.guitarrero?.rack);
     assert.strictEqual(await kept(), 'brasa:1 wah:0 grota:1');
     return [p, `soa só com a nota longa na mão (${got.held.toFixed(3)} de diferença; fora dela, ${got.after.toFixed(5)}); sem AudioWorklet toca como sempre; tela em cinco tamanhos`];
+  },
+  async 'meus botões'() {                                    // #210: a peça cai no fim da partida, monta-se o botão, a esteira muda e tudo continua lá depois de recarregar
+    const dressed = async n => { for (let i = 0; i < 300; i++) { const k = await p.evaluate(async () => (await import('/js/art.js')).skins.size); if (k === n) return; await p.waitForTimeout(100); } throw new Error(`botões pintados: não chegou a ${n}`); };
+    const kept = () => p.evaluate(() => JSON.parse(localStorage.oficina)), skins = () => p.evaluate(async () => [...(await import('/js/art.js')).skins.keys()].sort().join(' '));
+    const p = await open('', { viewport: { width: 800, height: 360 }, hasTouch: true, isMobile: true });
+    assert(!p.urls.some(u => u.includes('oficina/')), 'quem usa os botões do jogo não baixa nada da Oficina');
+    // o que cai: conquista dá peça certa; estrelas, metas e sequência, sorteios
+    const lines = await p.evaluate(() => { const l = guitarrero.botoes.finish({ got: [{ id: 'cheias' }], met: [{}, {}] }, 20900, 2, 5, 120); guitarrero.vida.award(['cheias']); return l; });
+    assert.strictEqual(lines.length, 1 + 2 + 2 + 1, JSON.stringify(lines)); assert(lines.some(l => l[0] === 'Estilo novo: Neon' && /^Lendária/.test(l[1])));
+    assert.strictEqual((await kept()).n, 10); assert.strictEqual((await p.evaluate(() => guitarrero.botoes.finish({ got: [], met: [] }, 20900, 5, 5, 120))).length, 0, 'nada pela mesma sequência no mesmo dia');
+    await p.evaluate(() => guitarrero.botoes.join(['s.boi', 's.morcego', 'e.vitral', 'e.xilo', 's.nada']));
+    await p.tap('#menu .abrir-opcoes'); await p.tap('#assunto-controle'); await p.tap('#abrir-botoes'); await p.waitForSelector('#botoes[open]');
+    assert(await p.locator('[data-peca="e.psico"]').isDisabled(), 'peça que falta não se põe');
+    await p.tap('#of-todos'); await p.tap('[data-peca="e.neon"]');
+    await dressed(30);
+    await p.tap('[data-of=selos]'); await p.tap('[data-peca="s.boi"]'); await p.tap('[data-cor="1"]'); await p.tap('[data-peca="s.morcego"]'); await p.tap('[data-of=estilos]'); await p.tap('#of-todos'); await p.tap('[data-peca="e.vitral"]');
+    assert.deepStrictEqual((await kept()).use.map(u => u && u.join('+')), ['boi+neon', 'morcego+vitral', 'cururu+neon', 'cururu+neon', 'cururu+neon', 'cururu+neon']);
+    await p.tap('[data-cor="4"]'); await p.tap('#of-casa'); assert.strictEqual((await kept()).use[4], 0); assert(!/GEM4/.test(await skins()), 'volta o botão do jogo');
+    for (const [w, h] of [[640, 360], [800, 360], [390, 844], [360, 640], [1024, 768]]) for (const tab of ['estilos', 'selos', 'sorteio']) {
+      await p.setViewportSize({ width: w, height: h }); await p.tap(`[data-of=${tab}]`); await p.waitForTimeout(h === 360 && w === 800 ? 1200 : 80);
+      const bad = await p.evaluate(() => { const box = document.querySelector('#botoes'), out = [], b = box.getBoundingClientRect(); if (box.scrollWidth > box.clientWidth + 1) out.push(`folha ${box.scrollWidth} em ${box.clientWidth}`); if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1) out.push('folha fora da tela'); for (const e of box.querySelectorAll('button')) { const r = e.getBoundingClientRect(); if (r.left < b.left || r.right > b.right || r.width < 34 || r.height < 34) out.push(`${e.textContent} ${r.width | 0}x${r.height | 0}`); } return out; });
+      assert.deepStrictEqual(bad, [], `${w}x${h} ${tab}`); await shot(p, `botoes-${tab}-${w}`);
+    }
+    // quatro repetidas viram uma mais rara
+    await p.setViewportSize({ width: 800, height: 360 }); await p.evaluate(() => { const o = JSON.parse(localStorage.oficina); o.tem = o.tem.filter(t => t[0] !== 'e.couro'); o.tem.push(['e.couro', 5]); localStorage.oficina = JSON.stringify(o); });
+    await p.goto(p.url().replace('?', '?auto')); await p.waitForFunction(() => window.guitarrero?.botoes); await dressed(25);
+    await p.tap('#menu .abrir-opcoes'); await p.tap('#assunto-controle'); await p.tap('#abrir-botoes'); await p.tap('[data-of=sorteio]'); const many = (await kept()).tem.reduce((s, t) => s + t[1], 0);
+    await p.tap('[data-junta="0"]'); assert.strictEqual((await kept()).tem.reduce((s, t) => s + t[1], 0), many - 3); assert.match(await p.textContent('#botoes .dito'), /^(Estilo|Selo) novo: .*Incomum/);
+    await p.tap('#fechar-botoes'); await p.waitForSelector('#opcoes[open]'); await p.tap('#fechar-opcoes');
+    // na esteira, também no Fogo Assombrado, com a onda de cada estilo
+    await begin(p, 'Coco do Lobisomem', 'Expert', 5); await at(p, 9000); await shot(p, 'botoes-esteira');
+    await p.evaluate(() => { guitarrero.play.flame.fill(170); }); await p.waitForTimeout(40); await shot(p, 'botoes-onda');
+    const same = await p.evaluate(async () => { const { skins } = await import('/js/art.js'), g = k => { const c = skins.get(k), d = c.getContext('2d').getImageData(c.width / 2 - 40, 60, 80, 70).data; let s = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) s[i % 4] += d[i]; return s; }; const a = g('GEM0'), b = g('GEM_SP0'); return [a[1] > a[0] * 1.2 && a[1] > a[2] * 1.2, b[2] > b[0] * 1.2]; });
+    assert.deepStrictEqual(same, [true, true], 'cada botão na cor da pista, e no fogo azul, azul');
+    return [p, 'peças que caem, botões montados, guardados e na esteira; tela em cinco tamanhos'];
   },
   async 'mais alto'() {                                      // o som que sai de verdade: 25% da faixa, 60% no fogo azul, na mesma amostra que a música, com a faixa em Opus e em ADPCM
     const p = await open(''), got = await p.evaluate(async () => {

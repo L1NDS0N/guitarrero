@@ -18,7 +18,7 @@ final class OficinaCheck {
         for (int k = 0; k < steps.length(); k++) {
             JSONObject s = steps.getJSONObject(k), want = s.getJSONObject("want");
             List<String> got = words(s.getJSONArray("got")), won = new ArrayList<>();
-            for (int n = f.rolls(t, s.getInt("day"), s.getInt("met"), s.getInt("stars"), s.getInt("best")); n > 0; n--) won.add(tag(f.draw(t, got)));
+            for (int n = f.rolls(t, s.getInt("day"), s.getInt("met"), Oficina.shine(s.getInt("old"), s.getInt("now")), s.getInt("best")); n > 0; n--) won.add(tag(f.draw(t, got)));
             same(k, "sorteios", words(want.getJSONArray("won")), won);
             same(k, "junta", want.getString("fused"), tag(f.melt(t, got, s.getInt("rar"))));
             f.join(t, words(s.getJSONArray("join")));

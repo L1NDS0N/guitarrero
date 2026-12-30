@@ -36,7 +36,9 @@ export function draw(o, T, got) {
   const pool = pieces(T).filter(p => p.rar === r);
   return add(o, T, got, pool[roll(o, pool.length)].id);
 }
-/** Depois de uma partida: quantos sorteios ela rende. met: metas cumpridas agora; stars: estrelas a mais no recorde da música; best: a maior sequência, que rende uma vez por dia em cada marca. */
+/** Quantos sorteios as estrelas de uma música rendem: um por melhorar, dois por chegar às cinco. */
+export const shine = (old, now) => (now <= old ? 0 : now >= 5 ? 2 : 1);
+/** Depois de uma partida: quantos sorteios ela rende. met: metas cumpridas agora; stars: os das estrelas (shine); best: a maior sequência, que rende uma vez por dia em cada marca. */
 export function rolls(o, T, today, { met, stars, best }) {
   if (o.day !== today) { o.day = today; o.run = 0; }
   const run = T.seguidas.filter(s => best >= s).length, more = Math.max(0, run - o.run);

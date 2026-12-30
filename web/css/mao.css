@@ -26,6 +26,7 @@
 #mao .botoes { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; }
 #mao .botoes button { padding: 4px 12px; }
 #mao[data-jeito="escola"] .botoes { grid-template-columns: auto 1fr; }
+#mao[data-jeito="braco"] .botoes { grid-template-columns: repeat(3, auto); } #mao[data-jeito="braco"] .botoes .principal { grid-column: 1 / -1; }
 
 /* Escolinha: com as mãos na frente da câmera não dá para rolar, então imagem, lição e letras cabem juntas */
 .escola:not([hidden]) { display: grid; gap: 8px; }

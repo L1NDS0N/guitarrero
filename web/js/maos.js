@@ -5,10 +5,12 @@ import { Hands, laneOf } from './hands.js';
 import { Air, lagOf, fixOf } from './air.js';
 import { Signs, SIGNS } from './libras.js';
 import { Escola } from './escola.js';
+import { Arm, Lesson, sane, MOST } from './arm.js';
+import { drawArm, drawBands, drawRings } from './armview.js';
 const MOLD = new URL('../assets/moldura.webp', import.meta.url), WIDE = 146, EDGE = 9, TOP = 17;       // a moldura (tools/moldura.py): a largura da imagem, a beirada de papel e o alto, com o prego e o barbante
 const SHEET = new URL('../assets/mao/sinais.webp', import.meta.url);     // V E A U L O, 256 pontos cada, a mão direita vista de frente
 export const COLORS = ['#3fbf4b', '#e2392c', '#f2c12e', '#3c82e6', '#f0832a', '#9a55d0'];       // as cores das pistas
-const FINGER = ['indicador', 'médio', 'anelar'], NAME = ['verde', 'vermelho', 'amarelo', 'azul', 'laranja', 'roxo'];
+const FINGER = ['indicador', 'médio', 'anelar'], FOUR = ['indicador', 'dedo médio', 'anelar', 'mínimo'], NAME = ['verde', 'vermelho', 'amarelo', 'azul', 'laranja', 'roxo'];
 const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
 const SAMPLES = 60, PATIENCE = 2500;                         // imagens que bastam para medir o atraso da câmera, e quanto esperar por elas, em ms
 const BEAT = 600, BEATS = 12, SKIP = 3;                      // acertar o tempo: as primeiras batidas são só para pegar o passo
@@ -38,13 +40,14 @@ export function mold(c, x, y, w, h) {
   if (paper.complete && paper.naturalWidth) c.drawImage(paper, x - EDGE * k, y - (EDGE + TOP) * k, w + 2 * EDGE * k, h + (2 * EDGE + TOP) * k);
 }
 /** A mão da pessoa, como no espelho: imagem apagada, dedos em linha e a ponta de cada dedo na cor da pista. */
-export function drawHands(c, w, h, camera, hands, dim = 0.55, signs = false) {
+export function drawHands(c, w, h, camera, hands, dim = 0.55, signs = false, arm = false) {
   const v = camera.video;
   c.clearRect(0, 0, w, h);
   if (!v?.videoWidth) return;
   const k = Math.max(w / v.videoWidth, h / v.videoHeight), vw = v.videoWidth * k, vh = v.videoHeight * k, x0 = (w - vw) / 2, y0 = (h - vh) / 2;
   c.save(); c.translate(w, 0); c.scale(-1, 1); c.drawImage(v, x0, y0, vw, vh); c.restore();
   c.fillStyle = `rgba(11,10,24,${1 - dim})`; c.fillRect(0, 0, w, h);
+  if (arm) return drawTouch(c, w, h, hands, i => [x0 + i[0] * vw, y0 + i[1] * vh], vh);
   c.strokeStyle = 'rgba(255,233,192,.35)'; c.lineWidth = 1; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.stroke(); c.setLineDash([]);
   hands.side.forEach((s, side) => {
     const p = glide(s, performance.now());
@@ -57,6 +60,18 @@ export function drawHands(c, w, h, camera, hands, dim = 0.55, signs = false) {
     if (signs) { [8, 12, 16, 20].forEach(i => dot(i, s.lane >= 0 ? COLORS[s.lane] : '#ffe9c0', s.lane >= 0 ? 1.6 : 1.1)); return; }
     [8, 12, 16].forEach((i, f) => { const l = laneOf(side, f, hands.lanes); if (l >= 0) dot(i, hue(l, hands.lanes), s.finger === f ? 2 : 1.3); });
   });
+}
+
+/** Guitarra no braço: as faixas onde os dedos pousaram, e as mãos que a câmera vê. */
+function drawTouch(c, w, h, arm, to, vh) {
+  const r = Math.max(3, h / 42), color = l => hue(l, arm.lanes), hands = arm.side.map(s => [s, glide(s, performance.now())?.map(to)]).filter(([, p]) => p), mine = hands.find(([s]) => s.plays)?.[1], spots = arm.spots()?.map(to);
+  if (spots) drawArm(c, w, h, spots, arm.known.size * vh * 0.8, arm.held, color, mine, arm.known.size * vh);
+  for (const [s, p] of hands) {
+    if (spots && s.plays) continue;
+    c.strokeStyle = 'rgba(255,233,192,.7)'; c.lineWidth = r * 0.4; c.lineJoin = c.lineCap = 'round';
+    for (const b of BONES) { c.beginPath(); b.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](...p[i])); c.stroke(); }
+  }
+  if (spots && mine) drawRings(c, mine, arm.order, arm.held, color, r);
 }
 
 // A mão desenhada, antes de a câmera ligar: a esquerda, como no espelho, com a altura valendo 1; a direita é a mesma, virada. Os pontos são os do leitor
@@ -91,10 +106,30 @@ function drawDemo(c, w, h, lanes, t, still, signs) {
   return k > .9 ? lane : -1;
 }
 
+/** O antebraço atravessado e a outra mão com os quatro dedos nele, levantando um de cada vez. Devolve a pista tocada, ou -1. */
+function drawArmDemo(c, w, h, lanes, t, still) {
+  const lane = still ? -1 : Math.floor(t / TURN) % lanes, k = lane < 0 ? 0 : Math.max(0, Math.min(1, Math.sin(t % TURN / TURN * Math.PI) * 1.9 - .35)), tall = h * .8, fingers = [20, 16, 12, 8].slice(4 - lanes);
+  const p = POSE.map(q => [...q]);
+  p.forEach((q, i) => { if (i > 4) { const n = (i - 5) % 4, l = fingers.indexOf(i + 3 - n); if (n && l !== lane) q[1] += [0, .05, .1, .16][n]; } });       // no ar, o dedo está mais curto, fora do braço
+  const at = i => [w * .28 + p[i][0] * tall, h * .2 + p[i][1] * tall], y = h * .27;
+  c.fillStyle = '#1a1420'; c.fillRect(0, 0, w, h); c.lineCap = c.lineJoin = 'round';
+  for (const [color, more] of [['#2a1510', h * .025], ['#b97e55', 0]]) {
+    c.strokeStyle = c.fillStyle = color; c.lineWidth = h * .3 + more; c.beginPath(); c.moveTo(-w * .1, y + h * .1); c.lineTo(w * .74, y); c.stroke();
+    c.lineWidth = h * .24 + more; c.beginPath(); c.moveTo(w * .74, y); c.lineTo(w * .88, y - h * .01); c.stroke();
+  }
+  drawBands(c, fingers.map(i => [w * .28 + POSE[i][0] * tall, y + h * .035]), h * .3, k > .9 ? 1 << lane : 0, l => hue(l, lanes));
+  for (const [color, more] of [['#2a1510', tall * .03], ['#c98d62', 0]]) {
+    c.strokeStyle = c.fillStyle = color;
+    c.beginPath(); [0, 1, 5, 9, 13, 17].forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](...at(i))); c.closePath(); c.lineWidth = tall * .1 + more; c.fill(); c.stroke();
+    for (const b of [[13, 14, 15, 16], [17, 18, 19, 20], [9, 10, 11, 12], [5, 6, 7, 8], [1, 2, 3, 4]]) { c.lineWidth = tall * .09 + more; c.beginPath(); b.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](...at(i))); c.stroke(); }
+  }
+  return k > .9 ? lane : -1;
+}
+
 export class Maos {
   /** box: onde a tela mora. on: { save(ligada, fix), close(), star(), e, se quiser, lost(), event(t, held) e offset(), o atraso do som que o jogo já desconta }. */
-  constructor(box, on, { fix = 0, mode = 'pinca', known = [] } = {}) {
-    Object.assign(this, { box, on, fix, mode, lanes: 5, asked: 5, hands: new Hands(5), air: null, beats: null, next: 0 });
+  constructor(box, on, { fix = 0, mode = 'pinca', known = [], arm = null } = {}) {
+    Object.assign(this, { box, on, fix, mode, lanes: 5, asked: 5, hands: new Hands(5), air: null, beats: null, next: 0, taught: sane(arm), lesson: null });
     this.camera = new Camera(m => this.#see(m));
     const act = (text, cls, go) => { const b = el('button', text, cls); b.onclick = go; return b; };
     this.pic = el('canvas'); this.pic.width = 640; this.pic.height = 360;
@@ -105,12 +140,13 @@ export class Maos {
     this.bar = el('progress'); this.bar.max = 1; this.bar.setAttribute('aria-label', 'Preparando o leitor de mãos');
     this.go = act('Ligar a câmera', 'principal', () => this.start());
     this.tempo = act('Acertar o tempo', '', () => this.#train());
+    this.teach = act('Acertar os dedos', '', () => this.learn());
     this.off = act('Desligar', '', () => this.stop());
     this.done = act('Pronto', 'principal', () => this.leave());
     this.exit = act('', 'icone fechar', () => this.leave()); this.exit.setAttribute('aria-label', 'Fechar'); this.exit.append(el('i'));
-    this.row = el('div', '', 'botoes'); this.row.append(this.tempo, this.off, this.done);
+    this.row = el('div', '', 'botoes'); this.row.append(this.teach, this.tempo, this.off, this.done);
     this.tabs = el('div', '', 'opcoes'); this.tabs.setAttribute('role', 'group'); this.tabs.setAttribute('aria-label', 'Jeito de tocar');
-    this.tabs.append(...[['pinca', 'Pinça'], ['libras', 'Libras']].map(([m, name]) => { const b = act(name, '', () => { this.mode = m; this.beats = null; this.on.mode?.(m); this.open(this.asked); }); b.dataset.modo = m; return b; }));
+    this.tabs.append(...[['pinca', 'Pinça'], ['libras', 'Libras'], ['braco', 'Braço']].map(([m, name]) => { const b = act(name, '', () => { this.mode = m; this.beats = this.lesson = null; this.on.mode?.(m); this.open(this.asked); }); b.dataset.modo = m; return b; }));
     this.school = new Escola(known, l => this.on.learn?.(l));
     this.intro = el('p');
     const title = el('h2', 'Tocar com gestos'), shot = el('div', '', 'moldura'), left = el('section', '', 'mao-imagem'), right = el('section', '', 'mao-lado');
@@ -124,39 +160,50 @@ export class Maos {
   get live() { return this.camera.live; }
   get signs() { return this.mode === 'libras' && !this.on.room?.(); }      // na sala, a mão é sempre a pinça
 
+  get arm() { return this.mode === 'braco' && !this.on.room?.(); }
+
+  /** Os dois jeitos dos dedos, no braço e no ar (arm.js): é com eles que cada toque é comparado. */
+  learn() { this.beats = null; this.tempo.disabled = false; this.note = null; this.lesson = new Lesson(performance.now()); this.hands.reset(); this.did = 0; }
+  /** Falta mostrar os dedos: Tocar abre esta tela antes. */
+  get green() { return this.arm && !this.taught; }
+
   #screen(name, text) {
     this.name = name;
     const on = name === 'ligada';
     const had = document.activeElement === this.go;
-    this.box.dataset.jeito = on && this.signs ? 'escola' : 'pinca';
-    for (const [e, show] of [[this.intro, !(on && this.signs)], [this.pins, !this.signs], [this.school.box, on && this.signs], [this.bar, name === 'abrindo'], [this.go, name === 'fora'], [this.tempo, on && !this.signs], [this.row, on], [this.speed, on]]) e.hidden = !show;
+    this.box.dataset.jeito = on && this.signs ? 'escola' : on && this.arm ? 'braco' : 'pinca';
+    for (const [e, show] of [[this.intro, !on || this.mode === 'pinca'], [this.pins, !this.signs], [this.school.box, on && this.signs], [this.bar, name === 'abrindo'], [this.go, name === 'fora'], [this.tempo, on && !this.signs], [this.teach, on && this.arm], [this.row, on], [this.speed, on]]) e.hidden = !show;
     if (on && had) this.done.focus({ preventScroll: true });
-    this.view.setAttribute('aria-label', on ? 'Sua mão na câmera' : 'Desenho de duas mãos com o polegar encostando em cada dedo');
+    this.view.setAttribute('aria-label', on ? 'Sua mão na câmera' : this.arm ? 'Desenho de um antebraço com quatro faixas de cor e os dedos da outra mão nelas' : 'Desenho de duas mãos com o polegar encostando em cada dedo');
     this.say.textContent = text ?? (on ? '' : name === 'abrindo' ? 'Abrindo a câmera...' : `Ligue a câmera para experimentar. Na primeira vez, baixa cerca de ${mb(this.signs)} MB.`);
   }
   open(lanes) {
     this.set(this.asked = lanes);
     [...this.tabs.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === this.mode));
     this.intro.textContent = this.signs ? 'Cada cor é uma letra do alfabeto manual de Libras. Aprenda cada uma na frente da câmera; as que você souber entram na música, uma de cada vez.'
+      : this.arm ? 'Em teste. Atravesse o antebraço na frente da câmera e toque nele com os dedos da outra mão: encostou, vale; levantou, soltou. O Star Power sai com um toque na tela.'
       : 'Encoste o polegar num dedo: cada dedo toca uma cor. Deixe o aparelho parado e vire as palmas para a câmera.';
     this.did = 0;                                           // os dedos que já valeram desde que a tela abriu
-    const boxes = ['Mão esquerda', 'Mão direita'].map(name => { const d = el('div'); d.append(el('small', name)); return d; });
-    this.pads = Array.from({ length: lanes }, (_, l) => {
-      const side = l < (lanes + 1 >> 1) ? 0 : 1, f = [0, 1, 2].find(f => laneOf(side, f, lanes) === l), p = el('span');
-      p.append(el('i'), el('b', FINGER[f]));
-      p.style.setProperty('--cor', hue(l, lanes)); p.setAttribute('role', 'img'); p.setAttribute('aria-label', `${NAME[lanes === 2 ? l * 3 : l]}: ${FINGER[f]} da mão ${side ? 'direita' : 'esquerda'}`);
+    const arm = this.arm, boxes = (arm ? ['No seu braço'] : ['Mão esquerda', 'Mão direita']).map(name => { const d = el('div'); d.append(el('small', name)); return d; });
+    this.pads = Array.from({ length: this.lanes = arm ? Math.min(lanes, MOST) : lanes }, (_, l) => {
+      const side = arm || l < (lanes + 1 >> 1) ? 0 : 1, f = arm ? l : [0, 1, 2].find(f => laneOf(side, f, lanes) === l), p = el('span'), name = NAME[lanes === 2 ? l * 3 : l];
+      p.append(el('i'), el('b', arm ? name : FINGER[f]));
+      p.style.setProperty('--cor', hue(l, lanes)); p.setAttribute('role', 'img'); p.setAttribute('aria-label', arm ? name : `${name}: ${FINGER[f]} da mão ${side ? 'direita' : 'esquerda'}`);
       boxes[side].append(p);
       return p;
     });
     this.pins.replaceChildren(...boxes);
     this.shown = true;
-    if (this.live) this.#screen('ligada'); else if (this.name !== 'abrindo') this.#screen('fora');
+    if (this.live) { this.#screen('ligada'); if (this.green) this.learn(); } else if (this.name !== 'abrindo') this.#screen('fora');
     this.#paint();
   }
   set(lanes) {
-    if (this.hands instanceof Signs !== this.signs) this.hands = this.signs ? new Signs() : new Hands();
+    const Kind = this.signs ? Signs : this.arm ? Arm : Hands;
+    if (this.hands.constructor !== Kind) this.hands = new Kind();
+    if (this.arm) this.hands.known = this.taught;
+    this.camera.whole = this.arm;
     this.camera.tune(this.signs);
-    this.lanes = this.hands.lanes = this.signs ? SIGNS.length : lanes; this.hands.reset(); this.was = 0;
+    this.lanes = this.hands.lanes = this.signs ? SIGNS.length : this.arm ? Math.min(lanes, MOST) : lanes; this.hands.reset(); this.was = 0;
   }
 
   /** Liga a câmera. true: pronta. quiet: só para ver, sem passar a tocar com gestos. */
@@ -170,6 +217,7 @@ export class Maos {
     }
     this.hands.reset();
     this.#screen('ligada');
+    if (this.green) this.learn();
     if (!quiet) this.on.save(true, this.fix);
     this.#paint();
     return true;
@@ -187,10 +235,21 @@ export class Maos {
     return this.waiting === mine && this.live;
   }
   /** Começa a partida: daqui em diante os beliscões saem por read(), cada um na hora em que foi feito. */
-  play(lanes) { this.shown = false; this.beats = null; this.next = this.count = 0; this.set(lanes); this.lag = lagOf(this.camera.ages, this.fix); return (this.air = new Air(this.lag, this.fix)); }
+  play(lanes) { this.shown = false; this.beats = this.lesson = null; this.next = this.count = 0; this.set(lanes); this.lag = this.#late(this.camera.ages); return (this.air = new Air(this.lag, this.fix)); }
+
+  /** Quanto esperar por uma leitura; no braço, por duas, que é o que cada toque pede. */
+  #late(ages) { return lagOf(ages, this.fix + (this.arm ? 1000 / Math.max(10, this.camera.rate) : 0)); }
 
   #see(m) {
     if (m.lost) { this.camera.close(); this.#screen('fora', why('ocupada')); return this.on.lost?.(); }
+    if (this.lesson) {
+      this.hands.side.forEach((s, k) => { if (m.hands[k] !== undefined) { s.points = m.hands[k]; s.plays = false; } });
+      if (this.lesson.put(m.t, m.hands, m.wide) && this.lesson.known) {
+        this.hands.known = this.taught = this.lesson.known; this.lesson = null; this.hands.reset();
+        this.note = [performance.now() + 4000, 'Pronto! Toque nas cores do seu braço.']; this.on.arm?.(this.taught);
+      }
+      return;
+    }
     const { events, star } = this.hands.see(m.t, m.hands, m.wide);
     for (const e of events) {
       this.air?.put(e.t, e.held);
@@ -199,13 +258,14 @@ export class Maos {
       this.was = e.held;
     }
     if (star) this.on.star();
-    if (this.air && ++this.count % 8 === 0 && this.camera.ages.length >= SAMPLES) { this.air.want = lagOf(this.camera.ages.slice(-SAMPLES), this.fix); this.on.lag?.(this.air.want); }      // a leitura ficou mais lenta ou mais rápida no meio da música: a espera acompanha
+    if (this.air && ++this.count % 8 === 0 && this.camera.ages.length >= SAMPLES) { this.air.want = this.#late(this.camera.ages.slice(-SAMPLES)); this.on.lag?.(this.air.want); }      // a leitura ficou mais lenta ou mais rápida no meio da música: a espera acompanha
   }
 
   /** Doze batidas: a pessoa belisca junto, e o meio das diferenças é o que a câmera e o corpo dela atrasam além do que se mede. */
   async #train() {
     const ctx = this.ctx ??= new AudioContext();
     await ctx.resume();
+    this.lesson = null;
     const from = ctx.currentTime + 0.5, shift = performance.now() - ctx.currentTime * 1000 + (ctx.outputLatency || ctx.baseLatency || 0) * 1000;
     for (let i = 0; i < BEATS; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain(), t = from + i * BEAT / 1000;
@@ -214,13 +274,13 @@ export class Maos {
     }
     this.taps = []; this.tempo.disabled = true;
     const mine = this.beats = Array.from({ length: BEATS }, (_, i) => from * 1000 + i * BEAT + shift);
-    this.say.textContent = 'Belisque junto de cada batida, com qualquer dedo.';
+    this.say.textContent = this.arm ? 'Toque no braço junto de cada batida, com um dedo.' : 'Belisque junto de cada batida, com qualquer dedo.';
     await new Promise(r => setTimeout(r, 500 + BEATS * BEAT + 200));
     this.tempo.disabled = false;
     if (this.beats !== mine) return;
     this.beats = null;
     const off = this.on.offset?.() ?? 0, fix = fixOf(mine.slice(SKIP).flatMap(b => { const d = this.taps.map(t => t - b - off).sort((x, y) => Math.abs(x) - Math.abs(y))[0]; return Math.abs(d) < BEAT / 2 ? [d] : []; }));
-    this.note = [performance.now() + 5000, fix === null ? 'Não deu para acertar. Belisque uma vez em cada batida.' : 'Tempo acertado.'];
+    this.note = [performance.now() + 5000, fix === null ? `Não deu para acertar. ${this.arm ? 'Toque' : 'Belisque'} uma vez em cada batida.` : 'Tempo acertado.'];
     if (fix !== null) { this.fix = fix; this.on.save(true, fix); }
   }
 
@@ -230,7 +290,7 @@ export class Maos {
     if (this.camera.rate) note(c, [`${Math.round(this.camera.rate)}/s`], w - h * 0.05, h * 0.95, h * 0.13);
   }
   #hand(c, w, h) {
-    if (!this.signs) return drawHands(c, w, h, this.camera, this.hands, 0.75);
+    if (!this.signs) return drawHands(c, w, h, this.camera, this.hands, 0.75, false, this.arm);
     this.sheet ??= Object.assign(new Image(), { src: SHEET.href });
     const side = this.sheet.complete && this.sheet.naturalWidth ? h : 0, shows = [0, 1, 2, 3, 4, 5].filter(l => this.next >> l & 1);
     c.save(); c.translate(side, 0); c.beginPath(); c.rect(0, 0, w - side, h); c.clip(); drawHands(c, w - side, h, this.camera, this.hands, 0.75, true); c.restore();
@@ -252,8 +312,8 @@ export class Maos {
       if (!this.shown) return;
       const now = performance.now(), live = this.live && this.name === 'ligada';
       let held = this.hands.held, hot = false;
-      if (live) { drawHands(c, 640, 360, this.camera, this.hands, 0.55, this.signs); hot = this.#tell(now); }
-      else { const l = drawDemo(c, 640, 360, this.lanes, now, calm.matches || this.name === 'abrindo', this.signs); held = l < 0 ? 0 : 1 << l; }
+      if (live) { drawHands(c, 640, 360, this.camera, this.hands, this.arm ? 0.8 : 0.55, this.signs, this.arm); hot = this.#tell(now); }
+      else { const l = (this.arm ? drawArmDemo : drawDemo)(c, 640, 360, this.lanes, now, calm.matches || this.name === 'abrindo', this.signs); held = l < 0 ? 0 : 1 << l; }
       out.clearRect(0, 0, 720, 514); out.drawImage(this.pic, 40, 114);
       mold(out, 40, 114, 640, 360);
       if (hot) { out.strokeStyle = '#ffe9c0'; out.lineWidth = 14; out.strokeRect(47, 121, 626, 346); }
@@ -271,10 +331,17 @@ export class Maos {
       this.speed.textContent = [cam.fps > 1 && `Câmera: ${Math.round(cam.fps)}/s`, cam.rate > 1 && `leitura: ${Math.round(cam.rate)}/s`, n && !this.signs && `atraso: ${lagOf(cam.ages, this.fix)} ms`].filter(Boolean).join(', ');
     }
     if (this.signs) { this.say.textContent = this.school.step(now, this.hands.held, n); return false; }
+    if (this.lesson) {
+      const l = this.lesson, late = now - l.from > 9000;
+      if (l.step && now - l.from > 20000) { this.learn(); this.note = [now + 3000, 'Vamos de novo, do começo.']; }
+      else this.say.textContent = this.note?.[0] > now ? this.note[1] : !n ? 'Não vejo as mãos. Mostre o braço inteiro e a outra mão.' : !l.step ? late ? 'Segure os quatro dedos parados no braço, com luz de frente.' : 'Pouse os quatro dedos no braço, um em cada lugar, e segure.'
+        : l.weak >= 0 ? `Levante mais o ${FOUR[l.weak]}.` : late ? 'Levante os quatro dedos do braço, bem para cima, e segure.' : 'Agora levante os quatro dedos, sem tirar a mão do lugar, e segure.';
+      return false;
+    }
     this.did |= this.hands.held;
     if (!this.beats) {
       const slow = n && cam.ages.length > 40 && cam.fps < 20, all = this.did === (1 << this.lanes) - 1;
-      this.say.textContent = this.note?.[0] > now ? this.note[1] : all ? 'Tudo pronto: todos os dedos valeram.' : slow ? 'A câmera está lenta. Mais luz no ambiente ajuda.' : n === 2 ? 'Encoste o polegar em cada dedo, um de cada vez.' : n ? 'Mostre também a outra mão.' : 'Mostre as duas mãos para a câmera.';
+      this.say.textContent = this.note?.[0] > now ? this.note[1] : all ? 'Tudo pronto: todos os dedos valeram.' : slow ? 'A câmera está lenta. Mais luz no ambiente ajuda.' : this.arm ? n ? 'Encoste um dedo de cada vez no braço.' : 'Mostre o braço e a mão que toca.' : n === 2 ? 'Encoste o polegar em cada dedo, um de cada vez.' : n ? 'Mostre também a outra mão.' : 'Mostre as duas mãos para a câmera.';
     }
     return !!this.beats?.some(b => now >= b && now < b + 120);
   }

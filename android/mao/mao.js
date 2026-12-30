@@ -1,6 +1,7 @@
 // "Tocar com gestos" no aplicativo: maos.js, igual ao da web, dentro do WebView do sistema. Conversa com Hand.java: app.say conta, run obedece.
 import { from } from './camera.js';
 import { Maos } from './maos.js';
+import { sane } from './arm.js';
 const say = o => app.say(JSON.stringify(o));
 const small = document.querySelector('#quadro');
 
@@ -8,7 +9,7 @@ const small = document.querySelector('#quadro');
 for (const k of ['worker', 'eye']) from[k] = URL.createObjectURL(await (await fetch(from[k])).blob());
 const maos = new Maos(document.querySelector('#mao'), {
   save: (on, fix) => { if (on) console.log(`ligada: leitor em ${maos.camera.cost} ms`); say({ k: 'salvar', on, fix }); }, close: () => say({ k: 'sair' }), lost: () => { rest(); say({ k: 'caiu' }); },
-  offset: () => offset, lag: v => say({ k: 'lag', v }), mode: mode => say({ k: 'modo', mode }), learn: known => say({ k: 'aprendeu', known }),
+  offset: () => offset, lag: v => say({ k: 'lag', v }), mode: mode => say({ k: 'modo', mode }), learn: known => say({ k: 'aprendeu', known }), arm: v => say({ k: 'braco', v }),
   star: () => { if (maos.air) say({ k: 'star' }); }, event: (t, held) => { if (maos.air) say({ k: 'e', age: performance.now() - t, held }); },
 });
 maos.camera.most = 30;                                       // mais que isso, a câmera do celular só gasta
@@ -25,10 +26,10 @@ function paint(mine) {
   if (size || seen !== maos.camera.last) { seen = maos.camera.last; maos.frame(small.getContext('2d'), w, h); }
   requestAnimationFrame(() => paint(mine));
 }
-async function play({ n, lanes, fix, mode = 'pinca' }) {
+async function play({ n, lanes, fix, mode = 'pinca', arm }) {
   rest();
   const mine = turn;
-  maos.shown = false; maos.fix = fix; maos.mode = mode;
+  maos.shown = false; maos.fix = fix; maos.mode = mode; maos.taught = sane(arm);
   document.body.className = 'jogo';
   const tick = setInterval(() => { if (mine === turn) say({ k: 'anda', v: maos.bar.value, text: maos.say.textContent }); else clearInterval(tick); }, 200), ok = await maos.ready();
   clearInterval(tick);
@@ -39,9 +40,9 @@ async function play({ n, lanes, fix, mode = 'pinca' }) {
   say({ k: 'aberta', n, ok: true, lag, fix });
   paint(mine);
 }
-function open({ lanes, fix, on, offset: sound, mode = 'pinca', known = [] }) {
+function open({ lanes, fix, on, offset: sound, mode = 'pinca', known = [], arm }) {
   rest();
-  maos.fix = fix; maos.mode = mode; offset = sound;
+  maos.fix = fix; maos.mode = mode; maos.taught = sane(arm); offset = sound;
   maos.school.known = known; maos.school.pick([0, 1, 2, 3, 4, 5].find(l => !known.includes(l)) ?? 0);
   maos.open(lanes);
   if (on) maos.start();

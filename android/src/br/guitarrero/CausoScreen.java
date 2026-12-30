@@ -50,7 +50,6 @@ final class CausoScreen {
     /** O que veio da conta: nunca volta atrás. */
     void join(int other) { save(Causo.tidy(Math.max(step, other), scenes.length())); }
 
-    void plate(float x) { g.plate(T.optString("open"), x, 9, 100, 40, false, () -> open(Game.Screen.MENU)); }
     /** A lista. from: a tela para onde o Voltar leva. */
     void open(Game.Screen from) {
         this.from = from; done = null; stop();

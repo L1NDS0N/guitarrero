@@ -64,6 +64,7 @@ robo() { # música, trilhas, segundos até a foto
   log | grep -E "^END $1 ([0-9]+)/\\1 misses 0 " >/dev/null && ok "$1 em $2 trilhas: $(log | grep ^END)" || no "$(log | grep ^END)"
   log | grep '^FPS.*PLAY' | sed 's/^/       /'
   log | grep -E '^(LARGADA|SOM)' | sed 's/^/       /'
+  adb logcat -d -v raw -s Guitarrero:E | grep -a 'ERRO som' && no "$1: efeito que o aparelho não abriu"
   d=$(log | grep '^FPS.*PLAY' | sed -E 's/.*fora ([0-9]+).*/\1/' | sort -n | tail -1)
   # O som do emulador engasga; o que não pode é o relógio demorar a acompanhar. O maior desvio fica no log, em drift
   [ "${d:-9999}" -le 300 ] && ok "relógio da música: no máximo ${d} ms seguidos a mais de 40 ms do som" || no "relógio da música: ${d:-?} ms seguidos a mais de 40 ms do som"
@@ -251,4 +252,17 @@ if espera '^PLAY ' 40; then
 else no "a música não começou em pé"; fi
 caiu 'em pé'
 vira deitado
+# Fechado de repente no meio da separação, e aberto de novo: continua do trecho em que parou, com as mesmas notas (#172)
+log | grep -a '^RITMO' | tail -1 | sed 's/^/       /'
+if [ $separa = 2 ] && [ -n "${expert:-}" ]; then
+  MARCA=.; adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null
+  adb shell am start -n $P/.MainActivity --es estudio na-gruta-do-rei-da-montanha >/dev/null
+  if [ "$sdk" -ge 33 ]; then sleep 6; aperta permission_allow_button; fi
+  espera '^OUVIDO [56]0%' $limite || no "a separação não chegou à metade"
+  adb shell am force-stop $P; adb logcat -c; adb shell am start -n $P/.MainActivity --es ir fila >/dev/null
+  espera '^ESTUDIO ' $limite; read -r _ _ f2 _ _ e2 _ < <(log | grep '^ESTUDIO ' | tail -1); log | grep -a 'ouvido: ' | sed 's/^/       /'
+  log | grep -qE 'ouvido: continua do trecho [1-9]' && [ "$f2 $e2" = "$facil $expert" ] && ok "fechado no meio, continuou do trecho, com as mesmas notas" || { no "continuar do meio: $f2 e $e2 notas, eram $facil e $expert"; log | grep -aE '^(FILA|OUVIDO|ERRO)' | tail; }
+  log | grep -q '^OUVIDO rede .*: guardada' && ! log | grep -qE '^OUVIDO rede .*: baixada|Baixando o separador' && ok "aberto de novo, o separador vem do aparelho, sem baixar" || { no "o separador baixou de novo"; log | grep -aE '^OUVIDO' | head; }
+  caiu 'continuar do meio'
+fi
 [ $bad = 0 ] && echo "APARELHO OK" || { adb logcat -d | tail -60; exit 1; }

@@ -328,9 +328,13 @@ public final class Check {
             public int play(String n, float r, float v) { out.add(n); if (n.startsWith("miss")) vol[0] += v; return out.size(); }
             public void stop(int id) { cut.add(id); }
         });
-        c.miss(0, 1, true); c.miss(200, 1, true); must(out.equals(Arrays.asList("wrong", "miss")), "intervalo " + out);
+        c.miss(0, 1, true); c.miss(200, 1, true); must(out.size() == 2 && out.get(0).equals("wrong") && out.get(1).startsWith("miss"), "intervalo " + out);
         c.miss(500, 1, true); must(c.cries(560) == 2 && cut.isEmpty(), "dois gritos ao mesmo tempo");
         c.miss(960, 1, true); must(c.cries(970) == 3 && vol[0] <= 1.001f, "três gritos, volume " + vol[0]);
+        Cries d0 = new Cries(null);
+        Random rnd = new Random(4); String was0 = ""; int plain = 0; Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 2000; i++) { String s = d0.scream(rnd.nextDouble(), rnd.nextDouble(), rnd.nextDouble()); must(!s.split("-")[0].equals(was0.split("-")[0]), "o mesmo grito duas vezes: " + s); seen.add(was0 = s); if (!s.contains("-")) plain++; must(new File(assets, "sfx/" + s + ".ogg").isFile(), "falta o som " + s); }
+        must(seen.size() == 24 && plain > 900 && plain < 1100, "gritos: " + seen.size() + ", sem filtro " + plain);
         Cries d = new Cries(new Cries.Out() { public int play(String n, float r, float v) { return 1; } public void stop(int id) { } });
         for (int t = 0; t < 9000; t += 450) { d.miss(t, 0.9f, true); must(d.cries(t) <= 3, "gritos demais"); }
         int was = out.size(); c.miss(5000, 1, false); must(out.size() == was + 1 && out.get(was).equals("wrong"), "sem grito, só a nota errada");
@@ -707,6 +711,10 @@ public final class Check {
         try {
             must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "baixar do segundo endereço");
             must(java.util.Arrays.equals(pull(Nets.open(dir, "voz", b.length, sum), 1 << 20), b) && asked[0] == 2, "guardada, não baixa de novo");
+            must(Nets.kept(dir, "voz", b.length, sum) && !Nets.kept(dir, "voz", b.length + 1, sum) && !Nets.kept(dir, "baixo", b.length, sum) && Nets.note(true).get("X-Guardado").equals("1"), "dizer à página que já estava guardada");
+            Set<String> said = new java.util.HashSet<>();
+            for (String k : new String[] {"rede", "parou", "formato", "velho"}) said.add(Studio.noBand(k));
+            must(said.size() == 4 && Studio.noBand("rede").contains("internet") && !Studio.noBand("parou").contains("internet"), "cada causa com a sua frase: " + said);
             String other = "0" + sum.substring(1).replace('a', 'b');
             try { pull(Nets.open(dir, "voz", b.length, other), 1 << 20); must(false, "soma errada"); } catch (java.io.IOException e) { /* é o esperado */ }
             must(dir.list().length == 0, "soma errada não fica guardada, e a versão velha sai");
@@ -1079,7 +1087,7 @@ public final class Check {
         while (p.g.screen == Game.Screen.PLAY) p.step(33);                                       // ninguém toca
         must(p.g.rules.failed() && p.snd.fx.contains("miss") && p.snd.fx.contains("gameover"), "fim de jogo: " + p.snd.fx);
         for (int i = 0; i < 70; i++) p.step(16);                                                // passada a tranca, o "taca o pau"
-        must(p.snd.fx.lastIndexOf("go") > p.snd.fx.indexOf("gameover"), "taca o pau no fim de jogo: " + p.snd.fx);
+        must(p.snd.fx.lastIndexOf("taca") > p.snd.fx.indexOf("gameover"), "taca o pau no fim de jogo: " + p.snd.fx);
         p.step(16); p.shot("fim-de-jogo");
         said("over", p.g.headline); said("danger", p.g.saying());
         p.g.key(Game.Key.BACK); p.step(16);
@@ -1620,9 +1628,9 @@ public final class Check {
             do mode = next(b, "room", 5000); while (!mode.getString("arrows").equals("com"));
             must(mode.getJSONArray("players").getJSONObject(0).getString("way").equals("toque") && Lan.sane(mode, null, 0), "setas da sala: " + mode);
             // mesma dificuldade: vale a de quem criou a sala, e a outra pessoa não muda
-            b.send(Online.msg("diff", "diff", 3)); a.send(Online.msg("set", "same", true)); b.send(Online.msg("diff", "diff", 0)); a.send(Online.msg("diff", "diff", 2));
-            do mode = next(b, "room", 5000); while (!mode.optBoolean("same") || mode.getJSONArray("players").getJSONObject(0).getInt("diff") != 2);
-            must(mode.getJSONArray("players").getJSONObject(1).getInt("diff") == 2, "mesma dificuldade: " + mode);
+            b.send(Online.msg("diff", "diff", 3)); a.send(Online.msg("set", "same", true)); b.send(Online.msg("diff", "diff", 0)); a.send(Online.msg("diff", "diff", 1));        // 1, e não o 2 de antes: a espera de baixo só acaba com a mudança feita, que tira o Pronto dos dois
+            do mode = next(b, "room", 5000); while (!mode.optBoolean("same") || mode.getJSONArray("players").getJSONObject(0).getInt("diff") != 1);
+            must(mode.getJSONArray("players").getJSONObject(1).getInt("diff") == 1, "mesma dificuldade: " + mode);
             a.send(Online.msg("ready", "on", true)); b.send(Online.msg("ready", "on", true));
             must(next(a, "load", 5000).getString("mode").equals("duelo") && next(b, "load", 5000).getString("mode").equals("duelo"), "load do duelo");
             a.send(Online.msg("loaded")); b.send(Online.msg("loaded"));
@@ -1888,6 +1896,7 @@ public final class Check {
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;
                 case "entrada": entrance(); break;
+                case "meio": HalfCheck.run(out); break;
                 case "limpeza": CleanCheck.all(new File(new File(a[3]).getParentFile(), "limpeza.json")); break;
                 case "largada": EntranceCheck.run(new File(new File(a[3]).getParentFile(), "largada.json")); break;
                 case "apresenta": IntroCheck.all(new File(a[3]).getParentFile()); break;

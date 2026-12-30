@@ -91,7 +91,11 @@ final class WebHand implements Hand.Wire {
             if (p.equals("/assets/mao/mao.net") || p.equals("/assets/mao/fina.net")) {
                 String n = p.substring(12);
                 JSONObject o = new JSONObject(Library.text(asset("arquivos.json"))).getJSONObject(n);
-                return give("application/octet-stream", Nets.open(new File(act.getNoBackupFilesDir(), "mao"), "mao/" + n, o.getLong("size"), o.getString("sha")));
+                File dir = new File(act.getNoBackupFilesDir(), "mao");
+                boolean kept = Nets.kept(dir, "mao/" + n, o.getLong("size"), o.getString("sha"));
+                WebResourceResponse r = give("application/octet-stream", Nets.open(dir, "mao/" + n, o.getLong("size"), o.getString("sha")));
+                r.setResponseHeaders(Nets.note(kept));
+                return r;
             }
         } catch (IOException | JSONException e) { Log.w(TAG, "mão: " + e); }
         WebResourceResponse no = give("text/plain", new ByteArrayInputStream(new byte[0]));

@@ -252,6 +252,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (gl == null && tries < 5) { SystemClock.sleep(60); again(); return; }       // depois disso, joga sem o quintal e tenta de novo a cada 5 s
         game.stage(gl);
         pace.rest();
+        final Hint hint = new Hint(this);
         long last = 0;
         long mark = SystemClock.elapsedRealtime(), busy = 0;
         int n = 0;
@@ -261,6 +262,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             try { c = gpu ? h.getSurface().lockHardwareCanvas() : h.lockCanvas(); }
             catch (IllegalStateException e) { c = null; }       // a Surface está sendo trocada
             if (c == null) { SystemClock.sleep(8); continue; }
+            final long drawn = System.nanoTime();           // sem a espera pela tela
             try {
                 if (gl != null) gl.begin(Math.round(ox * us), Math.round(oy * us), Math.round(vw * us), Math.round(vh * us), vw, vh);
                 c.drawColor(gl != null ? 0 : 0xff0b0a18, android.graphics.PorterDuff.Mode.SRC);
@@ -272,6 +274,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 hold(game.hold());
                 c.restore();
                 busy += System.nanoTime() - n0;
+                hint.frame(System.nanoTime() - drawn);
             } finally { if (gpu) h.getSurface().unlockCanvasAndPost(c); else h.unlockCanvasAndPost(c); }
             if (gl != null && !gl.end()) {                  // a placa caiu (o aparelho trocou de aplicativo): refaz
                 Log.w(TAG, "placa de vídeo perdida");
@@ -295,6 +298,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 if (gl == null && tries < TRIES) again();
             }
         }
+        hint.close();
         game.stage(null);
         if (gl != null) gl.close();
         if (running) again();                               // saiu porque a placa caiu

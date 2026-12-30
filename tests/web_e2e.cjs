@@ -1090,7 +1090,7 @@ const cases = {
   },
   async 'filtros de voz'() {                                  // o código do filtro fora do navegador e, nele, com um tom conhecido no lugar do microfone
     const a = await open('?auto', { before: tone }), b = await open('?auto', { before: tone });
-    const pcm = await a.evaluate(async () => { const c = new OfflineAudioContext(1, 48000, 48000), d = await c.decodeAudioData(await (await fetch('assets/go.mp3')).arrayBuffer()); return [...d.getChannelData(0)]; });
+    const pcm = await a.evaluate(async b => { const c = new OfflineAudioContext(1, 48000, 48000), d = await c.decodeAudioData(Uint8Array.from(b).buffer); return [...d.getChannelData(0)]; }, [...fs.readFileSync(path.join(ROOT, 'assets/sfx/go.mp3'))]);       // a voz da casa, sem filtro
     await new Promise((ok, no) => {                          // noutro processo: são segundos de conta, e o servidor das salas mora neste
       const j = require('node:child_process').spawn(process.execPath, [path.join(__dirname, 'filters_test.mjs'), '-'], { stdio: ['pipe', 'ignore', 'pipe'] });
       let bad = ''; j.stderr.on('data', d => { bad += d; }); j.on('close', c => c ? no(new Error(bad)) : ok()); j.stdin.end(Buffer.from(Float32Array.from(pcm).buffer));
@@ -2790,9 +2790,9 @@ const cases = {
   async 'sons do erro'() {                                  // a corda só soa quando arrebenta, um grito não corta o outro, o quarto espera, e a pausa cala tudo
     const p = await open('?auto', { before: p => p.addInitScript(sizes => {
       window.shots = []; const read = BaseAudioContext.prototype.decodeAudioData; BaseAudioContext.prototype.decodeAudioData = function (b, ...a) { const n = sizes[b.byteLength]; return read.call(this, b, ...a).then(x => (x.of = n, x)); }; const go = AudioBufferSourceNode.prototype.start, end = AudioBufferSourceNode.prototype.stop;
-      AudioBufferSourceNode.prototype.start = function (...a) { const s = { of: this.buffer.of, on: true }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; }); return go.apply(this, a); };
+      AudioBufferSourceNode.prototype.start = function (...a) { const s = { of: this.buffer.of, on: true, in: a[0] - this.context.currentTime }; this.shot = s; shots.push(s); this.addEventListener('ended', () => { s.on = false; }); return go.apply(this, a); };
       AudioBufferSourceNode.prototype.stop = function (...a) { if (this.shot) this.shot.cut = true; return end.apply(this, a); };
-    }, Object.fromEntries(['miss', 'miss2', 'snap', 'wrong'].map(n => [fs.statSync(path.join(ROOT, `web/assets/${n}.mp3`)).size, n]))) });
+    }, Object.fromEntries([...fs.readdirSync(path.join(ROOT, 'web/assets/gritos')).map(f => [`gritos/${f}`, f.slice(0, -4)]), ...['snap', 'wrong', 'azul', 'taca', 'gameover'].map(n => [`${n}.mp3`, n])].map(([f, n]) => [fs.statSync(path.join(ROOT, 'web/assets', f)).size, n]))) });
     await begin(p, 'Coco do Lobisomem', 'Expert', 4);
     const kinds = () => p.evaluate(() => ({ snap: shots.filter(s => s.of === 'snap').length, wrong: shots.filter(s => s.of === 'wrong').length, cry: shots.filter(s => /^miss/.test(s.of)), t: guitarrero.play.combo }));
     await p.waitForFunction(() => guitarrero.play.combo >= 5 && (guitarrero.play.rock = 1000, guitarrero.play.auto = false, true));       // sequência pequena: grito e nota errada, sem corda; com a fogueira cheia, uma travada da máquina não acaba a partida
@@ -2813,10 +2813,12 @@ const cases = {
       return out;
     });
     assert.deepStrictEqual([got.gap, got.two, got.whole, got.most <= 3, got.sum <= 1, got.mute], [1, 2, true, true, true, [1, 0]], JSON.stringify(got));
-    await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); });
+    await p.evaluate(async () => { const snd = await import('/js/sound.js'); await new Promise(r => setTimeout(r, 500)); snd.miss(); snd.snap(); snd.star(); });
     await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await p.waitForFunction(() => shots.every(s => !s.on), null, { timeout: 700 });
-    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala'];
+    const said = await p.evaluate(async () => { const snd = await import('/js/sound.js'); shots.length = 0; snd.star(); snd.over(); return shots.map(s => [s.of, Math.round(s.in * 10) / 10]); });
+    assert.deepStrictEqual(said, [['azul', 0], ['gameover', 0], ['taca', 1]], 'o lobisomem fala no fogo azul, e 1 s depois da pancada');
+    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala; vidro, fala e uivo no fogo azul'];
   },
   async 'editor de notas'() {                               // música em branco, editada só com o dedo a 640x360, testada, salva, tocada e no disco de PS1
     const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), ed = '#editor';
@@ -3113,7 +3115,7 @@ const cases = {
     return [p, `Difícil com ${old.song.notes[2]} notas no de sempre e ${now.song.notes[2]} no da IA; os dois guardados, também na cópia`];
   },
   async 'refazer as notas'() {                              // música guardada por uma versão antiga: refazer, voltar, e nada se perde se falhar no meio
-    const demo = path.join(SONGS, 'songs'), p = await open('?auto'), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas');
+    const demo = path.join(SONGS, 'songs'), p = await open('?auto', { kept: { ...SEEN, graficos: 2 } }), row = p.locator('#estudio-lista li').first(), notas = row.locator('.notas');       // gráficos fixos: no Automático, uma troca de perfil regrava as opções por cima das que o teste põe
     const press = (name, where = row) => where.getByRole('button', { name, exact: true }).click();
     const ask = what => press(`${what}: Coco`);
     const told = async t => { try { await p.waitForFunction(x => document.querySelector('#estudio-lista .notas').textContent.includes(x), t, { timeout: 60000 }); } catch { throw new Error(`esperava "${t}": ${await notas.textContent()}`); } };
@@ -3705,29 +3707,43 @@ const online = {
     const ctx = await browser.newContext(), p = await ctx.newPage(), from = path.join(ROOT, 'build/android/assets/ouvido');
     mine.getStore()?.push(ctx);
     p.errors = []; p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => m.type() === 'error' && p.errors.push(m.text()));
-    const asked = []; let kept = {};
+    const asked = [], half = new Map(); let kept = {}, cut, have = false;      // have: as redes já estão no aparelho
+    await p.exposeBinding('keep', (_, i, b64) => { half.set(i, Buffer.from(b64, 'base64')); if (half.size === 2) cut?.(); });
+    await p.exposeBinding('drop', () => half.clear());
     await ctx.route('**/*', r => {
       const u = new URL(r.request().url()).pathname, sound = path.join(SONGS, 'songs/coco-do-lobisomem.mp3');
       asked.push(u);
+      if (u.startsWith('/meio/')) return r.fulfill({ body: half.get(+u.slice(6)), contentType: 'application/octet-stream' });
       if (u.startsWith('/faixa/')) return r.fulfill({ body: Buffer.from(kept[u.slice(7)], 'base64'), contentType: 'application/octet-stream' });
       const f = u === '/som' ? sound : u === '/ouvido.html' ? path.join(from, 'ouvido.html') : /^\/js\/[a-z-]+\.js$/.test(u) ? path.join(from, u.slice(4)) : /^\/assets\/ouvido\/[a-z]+\.net$/.test(u) ? path.join(WEB, u) : /^\/assets\/ouvido\/(motor\.wasm|rapido\.wasm|redes\.json)$/.test(u) ? path.join(from, u.slice(15)) : null;
-      return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
+      return f ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] ?? 'application/octet-stream', headers: /\.net$/.test(u) ? { 'X-Guardado': have ? '1' : '0' } : {} }) : r.fulfill({ status: 404, body: '' });
     });
-    const talk = (want, kept) => p.addInitScript(([want, kept]) => {
-      window.out = null; window.steps = [];
-      window.app = { job: () => JSON.stringify({ want, lead: 2000, kept }), playing: () => false, took: s => { window.time = s; }, at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; }, stem: (k, b64) => { (window.stems ??= {})[k] = b64; } };
-    }, [want, kept]);
+    const talk = (want, kept) => p.addInitScript(([want, kept, ready]) => {
+      window.out = null; window.steps = []; window.asks = [];
+      window.app = { job: () => JSON.stringify({ want, lead: 2000, kept }), playing: () => false, took: s => { window.time = s; }, at: (v, t) => { steps.push([v, t]); return true; }, done: s => { out = JSON.parse(s); }, fail: c => { out = { code: c }; }, stem: (k, b64) => { (window.stems ??= {})[k] = b64; }, half: s => { asks.push(s); return ready; }, piece: (i, b64) => { keep(i, b64); }, whole: () => { drop(); } };
+    }, [want, kept, half.size]);
+    // O jogo fecha com dois trechos prontos e abre de novo: continua do terceiro (#172)
     await talk(['guitarra', 'bateria']);
+    const closed = new Promise((ok, no) => { cut = ok; setTimeout(() => no(new Error(`nenhum trecho guardado: ${p.errors}`)), 60000).unref(); });
+    await p.goto('https://appassets.androidplatform.net/ouvido.html');
+    await closed; cut = null;
+    assert((await p.evaluate(() => steps)).some(([, t]) => /^Baixando/.test(t)), 'da primeira vez, diz que baixa');
+    await p.goto('about:blank'); have = true;
+    const ready = half.size;
+    assert(ready >= 2 && [...half.keys()].every((k, i) => k === i), `trechos: ${[...half.keys()]}`);
+    asked.length = 0; await talk(['guitarra', 'bateria']);
     await p.goto('https://appassets.androidplatform.net/ouvido.html');
     await p.waitForFunction(() => window.out, null, { timeout: 90000 });
     const got = await p.evaluate(() => ({ out: out.charts ?? out, names: out.names, quiet: out.quiet, stems64: window.stems, steps, time: window.time, stems: Object.entries(window.stems ?? {}).map(([k, b]) => [k, atob(b).slice(0, 4), atob(b).length]) }));
     assert(got.stems.length === 3 && got.stems.every(([, m, n]) => m === 'OggS' && n > 1e5 && n < 5e5), `faixas: ${JSON.stringify(got.stems)}`);
     assert(!got.out.code, JSON.stringify(got.out));
+    assert(!got.steps.some(([, t]) => /^Baixando/.test(t)), 'com as redes guardadas, não diz que baixa (#220)');
     assert(/^0:4\d de música em \d+ s \(abrir \d+, separar \d+, notas \d+\)$/.test(got.time), `tempo: ${got.time}`);
     assert(got.out.guitarra.notes[3].length > 100 && got.out.bateria.notes[3].length > 80 && Math.abs(got.out.guitarra.length_ms - 48000) < 2500, JSON.stringify([got.out.guitarra.length_ms, got.out.guitarra.notes[3].length]));
     assert(got.steps.length > 5 && got.steps.every(([v], i, a) => !i || v >= a[i - 1][0] - 1e-6) && got.steps.some(([, t]) => t), 'andamento');
     assert(asked.includes('/assets/ouvido/voz.net') && !asked.includes('/assets/ouvido/teclado.net'), 'só as redes que precisa');
     assert.deepStrictEqual([got.names, got.quiet], [['voz', 'bateria', 'baixo', 'guitarra'].filter(k => got.names.includes(k)).length === 4 && got.names, ['voz']]);
+    assert(asked.filter(u => u.startsWith('/meio/')).length === ready && half.size === 0 && /^\d+\|false$/.test(await p.evaluate(() => asks[0])), `continuar do meio: ${ready}, ${half.size}, ${asked.filter(u => u.startsWith('/meio/'))}`);
     // Outra vez com as faixas guardadas: não baixa rede nem separa, e somar o baixo segue as batidas da guitarra
     kept = got.stems64; asked.length = 0;
     await talk(['baixo'], { names: got.names, quiet: got.quiet, held: got.out.guitarra.beats.map(b => b - 2000) });
@@ -3737,7 +3753,7 @@ const online = {
     assert(!two.out.code && !two.stems && !two.out.names.length && two.out.charts.baixo.notes[3].length > 80, JSON.stringify([two.out.code, two.out.names, p.errors]));
     assert(asked.filter(u => u.startsWith('/faixa/')).length === 3 && !asked.some(u => /\.net$/.test(u)), `separou de novo: ${asked}`);
     assert.deepStrictEqual(two.out.charts.baixo.beats.slice(0, 60), got.out.guitarra.beats.slice(0, 60), 'as batidas são as mesmas');
-    return [p, `guitarra ${got.out.guitarra.notes[3].length}, bateria ${got.out.bateria.notes[3].length}, ${got.time}, nada sai do aparelho; com as faixas guardadas, baixo ${two.out.charts.baixo.notes[3].length} sem separar`];
+    return [p, `guitarra ${got.out.guitarra.notes[3].length}, bateria ${got.out.bateria.notes[3].length}, ${got.time}, nada sai do aparelho; cortado com ${ready} trechos, continuou deles; com as faixas guardadas, baixo ${two.out.charts.baixo.notes[3].length} sem separar`];
   },
   async 'mão no aplicativo'() {                              // a página que o WebView abre, com os arquivos do APK e um WebHand.java de mentira
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), p = await ctx.newPage(), from = path.join(ROOT, 'build/android/assets/mao');

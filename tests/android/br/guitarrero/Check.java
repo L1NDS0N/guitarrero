@@ -65,6 +65,8 @@ public final class Check {
         boolean low; public void lower(boolean l) { low = l; }
         public void fx(String n, float r, float v) { fx.add(n); }
         public void ambience(boolean a) { }
+        List<org.json.JSONArray> chains = new ArrayList<>(), demo; public void pedals(List<org.json.JSONArray> l) { chains = l; } public void hear(List<org.json.JSONArray> l) { demo = l; }
+        boolean held; double leaned, bend; public void sway(boolean h, double b) { held = h; bend = b; } public void lean(double b) { leaned = b; }
         boolean wide; public void wide(boolean w) { wide = w; }
     }
 
@@ -88,6 +90,7 @@ public final class Check {
             a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
             a.keeps = new Bitmap(ImageIO.read(new File(assets, "../teste/vida.png")));
+            a.stomps = new Bitmap(ImageIO.read(new File(assets, "../teste/pedais.png")));
             a.moons = new Bitmap(ImageIO.read(new File(assets, "../teste/luas.png")));
             a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
@@ -1866,7 +1869,7 @@ public final class Check {
                 case "gravar": RecCheck.run(new File(a[3]).getParentFile()); break;
                 case "edicao": StudioCheck.edit(new File(new File(a[3]).getParentFile(), "edicao.json")); break;
                 case "editor": StudioCheck.editor(new File(a[3]).getParentFile()); break;
-                case "pedais": PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); break;
+                case "pedais": PedalCheck.rules(new File(new File(a[3]).getParentFile(), "pedais.json")); PedalCheck.screen(); break;
                 case "faixa": LiftCheck.rules(new File(new File(a[3]).getParentFile(), "faixa.json")); LiftCheck.blend(); LiftCheck.studio(new File(a[3]).getParentFile()); break;
                 case "refazer": StudioCheck.redo(new File(a[3]).getParentFile()); break;
                 case "disco": DiscCheck.all(new File(new File(a[3]).getParentFile(), "disco")); break;

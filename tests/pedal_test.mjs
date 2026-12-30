@@ -2,7 +2,7 @@
 // Grava as contas para o Android conferir as dele (tests/android_test.sh): node tests/pedal_test.mjs [arquivo.json]
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { Board, known } from '../web/js/pedal.js';
+import { Board, known, RIFF, chains, flip, free, move, put, rig, riff } from '../web/js/pedal.js';
 import { soft } from '../web/js/lift.js';
 
 const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), T = JSON.parse(read('shared/pedais.json')), life = JSON.parse(read('shared/vida.json'));
@@ -54,9 +54,21 @@ const ringed = wet([{ op: 'ring', hz: 500 }], tone(1200)); assert(at(ringed, 700
 // um pedal que ninguém escreveu ainda: só dados
 const novo = { id: 'novo', chain: [{ op: 'filter', mode: 'high', hz: 2000, q: 0.7 }, { op: 'tremolo', lfo: 5, depth: 0.5 }] }, high = wet(novo.chain, noise); assert(known(novo) && at(high, 4800) > 10 * at(high, 300), 'pedal novo, só com dados');
 
+/* a pedaleira da pessoa */
+const rigs = [], rows = l => l.map(o => o.join(':')).join(' '), got = ['estreia', 'hora', 'trinta', 'cinco-musicas'];
+const kept = (g, l) => { const r = rig(T, g, l); rigs.push({ got: g, kept: l === undefined ? '' : JSON.stringify(l), out: rows(r) }); return r; };
+assert.equal(rows(kept([])), 'roda:1'); assert.equal(rows(kept(got, [])), ''); assert.equal(rows(kept([], [['wah', 1], ['roda', 0]])), 'roda:0', 'pedal que ainda não é dela');
+const four = kept(got, [['wah', 1], ['wah', 1], ['nada', 1], 7, ['brasa', 0], ['grota', 1], ['coro', 1], ['roda', 1]]);
+assert.equal(rows(four), 'wah:1 brasa:0 grota:1 coro:1', 'uma vez cada, até encher');
+assert.equal(rows(put(T, four, 'roda')), rows(four), 'cheia'); assert.equal(rows(put(T, put(T, four, 'brasa'), 'roda')), 'wah:1 grota:1 coro:1 roda:1');
+assert.equal(rows(flip(four, 1)), 'wah:1 brasa:1 grota:1 coro:1'); assert.equal(rows(move(four, 0, 1)), 'brasa:0 wah:1 grota:1 coro:1'); assert.equal(rows(move(four, 3, 1)), rows(four));
+assert.equal(chains(T, four).length, 3); assert(!free({ by: null, chain: [{ op: 'futuro' }] }, []), 'bloco de um jogo mais novo');
+for (const c of T.prontas) assert(c.chain.length <= T.vagas, c.name);
+const demo = riff(44100); let top = 0; for (const v of demo) top = Math.max(top, Math.abs(v)); assert(demo.length === RIFF * 44100 && top > 0.3 && top < 0.95, `prévia: ${top}`);
+
 if (process.argv[2]) {
   const s = Array.from({ length: 12000 }, (_, i) => Math.fround(x[i + 23500])), bend = i => Math.sin(i / 700), held = i => i > 500 && i < 11000;
   const run = c => { const b = new Board(RATE, c.map(chain)), out = []; s.forEach((v, i) => { b.step(v, held(i), bend(i)); if (i % 7 === 0) out.push([b.a, b.b]); }); return out; };
-  fs.writeFileSync(process.argv[2], JSON.stringify({ rate: RATE, x: s, cases: [...ids.map(a => [a]), ...T.prontas.map(c => c.chain)].map(c => ({ chain: c, out: run(c) })) }));
+  fs.writeFileSync(process.argv[2], JSON.stringify({ rigs, riff: Array.from(demo.filter((_, i) => i % 97 === 0)), rate: RATE, x: s, cases: [...ids.map(a => [a]), ...T.prontas.map(c => c.chain)].map(c => ({ chain: c, out: run(c) })) }));
 }
 console.log(`  ok   pedaleira: ${ids.length} pedais só com dados, ${combos.length} combinações a menos de ${worst.toFixed(1)} dB do som sem efeito, pico ${loudest.toFixed(2)}, sem estalo`);

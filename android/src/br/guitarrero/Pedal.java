@@ -143,6 +143,72 @@ final class Pedal {
         }
     }
 
+    /* ---------------------------------------------- a pedaleira da pessoa: { pedal, "1" ligado ou "0" }, na ordem do som */
+
+    /** Uma linha de pedais.json. */
+    static final class Item {
+        final String id, name, kind, text, by; final JSONArray chain;       // by: a conquista que o traz; null: vem de início
+        Item(JSONObject o) throws JSONException { id = o.getString("id"); name = o.getString("name"); kind = o.getString("kind"); text = o.getString("text"); by = o.isNull("by") ? null : o.getString("by"); chain = o.getJSONArray("chain"); }
+        /** Já é da pessoa? Pedal com bloco de um jogo mais novo, não. */
+        boolean free(java.util.Collection<String> got) { return known(chain) && (by == null || got.contains(by)); }
+    }
+    static final class Combo { final String name; final List<String> chain = new ArrayList<>(); Combo(JSONObject o) throws JSONException { name = o.getString("name"); JSONArray l = o.getJSONArray("chain"); for (int i = 0; i < l.length(); i++) chain.add(l.getString(i)); } }
+    /** O que está em pedais.json. */
+    static final class Table {
+        final int slots; final List<Item> all = new ArrayList<>(); final List<Combo> ready = new ArrayList<>();
+        Table(String json) throws JSONException {
+            JSONObject o = new JSONObject(json);
+            slots = o.getInt("vagas");
+            for (JSONArray l = o.getJSONArray("pedais"); all.size() < l.length(); ) all.add(new Item(l.getJSONObject(all.size())));
+            for (JSONArray l = o.getJSONArray("prontas"); ready.size() < l.length(); ) ready.add(new Combo(l.getJSONObject(ready.size())));
+        }
+        Item get(String id) { for (Item p : all) if (p.id.equals(id)) return p; return null; }
+    }
+    /** O que foi guardado, só com o que vale: pedal dela, uma vez cada, até encher. Nada guardado: a roda, que vem de início. */
+    static List<String[]> rig(Table t, java.util.Collection<String> got, String kept) {
+        List<String[]> out = new ArrayList<>();
+        JSONArray l;
+        try { l = new JSONArray(kept); } catch (JSONException e) { l = new JSONArray(); for (Item p : t.all) if (p.by == null) l.put(new JSONArray().put(p.id).put(1)); }
+        for (int i = 0; i < l.length() && out.size() < t.slots; i++) {
+            JSONArray x = l.optJSONArray(i);
+            Item p = x == null ? null : t.get(x.optString(0));
+            if (p != null && p.free(got) && at(out, p.id) < 0) out.add(new String[] {p.id, x.optInt(1) != 0 ? "1" : "0"});
+        }
+        return out;
+    }
+    static int at(List<String[]> l, String id) { for (int i = 0; i < l.size(); i++) if (l.get(i)[0].equals(id)) return i; return -1; }
+    /** Põe no fim, já ligado, ou tira. Cheia, não muda. */
+    static List<String[]> put(Table t, List<String[]> l, String id) { List<String[]> o = new ArrayList<>(l); int i = at(l, id); if (i >= 0) o.remove(i); else if (l.size() < t.slots) o.add(new String[] {id, "1"}); return o; }
+    static List<String[]> flip(List<String[]> l, int i) { List<String[]> o = new ArrayList<>(l); if (i >= 0 && i < l.size()) o.set(i, new String[] {l.get(i)[0], l.get(i)[1].equals("1") ? "0" : "1"}); return o; }
+    static List<String[]> move(List<String[]> l, int i, int by) { List<String[]> o = new ArrayList<>(l); String[] x = o.remove(i); o.add(Math.max(0, Math.min(o.size(), i + by)), x); return o; }
+    /** As listas de blocos dos ligados. */
+    static List<JSONArray> chains(Table t, List<String[]> l) { List<JSONArray> o = new ArrayList<>(); for (String[] x : l) if (x[1].equals("1")) o.add(t.get(x[0]).chain); return o; }
+    static String text(List<String[]> l) { JSONArray o = new JSONArray(); for (String[] x : l) o.put(new JSONArray().put(x[0]).put(Integer.parseInt(x[1]))); return o.toString(); }
+
+    /* ---------------------------------------------- a prévia: corda dedilhada, feita aqui, sem gravação de ninguém */
+
+    private static final double[][] TUNE = {{0, 1.4, 55}, {1.5, 0.3, 58}, {1.8, 0.3, 60}, {2.1, 1.7, 62}, {3.9, 0.3, 60}, {4.2, 1.6, 57}};      // segundo, duração, nota
+    static final int RIFF = 6;                              // segundos, e recomeça
+    /** RIFF segundos de guitarra em som limpo. */
+    static float[] riff(int rate) {
+        float[] out = new float[RIFF * rate];
+        for (double[] t : TUNE) for (int up = 0; up <= 7; up += 7) {
+            double size = rate / (440 * Math.pow(2, (t[2] + up - 69) / 12)), low = 0, was = 0;
+            int n = (int) Math.floor(size - 0.5), from = (int) Math.round(t[0] * rate), end = (int) Math.round((t[1] + 0.15) * rate);
+            double f = size - 0.5 - n;
+            double[] ring = new double[n + 1];
+            long seed = 7 + (long) t[2];
+            for (int i = 0; i <= n; i++) { seed = seed * 16807 % 2147483647; low += (seed / 1073741823.5 - 1 - low) * 0.5; ring[i] = low; }
+            for (int i = 0, k = 0; i < end && from + i < out.length; i++) {
+                int j = (k + 1) % (n + 1);
+                double v = ring[k] * f + ring[j] * (1 - f), y = (v + was) * 0.4994;
+                was = v; ring[k] = y; k = j;
+                out[from + i] += y * (up > 0 ? 0.4 : 0.6) * Math.min(1, (end - i) / (0.05 * rate));
+            }
+        }
+        return out;
+    }
+
     /** Os pedais ligados, em série, na ordem. */
     static final class Board {
         double a, b;                                        // o que sai: a no lugar da faixa, no volume dela; b somado à gravação, para o som sem efeito sair de lá

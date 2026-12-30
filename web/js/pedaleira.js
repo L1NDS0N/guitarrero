@@ -10,6 +10,9 @@ export class Pedaleira {
   #T; #opt; #home; #box; #pick = 0; #tab = 'pedais'; #on = false; #dry = false; #solo = null; #finger = null; #turn = 0;
   /** home: store(), got() conquistas, names(id) nome da conquista, snd (sound.js), lifted() há alguma música com o som separado. */
   constructor(T, opt, home) { this.#T = T; this.#opt = opt; this.#home = home; this.use(); }
+  get table() { return this.#T; }
+  /** Quantos pedais soam na prévia; null: calada. */
+  get demo() { return this.#on ? this.#sound().length : null; }
   get list() { return rig(this.#T, this.#home.got(), this.#opt.rig); }
   /** Leva os pedais ligados para a partida. */
   use() { this.#home.snd.setPedals(chains(this.#T, this.list)); }
@@ -38,7 +41,10 @@ export class Pedaleira {
     };
     this.#turn = requestAnimationFrame(step);
   }
-  #play() { const T = this.#T; if (this.#on) this.#home.snd.hear(this.#dry ? [] : this.#solo ? [T.pedais.find(p => p.id === this.#solo).chain] : chains(T, this.list)); }
+  #sound() { const T = this.#T; return this.#dry ? [] : this.#solo ? chains(T, this.#solo.chain.map(id => [id, 1])) : chains(T, this.list); }
+  #play() { if (this.#on) this.#home.snd.hear(this.#sound()); }
+  /** Ouve só isto, sem mexer na pedaleira: um pedal ou uma combinação, também dos que ainda não vieram. */
+  async #alone(what, focus) { this.#solo = what; this.#dry = false; if (this.#on) this.#play(); else await this.#listen(true); this.#draw(focus); }
   #hush() { this.#on = false; this.#finger = null; cancelAnimationFrame(this.#turn); this.#home.snd.hear(null); }
 
   /* ------------------------------------------------ desenho */
@@ -66,21 +72,21 @@ export class Pedaleira {
     const strip = el('div', 'balanco', el('i'), el('span', '', 'Balançar'));
     const drag = e => { const r = strip.getBoundingClientRect(); this.#finger = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) / 0.44)); };
     strip.onpointerdown = e => { strip.setPointerCapture(e.pointerId); drag(e); }; strip.onpointermove = e => { if (this.#finger !== null) drag(e); }; strip.onpointerup = strip.onpointercancel = () => { this.#finger = null; };
-    const solo = this.#solo && by(this.#solo), said = this.#on || this.#home.snd.canPedal() || !this.#tried ? solo ? `Ouvindo só: ${solo.name}` : now ? by(now[0]).text : 'Escolha um pedal da coleção para começar.' : 'Este navegador não toca os pedais.';
+    const solo = this.#solo, said = this.#on || this.#home.snd.canPedal() || !this.#tried ? solo ? `Ouvindo só: ${solo.name}` : now ? by(now[0]).text : 'Escolha um pedal da coleção para começar.' : 'Este navegador não toca os pedais.';
 
     const tabs = el('div', 'opcoes', ...[['pedais', 'Coleção'], ['prontas', 'Combinações']].map(([k, t]) => { const b = button(t, () => { this.#tab = k; this.#draw(`[data-ped="${k}"]`); }); b.dataset.ped = k; b.setAttribute('aria-pressed', k === this.#tab); return b; }));
     const got = this.#home.got(), mine = T.pedais.filter(p => free(p, got)).length;
     const shelf = this.#tab === 'pedais' ? el('ul', 'colecao', ...T.pedais.map(p => {
       const open = free(p, got), on = list.some(o => o[0] === p.id), full = !on && list.length >= T.vagas;
-      const use = button(on ? 'Tirar' : full ? 'Cheia' : 'Pôr', () => { if (!on) this.#pick = list.length; again(put(T, list, p.id), `[data-pedal="${p.id}"] button`); }), try_ = button('Ouvir', async () => { this.#solo = p.id; this.#dry = false; if (this.#on) this.#play(); else await this.#listen(true); this.#draw(`[data-pedal="${p.id}"] button:last-child`); });
+      const use = button(on ? 'Tirar' : full ? 'Cheia' : 'Pôr', () => { if (!on) this.#pick = list.length; again(put(T, list, p.id), `[data-pedal="${p.id}"] button`); }), try_ = button('Ouvir', () => this.#alone({ name: p.name, chain: [p.id] }, `[data-pedal="${p.id}"] button:last-child`));
       use.disabled = !open || full; use.setAttribute('aria-label', `${on ? 'Tirar' : 'Pôr'} ${p.name}`); try_.setAttribute('aria-label', `Ouvir ${p.name}`);
       const li = el('li', open ? '' : 'falta', this.#face(p), el('div', '', el('b', '', p.name), el('small', '', p.kind), el('small', '', open ? p.text : `Vem com a conquista ${this.#home.names(p.by)}`), el('div', 'opcoes', ...open ? [use] : [], try_)));
       li.dataset.pedal = p.id;
       return li;
     })) : el('ul', 'colecao prontas', ...T.prontas.map((c, k) => {
-      const lack = c.chain.filter(id => !free(by(id), got)), use = button('Montar', () => { this.#pick = 0; again(c.chain.map(id => [id, 1]), `[data-pronta="${k}"] button`); });
-      use.disabled = lack.length > 0;
-      const li = el('li', lack.length ? 'falta' : '', el('div', 'fila', ...c.chain.map(id => this.#face(by(id)))), el('div', '', el('b', '', c.name), el('small', '', lack.length ? `Falta: ${lack.map(id => by(id).name).join(', ')}` : c.chain.map(id => by(id).kind).join(', ')), el('div', 'opcoes', use)));
+      const lack = c.chain.filter(id => !free(by(id), got)), use = button('Montar', () => { this.#pick = 0; again(c.chain.map(id => [id, 1]), `[data-pronta="${k}"] button`); }), try_ = button('Ouvir', () => this.#alone(c, `[data-pronta="${k}"] button:last-child`));
+      try_.setAttribute('aria-label', `Ouvir ${c.name}`);
+      const li = el('li', lack.length ? 'falta' : '', el('div', 'fila', ...c.chain.map(id => this.#face(by(id)))), el('div', '', el('b', '', c.name), el('small', '', lack.length ? `Falta: ${lack.map(id => by(id).name).join(', ')}` : c.chain.map(id => by(id).kind).join(', ')), el('div', 'opcoes', ...lack.length ? [] : [use], try_)));
       li.dataset.pronta = k;
       return li;
     }));

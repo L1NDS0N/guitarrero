@@ -100,6 +100,16 @@ final class LiftCheck {
         short[] out = new short[2000];
         for (int i = 0; i < 100 && b.read(out, 1000) >= 0; i++) Thread.sleep(1);
         must(b.read(out, 1000) == -1 && !left[0], "o fim da música");
+        // A pedaleira (#202): só com nota longa na mão; sem ela, ou sem pedal, a música é a mesma amostra por amostra
+        b = new Blend(tape(20, 44100, 2, 0, 1, left), tape(18, 48000, 1, LAG, 2, left), own);
+        must(b.mix.await(0.3, 4000) && b.stem.await(0.3, 4000) && b.seek(0), "abrir com pedais");
+        b.pedals(java.util.Collections.singletonList(new org.json.JSONArray("[{\"op\":\"ring\",\"hz\":300}]")));
+        at[0] = 0;
+        e = worst(b, at, 1.5, Lift.PLAY, 18, 0.95f); must(e < 0.0015, "pedal ligado, sem nota longa: erro de " + e);
+        b.sway(true, 0.5); worst(b, at, 0.1, -1, 18, 0.95f);
+        e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e > 0.02, "o pedal não entrou: " + e);
+        b.pedals(java.util.Collections.<org.json.JSONArray>emptyList());
+        e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e < 0.0015, "sem pedais: erro de " + e);
         // Fechar no meio solta quem está escrevendo; gravação no teto não estoura
         b = new Blend(tape(60, 44100, 2, 0, 0, left), tape(60, 48000, 1, LAG, 0, left), own);
         b.mix.await(1, 4000); Thread.sleep(50); b.mix.close(); b.stem.close();

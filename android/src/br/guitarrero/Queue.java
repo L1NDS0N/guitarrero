@@ -172,7 +172,12 @@ final class Queue {
     /* ---------------------------------------------- andar */
 
     synchronized int left() { int n = 0; for (Step s : steps) if (!s.over()) n++; return n; }
-    private String rest() { int n = left() - 1; return n < 1 ? "" : n == 1 ? ", falta 1" : ", faltam " + n; }
+    /** No meio de várias: quantas já ficaram prontas. */
+    private synchronized String rest() {
+        int all = 0, good = 0;
+        for (Step s : steps) if (s.batch == job && s.state != STOP) { all++; if (s.state == GOOD) good++; }
+        return all < 2 ? "" : ". " + good + " de " + all + (good == 1 ? " pronta" : " prontas");
+    }
     static String name(String part) { return Studio.name(part).toLowerCase(); }
     private static String doing(Step s) { return s.kind == SONG ? "Escutando" : s.kind == PART ? "Fazendo as notas de " + name(s.part) : s.kind == NOTES ? "Atualizando" : s.kind == TWIN ? "Fazendo o mapa da IA" : "Escutando a voz"; }
     private static String line(Step s) { return s.stop ? "Parando..." : s.doing + ": " + Math.round(s.done * 100) + "%"; }
@@ -204,6 +209,7 @@ final class Queue {
             for (int i = 0, n = steps.size() - left() - KEEP; n > 0; ) if (steps.get(i).over()) { lose(steps.remove(i)); n--; } else i++;
             g.changed();
             told(s, x);
+            if (x != null && s.kind == SONG && left() > 0 && !gone) g.host.tell("musica " + s.id, s.title + (x.empty() ? " está pronta para editar" : " está pronta"), (left() == 1 ? "Falta 1" : "Faltam " + left()) + " na fila.");       // a última vai no aviso do fim
             if (!gone) settle();
             save();
         }

@@ -27,7 +27,7 @@ for (let i = 0; i < 700; i++) {
   assert.strictEqual(text(merge(b, a)), t, 'a ordem não importa');
   assert.strictEqual(text(merge(m, b)), t, 'juntar de novo não muda');
   if (!wide) assert.strictEqual(text(merge(merge(a, b), c)), text(merge(a, merge(b, c))), 'nem quem junta primeiro');
-  assert(Buffer.byteLength(t) <= 32768, `passou de 32 KB: ${t.length}`);
+  assert(Buffer.byteLength(t) <= 34816, `passou de 34 KB: ${t.length}`);
   for (const p of [a, b]) for (const [k, v] of Object.entries(clean(p).best ?? {})) if (!wide) assert(m.best[k][0] >= v[0] && m.best[k][1] >= v[1], 'recorde sumiu');
   cases.push([JSON.stringify(a), JSON.stringify(b), t]);
 }
@@ -39,7 +39,7 @@ for (let i = 0; i < 900; i++) {
   full.set[Array.from(String(i), c => 'abcdefghij'[c]).join('')] = ['ç'.repeat(40), 1766700000000];
 }
 const kept = clean(full), bytes = Buffer.byteLength(text(full));
-assert(bytes <= 32768 && bytes > 24000, `cheio: ${bytes}`);
+assert(bytes <= 34816 && bytes > 24000, `cheio: ${bytes}`);
 assert(Object.keys(kept.sum).filter(k => k[0] === 'd').length === DAYS && kept.sum['d/20260899'] && kept.sum.tocou);
 assert(kept.best[`${id(0)}/3/5`] && !Object.keys(kept.best).some(k => k.startsWith('meu-')));
 cases.push([JSON.stringify(full), '{"v":1}', text(full)]);
@@ -61,5 +61,9 @@ m = merge(merge(m, a), b);
 assert.deepStrictEqual(total(m, 'tocou'), [4, 157]);
 assert.deepStrictEqual(clean(JSON.parse('{"v":1,"__proto__":{"best":{"x/0/5":[1,1,1]}},"set":{"__proto__":[1,1],"constructor":[1,1]}}')), { v: 1, set: { constructor: [1, 1] } });
 assert.strictEqual({}.best, undefined);
+{ // a coleção inteira da Oficina e todas as conquistas cabem: se faltar lugar, saem as mais novas (#206)
+  const read = f => JSON.parse(fs.readFileSync(new URL(`../shared/${f}.json`, import.meta.url))), O = read('oficina'), marks = JSON.stringify(read('vida').conquistas).match(/"id":"[^"]+"/g).map(t => t.slice(6, -1)), got = Object.fromEntries([...marks.map(k => [k, 1798600000000]), ...O.estilos.map(e => [`e.${e.id}`, 1]), ...O.bichos.flatMap(b => [[`s.${b.id}`, 1], [`a.${b.id}`, 1]])]);
+  assert(marks.length > 20); assert.deepStrictEqual(Object.keys(clean({ v: 1, got }).got).sort(), Object.keys(got).sort(), 'a coleção não coube na conta');
+}
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(cases));
 else console.log(`PACOTE OK: ${cases.length} junções, cheio ${bytes} bytes`);

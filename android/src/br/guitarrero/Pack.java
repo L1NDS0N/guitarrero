@@ -14,7 +14,7 @@ final class Pack {
     static final int DAYS = 60;
     private static final long TOP = 9000000000000000L;
     private static final String[] KINDS = {"set", "fav", "best", "car", "seen", "got", "sum"};
-    private static final int[] BYTES = {2600, 2500, 13000, 1200, 800, 1500, 11000};
+    private static final int[] BYTES = {2600, 2500, 13000, 1200, 800, 2800, 11000};
     private static final Pattern NAME = Pattern.compile("[a-z]{1,12}"), SLUG = Pattern.compile("[a-z][a-z0-9.-]{0,23}"), SONG = Pattern.compile("(?![0-9]+$)[a-z0-9-]{1,48}(~[0-9]{1,4}([.][a-z]{3,10})?)?"), BEST = Pattern.compile(".+/[0-3]/[2-6]"),
         SUM = Pattern.compile("[a-z][a-z0-9./~-]{0,63}"), DEV = Pattern.compile("[a-z][a-z0-9]{5}"), WORDS = Pattern.compile("[\\p{L}\\p{N} ._-]{0,40}");
     private Pack() { }

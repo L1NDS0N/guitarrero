@@ -86,7 +86,7 @@ public final class Check {
             if (!fresh) { prefs.putIfAbsent("intro", "1"); prefs.putIfAbsent("tips", TIPS); prefs.putIfAbsent("diff", "1"); prefs.putIfAbsent("lanes", "4"); }      // o que fica guardado de quem já viu a apresentação e as dicas
             this.vw = vw; vh = high; this.prefs = prefs; this.own = own;
             JSONObject where = new JSONObject(Library.text(asset("atlas.json")));
-            Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), new Bitmap(ImageIO.read(new File(assets, "../teste/turma.png"))), where,
+            Art a = new Art(new Bitmap(ImageIO.read(new File(assets, "../teste/atlas.png"))), where,
                 new Typeface(new File(assets, "GermaniaOne-Regular.ttf")), new Typeface(new File(assets, "Sancreek-Regular.ttf")));
             a.hud(new Bitmap(ImageIO.read(new File(assets, "../teste/hud.png"))), new JSONObject(Library.text(asset("hud.json"))));
             a.faces = new Bitmap(ImageIO.read(new File(assets, "../teste/retratos.png")));
@@ -266,6 +266,35 @@ public final class Check {
     static void plank(Phone p, int i) { float[] at = p.g.home.planks.get(i); press(p, at[0], at[1]); }
     /** Toque num atalho do Início: Torneios, Jogadores e Quintal, os que houver. */
     static void square(Phone p, int i) { float[] at = p.g.home.squares.get(i); press(p, at[0], at[1]); }
+    /** Toque num botão pelo que está escrito nele. */
+    static void on(Phone p, String text) {
+        p.step(16);
+        for (Game.Button b : p.g.buttons) if (text.equals(b.text)) { press(p, b.x + b.w / 2, b.y + b.h / 2); return; }
+        List<String> all = new ArrayList<>(); for (Game.Button b : p.g.buttons) all.add(b.text);
+        must(false, "sem o botão " + text + " em " + p.g.screen + ": " + all);
+    }
+    static boolean has(Phone p, String text) { for (Game.Button b : p.g.buttons) if (text.equals(b.text)) return true; return false; }
+    /** Do Início, ou de onde se está na escolha, até uma música: o perfil dela. */
+    static void song(Phone p, String title) {
+        if (p.g.screen == Game.Screen.MENU) { p.step(16); plank(p, 0); }
+        must(p.g.screen == Game.Screen.SONGS, "abrir as músicas, ficou em " + p.g.screen);
+        for (int i = 0; i < 4 && p.g.steps.at != Steps.COVERS; i++) { p.g.key(Game.Key.BACK); p.step(16); }
+        for (Library.Song s : p.g.shown()) if (s.title.equals(title)) p.g.song = s;       // a fileira anda até ela
+        for (int i = 0; i < 60; i++) p.step(16);
+        on(p, title);
+        must(p.g.song.title.equals(title) && p.g.steps.at == Steps.SHEET, "um toque escolhe a música: " + p.g.song.title);
+    }
+    /** O cartão de um instrumento, de cantar ou de tocar com gestos, na música que está escolhida. */
+    static void part(Phone p, String name) { cards(p); on(p, name); }
+    static void cards(Phone p) {
+        p.step(16);
+        must(p.g.screen == Game.Screen.SONGS, "a escolha da música, ficou em " + p.g.screen);
+        if (p.g.steps.at == Steps.COVERS) { for (int i = 0; i < 60; i++) p.step(16); on(p, p.g.song.title); }
+        if (p.g.steps.at == Steps.DIFF) { p.g.key(Game.Key.BACK); p.step(16); }
+        if (p.g.steps.at == Steps.SHEET) on(p, "Avançar");
+        p.step(16);
+        must(p.g.steps.at == Steps.PART, "o passo do instrumento");
+    }
     static void openOptions(Phone p) { p.step(16); plank(p, p.g.optionsLine()); must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções, ficou em " + p.g.screen); }
     static void option(Phone p, String key) {
         float[] f = subject(p, key);
@@ -639,14 +668,14 @@ public final class Check {
         w.tap(400 + 100, 30 + 76 + 18); w.step(16);         // Baixo
         must(x.part.equals("baixo") && x.chart.equals(bass) && x.others.get("guitarra").chart.equals(guitar), "trocar para o baixo");
         must(w.g.lib.songs.get(5).map().equals(x.id + "~0.baixo"), "recorde do baixo é outro: " + w.g.lib.songs.get(5).map());
-        w.g.song = w.g.lib.songs.get(5); w.g.go(Game.Screen.SONGS); w.step(16); w.shot("instrumento-na-lista");
-        w.tap(182.5f + 27, 87 + 198 + 35); w.step(16); must(w.g.screen == Game.Screen.SONGS && w.g.parts.of == x, "a lista dos instrumentos, na escolha da música"); w.shot("instrumento-lista");
+        w.g.song = w.g.lib.songs.get(5); w.g.parts.shut(); w.g.go(Game.Screen.SONGS); w.step(16); w.shot("instrumento-na-lista");
+        part(w, "Outro"); w.step(16); must(w.g.screen == Game.Screen.SONGS && w.g.parts.of == x, "a lista dos instrumentos, na escolha da música"); w.shot("instrumento-lista");
         w.tap(400 - 100, 30 + 76 + 18); w.step(16);         // Guitarra: troca e fecha
         must(!w.g.parts.open(), "escolher fecha a lista");
         must(x.part.equals("guitarra") && x.chart.equals(guitar) && w.g.song.id.equals(x.id) && w.g.song.part.isEmpty(), "trocar na lista: " + x.part);
         Library.Chart two = w.g.lib.both(w.g.song);
         must(two.all.get("guitarra").toString().equals(two.notes.toString()) && two.all.get("baixo").toString().equals(new JSONObject(Library.text(new FileInputStream(new File(dir, bass)))).getJSONArray("notes").toString()), "o disco leva os dois");
-        w.tap(182.5f + 27, 87 + 198 + 35); w.step(16); w.tap(400 + 100, 30 + 76 + 18); w.step(16); must(x.part.equals("baixo") && w.g.song.part.equals("baixo"), "e de volta: " + x.part);
+        part(w, "Baixo"); w.step(16); must(x.part.equals("baixo") && w.g.song.part.equals("baixo"), "e de volta: " + x.part);
         w.g.go(Game.Screen.STUDIO); w.g.parts.open(x); w.step(16);
         w.tap(400 - 100, 30 + 76 + 42 + 18); w.step(16);    // Fazer bateria: pergunta, e desistir não faz nada
         w.shot("instrumento-pergunta"); must(!w.g.studio.busy, "fez sem perguntar"); w.tap(400 - 100, 30 + 266); w.step(16); must(!w.g.studio.busy && w.g.parts.of == x, "Agora não");
@@ -1053,14 +1082,13 @@ public final class Check {
         Map<String, String> prefs = new HashMap<>();
         Phone p = new Phone(vw, prefs, null, true);
         p.step(16); p.shot("menu");
-        float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f, side = (vw - 480) / 2 + 332 * 0.9375f;
         plank(p, 0);                                                                 // Jogo Rápido
         must(p.g.screen == Game.Screen.SONGS, "abrir as músicas");
-        p.tap(x + 60, 87 + 33 + 15);                                                            // Coco do Lobisomem
-        for (int i = 0; i < 5; i++) p.tap(x + 140, 87 + 198 + 35);                                // 4 -> 5 -> 6 -> 2 -> 3 -> 4 cordas
+        song(p, "Coco do Lobisomem");
+        on(p, "Ajustes"); on(p, "5"); must("5".equals(prefs.get("lanes")), "5 cordas: " + prefs); on(p, "4"); on(p, "Pronto");
         must("4".equals(prefs.get("lanes")), "cordas: " + prefs);
         p.shot("musicas");
-        p.tap(side + 40, 333);                                                                   // Tocar
+        on(p, "Tocar");
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar");
         must("songs/coco-do-lobisomem.ogg".equals(p.snd.loaded), "áudio " + p.snd.loaded);
         for (int i = 0; i < 130; i++) p.step(33);
@@ -1081,13 +1109,11 @@ public final class Check {
         p.g.key(Game.Key.BACK); p.step(16);
         must(p.g.screen == Game.Screen.SONGS, "voltar às músicas");
         String was = p.g.song.id;
-        for (int i = 0; i < 2; i++) { p.g.key(Game.Key.DOWN); p.step(16); }                      // controle anda na lista
+        for (int i = 0; i < 2; i++) { p.g.key(Game.Key.RIGHT); p.step(16); }                     // controle anda pelas capas
         must(!was.equals(p.g.song.id), "o controle não mudou a música");
-        for (int i = 0; i < 12; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
-        p.g.key(Game.Key.RIGHT); p.step(16);                                                     // das cordas para a velocidade
-        p.g.key(Game.Key.OK); p.step(16);
+        for (Game.Key k : new Game.Key[] {Game.Key.OK, Game.Key.UP, Game.Key.LEFT, Game.Key.LEFT, Game.Key.OK, Game.Key.DOWN, Game.Key.RIGHT, Game.Key.OK}) { p.g.key(k); p.step(16); p.step(16); }       // o perfil, Ajustes, e das cordas para a velocidade
         must(prefs.containsKey("speed"), "o controle não chegou nos ajustes: " + prefs);
-        p.g.key(Game.Key.BACK); p.step(16);
+        for (int i = 0; i < 3; i++) { p.g.key(Game.Key.BACK); p.step(16); }                       // a janela, o perfil, as capas
         must(p.g.screen == Game.Screen.MENU, "voltar ao menu");
         for (int i = 0; i < 9; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
         p.g.key(Game.Key.OK); p.step(16);
@@ -1112,8 +1138,8 @@ public final class Check {
         Phone p = new Phone(800, new HashMap<>(), d, true);
         must(p.g != null && new Library(p).songs.size() == 6, "a música da pasta devia entrar e a maliciosa não");
         p.step(16);
-        plank(p, 0); p.tap(400, 87 + 198 + 35); p.tap(400, 87 + 198 + 35); p.step(16); p.shot("propria");
-        p.tap(511, 333);
+        plank(p, 0); p.step(16); on(p, "Grunge"); p.step(16); p.shot("propria");
+        on(p, "Tocar");
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar a própria");
         must("a.mp3".equals(p.snd.loaded), "áudio da pasta");
         Files.write(new File(d, "catalog.json").toPath(), "{quebrado".getBytes());
@@ -1904,6 +1930,7 @@ public final class Check {
                 case "quintal": FolkCheck.run(new File(new File(a[3]).getParentFile(), "quintal.json")); FolkCheck.screens(); FolkCheck.front(); break;
                 case "duo": DuoCheck.run(new File(new File(a[3]).getParentFile(), "duo.json")); DuoCheck.screens(); break;
                 case "letras": lyrics(new File(new File(a[3]).getParentFile(), "letras.json")); break;
+                case "passos": StepsCheck.run(); break;
                 case "telas": HomeCheck.same(new File(new File(a[3]).getParentFile(), "home.json")); screens(800); own(); break;
                 case "2": fingers(2, 640, "2-trilhas"); break;
                 case "3": fingers(3, 640, "3-trilhas"); break;

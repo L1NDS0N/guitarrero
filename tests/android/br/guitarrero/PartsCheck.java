@@ -12,14 +12,10 @@ final class PartsCheck {
     static String parts(JSONObject m) { JSONArray p = m.optJSONArray("players"); return p.optJSONObject(0).optString("part") + " " + (p.length() < 2 ? "" : p.optJSONObject(1).optString("part")); }
 
     private static Library.Song song(Check.Phone p) { for (Library.Song s : p.g.lib.songs) if (s.id.equals(ID)) return s; throw new AssertionError(ID); }
-    /** Abre a lista e escolhe o Coco, a segunda. Devolve onde começa a linha dos ajustes. */
-    private static float list(Check.Phone p) throws Exception {
-        float x = (p.vw - 480) / 2 + 12 * 0.9375f + 11.25f;
-        p.step(16); Check.plank(p, 0);
-        must(p.g.screen == Game.Screen.SONGS, "abrir as músicas");
-        p.tap(x + 60, 87 + 33 + 15); p.step(16);
+    /** Abre a lista e escolhe o Coco, a segunda. Fica no perfil. */
+    private static void list(Check.Phone p) throws Exception {
+        Check.song(p, "Coco do Lobisomem"); p.step(16);
         must(p.g.song.id.equals(ID), "escolher o Coco: " + p.g.song.id);
-        return x;
     }
     private static JSONObject room(int you, String mine, String other) throws Exception {
         JSONArray l = new JSONArray();
@@ -31,11 +27,11 @@ final class PartsCheck {
         Map<String, String> prefs = new HashMap<>();
         prefs.put("best2/" + ID + "/1/4", "4321 5"); prefs.put("best/" + ID + "/1/4", "99 2"); prefs.put("lanes", "4"); prefs.put("diff", "1");
         Check.Phone p = new Check.Phone(800, prefs, null, true);
-        float x = list(p);
+        list(p);
         Library.Song coco = song(p);
         must(coco.parts.keySet().toString().equals("[guitarra, baixo]") && coco.parts.get("baixo")[1] == 48 && coco.notes[1] == 68, "o catálogo traz os dois instrumentos");
         p.shot("parte-guitarra");
-        p.tap(x + 27, 87 + 198 + 35); p.step(16); p.shot("parte-lista"); p.tap(400 + 100, 30 + 76 + 18); p.step(16);
+        Check.cards(p); p.shot("parte-lista"); Check.on(p, "Baixo"); p.step(16);
         must("baixo".equals(prefs.get("part/" + ID)) && coco.notes[1] == 48 && coco.map().equals(ID + "~0.baixo"), "escolher o baixo: " + prefs);
         p.shot("parte-baixo");
         p.g.auto = true;
@@ -55,11 +51,11 @@ final class PartsCheck {
         must(p.g.records.book.maps.size() == 2 && p.g.records.book.maps.get(0).mine.get(0).score == 4321 && coco.part.equals("baixo"), "a marca da guitarra é outra: " + p.g.records.book);
         // A escolha fica guardada, e a música que só tem guitarra é tocada na guitarra
         Check.Phone q = new Check.Phone(640, prefs, null, true);
-        x = list(q);
+        list(q);
         must(song(q).part.equals("baixo"), "reabrir no baixo");
         q.shot("parte-baixo-640");
         song(q).turn("guitarra").parts.remove("baixo"); q.step(16);
-        q.tap(x + 27, 87 + 198 + 35); q.step(16);           // ali agora é a dificuldade
+        Check.cards(q); must(!Check.has(q, "Baixo"), "instrumento que a música não tem"); Check.on(q, "Guitarra"); Check.on(q, "Difícil"); q.step(16);
         must("baixo".equals(prefs.get("part/" + ID)) && "2".equals(prefs.get("diff")), "a escolha continua à vista: " + prefs);
         song(q).turn("baixo");
         q.g.begin(); q.until(() -> q.g.screen == Game.Screen.PLAY, 16, "tocar sem baixo");

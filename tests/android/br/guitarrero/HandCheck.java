@@ -109,11 +109,11 @@ final class HandCheck {
         Check.Phone p = new Check.Phone(vw, prefs, null, true);
         Check.Phone.camera = false;
         String tail = "-" + (int) vw;
-        float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f, side = (vw - 480) / 2 + 332 * 0.9375f, hx = side + 80, hy = 278, play = side + 40;
-        p.step(16); Check.plank(p, 0); p.tap(x + 60, 87 + 33 + 15);
+        float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f;
+        p.step(16); Check.song(p, "Coco do Lobisomem");
         must(p.g.screen == Game.Screen.SONGS, "músicas");
         p.shot("mao-musicas-desligada" + tail);
-        p.tap(hx, hy); p.step(16);
+        Check.part(p, "Com gestos"); p.step(16);
         Page w = p.page0;
         must(w != null && w.asked.isEmpty() && p.g.hand.adjusting, "o botão abre a tela da câmera");
         w.say("pronto"); p.step(16);
@@ -123,7 +123,7 @@ final class HandCheck {
         must("1 12 pinca 0".equals(prefs.get("mao")) && w.how == Hand.AWAY && !w.shut, "ligada e guardada: " + prefs);
         p.shot("mao-musicas" + tail);
 
-        p.tap(play, 333);                                    // Tocar: a música espera a câmera
+        Check.on(p, "Tocar");                                    // Tocar: a música espera a câmera
         for (int i = 0; i < 60; i++) { p.step(16); Thread.sleep(3); }
         must(p.g.screen == Game.Screen.LOADING && !p.snd.on && w.last().getString("k").equals("tocar") && w.last().getInt("fix") == 12, "sem câmera não começa: " + p.g.screen);
         w.say("anda", "v", 0.4, "text", "Baixando o leitor de mãos...");
@@ -183,7 +183,7 @@ final class HandCheck {
         must(p.g.screen == Game.Screen.SONGS && !again.shut, "nas músicas a câmera espera: " + p.g.screen);
         for (int i = 0; i < 62; i++) p.step(1000);
         must(again.shut, "um minuto sem uso solta a câmera");
-        p.tap(hx, hy); p.step(16);
+        Check.part(p, "Com gestos"); p.step(16);
         again = p.page0;
         must(p.g.hand.adjusting && again.how == Hand.FULL, "ligada, o botão das músicas abre o ajuste");
         again.say("pronto"); again.say("salvar", "on", false, "fix", 12); again.say("sair"); p.step(16); p.step(16);
@@ -191,7 +191,7 @@ final class HandCheck {
 
         prefs.put("mao", "1 0");
         Check.Phone.camera = true; p = new Check.Phone(vw, prefs, null, true); Check.Phone.camera = false;
-        p.step(16); Check.plank(p, 0); p.tap(play, 333);
+        p.step(16); Check.plank(p, 0); Check.on(p, "Tocar");
         p.page0.say("pronto");
         p.page0.say("aberta", "n", p.page0.last().getInt("n"), "ok", false, "why", "Não achei uma câmera neste aparelho.");
         for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
@@ -202,7 +202,7 @@ final class HandCheck {
         p.g.touch(0, p.g.board.pads[0][0], p.g.board.pads[0][1], 0); p.step(16);
         must(p.g.rules.held == 1, "sem a mão, a tela volta a valer");
         p.g.touch(0, 0, 0, 3); p.g.key(Game.Key.BACK); p.step(16); p.step(16);
-        p.tap(vw / 2 - 30, (360 - 286) / 2f + 14 + 228); p.tap(side + 120, 333); p.step(16);
+        p.tap(vw / 2 - 30, (360 - 286) / 2f + 14 + 228); p.g.key(Game.Key.BACK); p.step(16); p.step(16);
         must(p.g.screen == Game.Screen.MENU && p.page0.shut, "no menu a câmera desliga: " + p.g.screen);
         for (int i = 0; i < 9; i++) { p.g.key(Game.Key.DOWN); p.step(16); }
         p.g.key(Game.Key.OK); p.step(16);
@@ -220,23 +220,23 @@ final class HandCheck {
         Check.Phone p = new Check.Phone(vw, prefs, null, true);
         Check.Phone.camera = false;
         String tail = "-" + (int) vw;
-        float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f, side = (vw - 480) / 2 + 332 * 0.9375f, hx = side + 80, hy = 278, play = side + 40;
-        p.step(16); Check.plank(p, 0); p.tap(hx, hy);
+        float x = (vw - 480) / 2 + 12 * 0.9375f + 11.25f;
+        p.step(16); Check.plank(p, 0); Check.part(p, "Com gestos");
         Page w = p.page0;
         w.say("pronto"); p.step(16);
         must(w.last().getString("mode").equals("pinca") && w.last().getJSONArray("known").length() == 0 && w.last().getBoolean("on") && w.last().getInt("fix") == 12, "o que estava guardado vale: " + w.asked);
         w.say("modo", "mode", "libras"); w.say("sair"); p.step(16);
         must("1 12 libras 0".equals(prefs.get("mao")), "jeito guardado: " + prefs);
-        p.tap(play, 333); p.step(16);
+        Check.on(p, "Tocar"); p.step(16);
         must(p.g.screen == Game.Screen.SONGS && p.g.hand.adjusting && w.how == Hand.FULL && w.last().getString("k").equals("abrir") && w.last().getString("mode").equals("libras"), "sem letra nenhuma, Tocar leva à escolinha: " + p.g.screen);
-        w.say("aprendeu", "known", new JSONArray("[3]")); w.say("sair"); p.step(16); p.tap(play, 333);
+        w.say("aprendeu", "known", new JSONArray("[3]")); w.say("sair"); p.step(16); Check.on(p, "Tocar");
         must(p.g.hand.adjusting && w.last().getJSONArray("known").toString().equals("[3]"), "uma letra ainda não basta");
         w.say("aprendeu", "known", new JSONArray("[0,3,4]")); w.say("sair"); p.step(16);
         must("1 12 libras 25".equals(prefs.get("mao")), "letras guardadas: " + prefs);
         p.shot("libras-musicas" + tail);
         prefs.put("diff", "2");
         Check.Phone.camera = true; p = new Check.Phone(vw, prefs, null, true); Check.Phone.camera = false;      // outra visita, no Difícil: há sinais das duas mãos
-        p.step(16); Check.plank(p, 0); p.tap(play, 333);
+        p.step(16); Check.plank(p, 0); Check.on(p, "Tocar");
         w = p.page0; w.say("pronto");
         must(w.last().getString("k").equals("tocar") && w.last().getString("mode").equals("libras"), "pedido de tocar: " + w.asked);
         w.open();
@@ -270,7 +270,7 @@ final class HandCheck {
         p.g.key(Game.Key.BACK); p.step(16); p.step(16);
         p.tap(vw / 2 - 30, (360 - 286) / 2f + 14 + 228);     // Sair
 
-        p.tap(play, 333);                                    // a câmera não abre, e a pessoa segue sem a mão: voltam as cordas dela
+        Check.on(p, "Tocar");                                    // a câmera não abre, e a pessoa segue sem a mão: voltam as cordas dela
         w.say("aberta", "n", w.last().getInt("n"), "ok", false, "why", "Não achei uma câmera neste aparelho.");
         for (int i = 0; i < 40; i++) { p.step(16); Thread.sleep(3); }
         p.tap(vw / 2 + 110, 95 + 129);

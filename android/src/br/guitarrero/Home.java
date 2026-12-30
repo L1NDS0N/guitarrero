@@ -66,7 +66,7 @@ final class Home {
         float z = a.shrink(t, size, room);
         for (int i = 0; i < t.length; i++) a.text(t[i], x + s + 15, y + h / 2 + (i - (t.length - 1) / 2f) * 14.5f, z, Art.CREAM, -1, false, true);
     }
-    private void icon(String face, String piece, float x, float y, float s) {
+    void icon(String face, String piece, float x, float y, float s) {
         if (face != null) { a.face(face, x, y, s); return; }
         if (piece != null) { piece(piece, x, y, s); return; }
         float cx = x + s / 2, cy = y + s / 2, r = s * .47f;
@@ -84,11 +84,10 @@ final class Home {
 
     private void paper(Library.Song s, boolean again, int stars, String how, float y, boolean tall, String said) {
         float x = paperX + 20, w = paperW - 40, h = tall ? 186 : 272, pic = tall ? 52 : 80, by = y + h - (tall ? 82 : 98);
-        a.frame(paperX, y, paperW, h, false);
+        a.frame(paperX, y, paperW, h);
         a.text(a.fit(again ? "Continuar" : "Comece por esta", 22, w), x, y + (tall ? 31 : 34), a.shrink(new String[] {again ? "Continuar" : "Comece por esta"}, 22, w), Art.RED, -1, true, false);
         float py = y + (tall ? 46 : 52);
-        a.rect(x + 3, py + 4, pic, pic, 0x802a1510);
-        if (a.cover != null) a.shot(a.cover, x, py, pic); else a.face(a.names.key(faceOf(s.id, s.artist, a.names.size())), x, py, pic);
+        g.steps.picture(s, x, py, pic);
         float tx = x + pic + 11, tw = w - pic - 11, ty = py + 9;
         String[] t = a.wrap(s.title, 17, tw);
         for (int i = 0; i < Math.min(t.length, tall ? 2 : 3); i++) { a.text(a.fit(i == (tall ? 1 : 2) && t.length > i + 1 ? t[i] + "..." : t[i], 17, tw), tx, ty, 17, Art.INK, -1, false, false); ty += 18; }

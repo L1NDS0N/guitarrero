@@ -4,6 +4,7 @@
 Escreve web/assets/pedais.webp, na ordem de "pedais" em shared/pedais.json: COLS por linha, WIDE x TALL cada um. O desenho sai de "look": o estilo (de estilos.py),
 a figura (de bichos.py) e quantos botões de girar. Qualquer figura serve em qualquer estilo. A luz acesa e a apagada são do jogo, em cima do furo em (50, 12).
 Os amplificadores (#206) saem do mesmo jeito para web/assets/amps.webp, um ao lado do outro, SIDE x SIDE cada um; o risco dos botões e a luz acesa são do jogo: python3 tools/pedais_art.py --amps [folha.png]
+A ferragem sem pintura, para o que a pessoa monta no aparelho (web/assets/oficina/ferragem.webp): python3 tools/pedais_art.py --ferragem
 Para ver combinações sem mexer no jogo: python3 tools/pedais_art.py --prova folha.png xilo:morcego neon:boi ..."""
 import json
 import math
@@ -21,6 +22,13 @@ COLS, WIDE, TALL, SIDE = 6, 252, 432, 420
 T = json.loads((ROOT / "shared/pedais.json").read_text())
 
 
+def dark(light, mask):
+    """A sombra da luz, em preto transparente: por cima da pintura dá o mesmo que multiplicar."""
+    a = np.zeros(light.shape + (4,), np.uint8)
+    a[..., 3] = ((1 - light).clip(0, 1) * np.asarray(mask)).astype(np.uint8)
+    return Image.fromarray(a, "RGBA")
+
+
 def caixa(art, knobs):
     """A pintura na caixa de metal, com os botões, a luz e o pedal de pisar."""
     W, H = E.W, E.H
@@ -29,8 +37,10 @@ def caixa(art, knobs):
     ImageDraw.Draw(round_).rounded_rectangle((0, 0, W - 1, H - 1), 50, fill=255)
     lift = np.asarray(round_.filter(ImageFilter.GaussianBlur(9))).astype(np.float32) / 255
     light = E.lam(E.normal(np.sqrt(lift.clip(0, 1)) * .05, .9), (-.5, -.6, .7)) / .67
-    im = Image.fromarray((art.clip(0, 255).astype(np.uint8) * (.25 + .75 * light)[..., None]).clip(0, 255).astype(np.uint8)).convert("RGBA")
-    im.putalpha(round_)
+    if art is None: im = dark(.25 + .75 * light, round_)
+    else:
+        im = Image.fromarray((art.clip(0, 255).astype(np.uint8) * (.25 + .75 * light)[..., None]).clip(0, 255).astype(np.uint8)).convert("RGBA")
+        im.putalpha(round_)
     at = lambda i: 50 + (i - (knobs - 1) / 2) * 16
 
     def turn(d, q, s):
@@ -62,17 +72,13 @@ def caixa(art, knobs):
             d.rounded_rectangle(q(75, v - 4, 79.5, v + 4), 1 * s, fill=IRON)
     side = carve(plugs, .05, 5).resize((out.height,) * 2, Image.Resampling.BICUBIC)
     out.alpha_composite(side.crop(((side.width - out.width) // 2, 0, (side.width - out.width) // 2 + out.width, out.height)))
+    if art is None: out.paste((0, 0, 0, 0), ((out.width - W) // 2, (out.height - H) // 2), round_)      # atrás da caixa não se vê
     out.alpha_composite(im, ((out.width - W) // 2, (out.height - H) // 2))
     return out.resize((WIDE, TALL), Image.Resampling.LANCZOS)
 
 
-def caixote(art):
-    """A pintura no amplificador: alça, painel com três botões e a luz, e a tela do alto-falante, com o bicho por cima dela."""
-    W = E.W
-    u = W / 92.                                              # o caixote tem 92 de largura, numa folha de 100
-    H = round(86 * u)
-    art, y, x = art.clip(0, 255), *(np.mgrid[0:H, 0:W].astype(np.float32) / u)
-    x0, y0, x1, y1, cx, cy = 7., 22., 85., 80., 46., 51.
+def tela(art, W, H, u, y, x, edge, lip, gold, cx, cy):
+    """O bicho na tela do alto-falante e a textura em volta. -> as cores e quanto escurece cada ponto."""
     free = int(np.argmax((E.M > .1).any(1))) - 20            # até aqui, em cima, só há fundo: é o que cobre a caixa, indo e voltando
     rows = np.abs((np.arange(H) + free) % (2 * free) - free).clip(0, free - 1)
     ys, xs = np.nonzero(E.M > .5)
@@ -86,7 +92,6 @@ def caixote(art):
         out = a[back(row, a.shape[0])][:, back(col, a.shape[1])]
         return out if mirror else out * ((row >= 0) & (row < a.shape[0]))[:, None] * ((col >= 0) & (col < a.shape[1]))
     inside, M = place(small(Image.fromarray(art.astype(np.uint8))), True), place(small(Image.fromarray((E.M * 255).astype(np.uint8))), False) / 255
-    edge = np.minimum(np.minimum(x - x0, x1 - x), np.minimum(y - y0, y1 - y))
     d = np.hypot(x - cx, y - cy) / 27.5
     weave = .5 + .5 * np.where((np.floor(x * 2.2) + np.floor(y * 2.2)) % 2 > 0, 1, .35)
     cone = np.where(d < 1, .3 + .5 * np.abs((d * 3.5) % 1 - .5) * 2 * d, .9) * np.where((d >= 1) & (d < 1.05), 1.6, 1)
@@ -97,15 +102,32 @@ def caixote(art):
     cover = art[rows] * np.where(y < 19, .4, 1)[..., None]   # o painel, escuro, para os botões aparecerem
     out_ = np.clip((np.maximum(to_x - np.arange(W), np.arange(W) - to_x - W * S) + 12) / 24, 0, 1)[None, :, None]
     inside = inside * (1 - out_) + art[rows] * out_          # dos lados, onde a pintura acaba, a textura da caixa
+    cover = cover * (1 - lip[..., None]) + lip[..., None] * gold
+    return np.where((edge > 0)[..., None], inside, cover), np.where(edge > 0, k, 1)
+
+
+def caixote(art):
+    """A pintura no amplificador: alça, painel com três botões e a luz, e a tela do alto-falante, com o bicho por cima dela."""
+    W = E.W
+    u = W / 92.                                              # o caixote tem 92 de largura, numa folha de 100
+    H = round(86 * u)
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32) / u
+    x0, y0, x1, y1, cx, cy = 7., 22., 85., 80., 46., 51.
+    edge = np.minimum(np.minimum(x - x0, x1 - x), np.minimum(y - y0, y1 - y))
     lip = np.clip(1 - np.abs(edge + 1.1) / 1.1, 0, 1)        # o friso da tela
-    cover = cover * (1 - lip[..., None]) + lip[..., None] * np.array((206, 184, 140), np.float32) * (.55 + .45 * np.where(y - x * .7 < 20, 1, .4))[..., None]
-    art, k = np.where((edge > 0)[..., None], inside, cover), np.where(edge > 0, k, 1)
+    gold = np.array((206, 184, 140), np.float32) * (.55 + .45 * np.where(y - x * .7 < 20, 1, .4))[..., None]
+    if art is not None: art, k = tela(art.clip(0, 255), W, H, u, y, x, edge, lip, gold, cx, cy)
     round_ = Image.new("L", (W, H))
     ImageDraw.Draw(round_).rounded_rectangle((0, 0, W - 1, H - 1), 46, fill=255)
     lift = np.asarray(round_.filter(ImageFilter.GaussianBlur(9))).astype(np.float32) / 255
     light = E.lam(E.normal(np.sqrt(lift.clip(0, 1)) * .05, .9), (-.5, -.6, .7)) / .67
-    im = Image.fromarray((art * (k * (.25 + .75 * light))[..., None]).clip(0, 255).astype(np.uint8)).convert("RGBA")
-    im.putalpha(round_)
+    if art is None:                                          # o painel escuro, o friso e a sombra, sem a pintura
+        im = dark((.25 + .75 * light) * np.where((y < 19) & (edge <= 0), .4, 1), round_)
+        trim = Image.fromarray(np.dstack([gold * (.25 + .75 * light)[..., None], lip * 255]).clip(0, 255).astype(np.uint8), "RGBA")
+        im.alpha_composite(trim)
+    else:
+        im = Image.fromarray((art * (k * (.25 + .75 * light))[..., None]).clip(0, 255).astype(np.uint8)).convert("RGBA")
+        im.putalpha(round_)
 
     def turn(d, q, s):
         for v in (26, 44, 62): d.ellipse(q(v - 6, 14, v + 6, 26), fill=(196, 188, 170))
@@ -128,9 +150,18 @@ def caixote(art):
     big = lambda i: i.resize((size, size), Image.Resampling.BICUBIC)
     out = big(carve(grip, .05, 5))
     out.alpha_composite(big(carve(feet, .05, 6)))
+    if art is None: out.paste((0, 0, 0, 0), (round(4 * u), round(11 * u)), round_)
     out.alpha_composite(im, (round(4 * u), round(11 * u)))
     for layer in (carve(turn, 0, 4, round_=3), carve(cap, 0, 2, round_=2.4), shape(lamp)): out.alpha_composite(big(layer))
     return out.resize((SIDE, SIDE), Image.Resampling.LANCZOS)
+
+
+def ferragem():
+    """Pedal com um, dois e três botões e o amplificador, sem pintura: o motor da Oficina pinta por baixo."""
+    out = Image.new("RGBA", (3 * WIDE + SIDE, TALL))
+    for i in range(3): out.paste(caixa(None, i + 1), (i * WIDE, 0))
+    out.paste(caixote(None), (3 * WIDE, 0))
+    return out
 
 
 def feitos(job):
@@ -156,6 +187,9 @@ def folha(looks, cols=COLS, wide=WIDE, tall=TALL):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--ferragem"]:
+        ferragem().save(ROOT / "web/assets/oficina/ferragem.webp", quality=88, method=6)
+        sys.exit()
     proof = sys.argv[1:2] == ["--prova"]
     amps = sys.argv[1:2] == ["--amps"]
     if amps: sys.argv.pop(1)

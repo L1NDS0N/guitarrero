@@ -136,7 +136,7 @@ final class Cloud {
             if (!host.load("intro", "").isEmpty()) seen.put("intro", 1);
             for (String k : host.load("tips", "").split(" ")) if (!k.isEmpty()) seen.put(k, 1);
             for (String k : Prize.read(host.load("prize", "")).got) got.put(k, System.currentTimeMillis());      // a junção fica com a primeira vez
-            s.pack = Pack.merge(s.pack, Pack.empty().put("best", bests == null ? new JSONObject() : bests).put("seen", seen).put("got", got));
+            s.pack = Pack.merge(s.pack, Pack.empty().put("best", bests == null ? new JSONObject() : bests).put("seen", seen).put("got", got).put("car", new JSONObject(Campanha.read(host.load("campanha", "")).won)));
             if (Pack.text(s.pack).equals(before)) return false;
             s.dirty = true;
             return true;

@@ -107,14 +107,15 @@ final class CloudCheck {
         for (String s : seen) must(!s.split("\\|")[0].contains(one[1].substring(7)) && s.split("\\|")[2].equals("rhythm-game/1.0"), "endereço ou aparelho no pedido: " + s);
         for (String s : p.logs) must(!s.contains(one[1].substring(7)) && !s.contains(p.copied), "chave no registro");
         // Durante a partida, o que vem de fora espera; e outro aparelho mudou as cordas
-        reply[0] = "{\"err\":\"revisao\",\"rev\":50,\"now\":" + System.currentTimeMillis() + ",\"pack\":{\"v\":1,\"set\":{\"lanes\":[6," + (System.currentTimeMillis() + 5000) + "]},\"best\":{\"coco-do-lobisomem/1/5\":[9000,3,70],\"coco-do-lobisomem/0/5\":[10,1,5]},\"got\":{\"cem\":1700000000000,\"desconhecida\":5}}}";
+        reply[0] = "{\"err\":\"revisao\",\"rev\":50,\"now\":" + System.currentTimeMillis() + ",\"pack\":{\"v\":1,\"set\":{\"lanes\":[6," + (System.currentTimeMillis() + 5000) + "]},\"best\":{\"coco-do-lobisomem/1/5\":[9000,3,70],\"coco-do-lobisomem/0/5\":[10,1,5]},\"got\":{\"cem\":1700000000000,\"desconhecida\":5},\"car\":{\"causo\":2,\"meu-a1\":4,\"meu-b2\":1}}}";
         code[0] = 409;
         p.g.go(Game.Screen.MENU);
         int m = seen.size();
-        prefs.put("tint", "0"); p.step(1100);
+        prefs.put("tint", "0"); prefs.put("campanha", "{\"songs\":[],\"won\":{\"meu-a1\":2}}"); p.step(1100);
         p.until(() -> seen.size() > m, 16, "gravar"); p.until(() -> "6".equals(prefs.get("lanes")), 16, "aplicar o que veio");
         code[0] = 200; reply[0] = null;
         must(prefs.get(COCO).equals("9000 4") && prefs.get("best2/coco-do-lobisomem/0/5").equals("10 1") && prefs.get("tint").equals("0"), "junção: " + prefs);
+        must(seen.get(m).contains("\"car\":{\"meu-a1\":2}") && new JSONObject(prefs.get("campanha")).similar(new JSONObject("{\"songs\":[],\"won\":{\"meu-a1\":4,\"meu-b2\":1}}")), "a campanha, na conta: " + seen.get(m) + " " + prefs.get("campanha"));
         must(prefs.get("prize").contains("\"frag\":2,\"got\":[\"estreia\",\"cem\"]"), "conquista de outro aparelho, sem fragmento: " + prefs.get("prize"));
         // Voltou mais tarde: a conta é a mesma, guardada em arquivo próprio
         p.g.close();

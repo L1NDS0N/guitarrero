@@ -156,11 +156,11 @@ let demo = null;                                            // a prévia: { s, f
 export const canPedal = () => ready;
 export const pedalsLoaded = () => stomp;
 /** Prévia da pedaleira, em repetição. null cala. Trocar os pedais no meio não recomeça o trecho. */
-export function hear(list) {
+export function hear(list, part) {
   if (!list) { if (demo) { demo.s.stop(); demo.s.disconnect(); quit(demo.fx); demo.out.disconnect(); demo = null; } return; }
   if (demo) { demo.fx.port.postMessage({ chains: list }); return; }
   const s = ctx.createBufferSource(), buf = ctx.createBuffer(1, RIFF * ctx.sampleRate, ctx.sampleRate), out = ctx.createGain(), fx = new AudioWorkletNode(ctx, 'pedaleira', { numberOfOutputs: 2, outputChannelCount: [1, 1], processorOptions: { chains: list } });
-  buf.getChannelData(0).set(riff(ctx.sampleRate)); s.buffer = buf; s.loop = true; out.gain.value = 1.3;
+  buf.getChannelData(0).set(riff(ctx.sampleRate, part)); s.buffer = buf; s.loop = true; out.gain.value = 1.3;
   s.connect(fx); fx.connect(out, 0); out.connect(ctx.destination); fx.port.postMessage({ held: true, bend: 0 });
   s.start(); demo = { s, fx, out };
 }

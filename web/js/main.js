@@ -1202,7 +1202,7 @@ const waiting = [];                                          // quem espera a ve
 async function openOwn(song) {
   const got = block?.source(song.id), f = got ?? await studio.open(song.id);
   if (!f) throw new Error('sumiu');
-  rack.use();                                               // uma conquista de agora há pouco pode ter trazido um pedal
+  rack.use(studio.partOf(song));                                               // uma conquista de agora há pouco pode ter trazido um pedal
   await snd.loadFile(f.audio, cat.lead_ms, got || singing ? null : f.lifts?.[studio.partOf(song)]);
   return [f.chart];
 }
@@ -1236,9 +1236,9 @@ function tabPicker(select, now, change) {
     f.focus();
   };
 }
-// Apaga os recordes de uma música; com now, só os das versões do instrumento de agora que não existem mais: nem as notas de agora, nem as de antes
+// Apaga os recordes de uma música; com now, só os das versões do instrumento de agora que não existem mais: nem as notas de agora, nem as de antes, nem as do outro gerador
 const forget = (id, now) => {
-  const keep = now && [now, ...now.back && now.wasRev !== undefined ? [{ ...now, rev: now.wasRev }] : []].map(s => `${mapOf(s)}/`);
+  const keep = now && [now, ...now.back && now.wasRev !== undefined ? [{ ...now, rev: now.wasRev }] : [], ...now.twin ? [{ ...now, rev: now.twinRev }] : []].map(s => `${mapOf(s)}/`);
   for (const k of Object.keys(opt.best)) if ((k.startsWith(`${id}/`) || k.startsWith(`${id}~`)) && !(now && (k.endsWith('/voz') || keep.some(m => k.startsWith(m)) || (/^[^/.]*(\.\w+)?/.exec(k)[1] ?? '') !== other(now)))) delete opt.best[k];
   store();
 };
@@ -1300,7 +1300,8 @@ function drawStudio() {
     const bar = node('div', '', 'botoes');
     const edit = act('Editar notas', `Editar as notas de ${s.title}`, () => openEditor(s), working);
     edit.id = `editar-${s.id}`;
-    bar.append(edit, act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
+    const other = redo.other(s);
+    bar.append(edit, ...other ? [act(other[0], `${other[0]}: ${s.title}`, other[1], working)] : [], act('Tocar', `Tocar ${s.title}`, () => { $('#estudio').close(); sel = s; begin(); }, !s.notes[opt.diff]), act('↑', `Subir ${s.title}`, swap(-1), !i), act('↓', `Descer ${s.title}`, swap(1), i === own.length - 1), kill);
     li.append(field('title', 'Nome'), field('artist', 'Artista'), field('genre', 'Gênero'), where, node('small', `${mmss(s.length_ms - cat.lead_ms)}, ${s.notes.some(n => n) ? `notas: ${s.notes.map((n, d) => `${cat.difficulties[d]} ${n}`).join(', ')}` : 'sem notas'}`), parts.row(s), redo.row(s), bar);
     return li;
   }));
@@ -1670,7 +1671,7 @@ try {
   vida = new Vida(await life, opt, store, cat);
   vida.setup($('#vida'), () => { drawBadge(); $('#apelido').value = vida.name; perfil.wear($('#rosto'), opt.pic); });
   setup();
-  rack = new Pedaleira(await stomps, opt, { store, snd, got: () => vida.prize.got, names: id => vida.prizes([id])[0], lifted: () => own.some(s => s.lifts?.length) });
+  rack = new Pedaleira(await stomps, opt, { store, snd, got: () => vida.prize.got, names: id => vida.prizes([id])[0], lifted: () => own.some(s => s.lifts?.length), parts: PARTS });
   rack.setup($('#pedaleira')); vida.pedals = ids => rack.won(ids);
   $('#abrir-pedaleira').onclick = () => { $('#opcoes').close(); rack.open(); };
   setupTreino(await drills);

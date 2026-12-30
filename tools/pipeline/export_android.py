@@ -55,7 +55,7 @@ def main(out):
     thumb = Image.open(WEB / "assets/polegar.webp").convert("RGBa").rotate(-90, expand=True).resize((165, 84), Image.Resampling.LANCZOS).convert("RGBA")
     tx, ty = [v // 2 for v in hd["pos"]["VIOLA"][:2]]
     atlas.paste(thumb, (tx + 2, ty + 2))
-    atlas.save(a / "atlas.webp", quality=82, alpha_quality=88, method=6)
+    atlas.save(a / "atlas.webp", quality=80, alpha_quality=88, method=6)
     pos = {n: [v // 2 for v in r] for n, r in hd["pos"].items()} | {"THUMB": [tx + 2, ty + 2, *thumb.size]}
     (a / "atlas.json").write_text(json.dumps({"w": hd["w"] // 2, "h": hd["h"] // 2, "ids": hd["ids"], "pos": pos}, separators=(",", ":")))
     hud(a)
@@ -63,7 +63,7 @@ def main(out):
     faces = Image.open(WEB / "assets/retratos.webp").convert("RGBA")
     faces.resize((faces.width * 3 // 4, faces.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "retratos.webp", quality=74, alpha_quality=60, method=6)
     stomps = Image.open(WEB / "assets/pedais.webp").convert("RGBA")
-    stomps.resize((stomps.width * 3 // 4, stomps.height * 3 // 4), Image.Resampling.LANCZOS).save(a / "pedais.webp", quality=76, alpha_quality=70, method=6)
+    stomps.resize((stomps.width // 2, stomps.height // 2), Image.Resampling.LANCZOS).save(a / "pedais.webp", quality=58, alpha_quality=70, method=6)
     Image.open(WEB / "assets/luas.webp").resize((768, 192), Image.Resampling.LANCZOS).save(a / "luas.webp", quality=80, alpha_quality=80, method=6)
     Image.open(WEB / "assets/bateria.webp").resize((960, 768), Image.Resampling.LANCZOS).save(a / "bateria.webp", quality=80, alpha_quality=80, method=6)
     art = Image.open(WEB / "assets/opcoes.webp")
@@ -86,7 +86,7 @@ def main(out):
     for f in ("rtc.js", "filters.js", "share.js"):
         shutil.copy(WEB / "js" / f, a / "voz")
     shutil.copytree(ROOT / "android/ouvido", a / "ouvido", dirs_exist_ok=True)   # página que separa os instrumentos; as redes, de 6 MB cada, o aplicativo baixa quando precisa (Nets.java)
-    for f in ("band", "band-worker", "lift", "separa", "ear", "cifra", "riff", "ear-fit", "moves", "moves-fit", "transcribe", "harmony"):
+    for f in ("band", "band-worker", "lift", "separa", "ear", "cifra", "cura", "riff", "ear-fit", "moves", "moves-fit", "transcribe", "harmony"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "ouvido")
     for f in ("motor.wasm", "rapido.wasm", "redes.json"):
         shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")

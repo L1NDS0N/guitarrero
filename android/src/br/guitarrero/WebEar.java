@@ -172,10 +172,9 @@ final class WebEar {
     private boolean begin(int samples, float gain, String[] names) {
         ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
         ((ActivityManager) act.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
-        boolean small = m.totalMem < 3_000_000_000L;
-        Motor x = null;
+        Motor x = null;                                     // dois trechos por vez deixam menos núcleo esperando, e pedem 54 MB a mais
         try {
-            x = new Motor(samples, gain, names.length, small ? 1 : 2, new Motor.Out() {
+            x = new Motor(samples, gain, names.length, m.totalMem < 5_000_000_000L ? 1 : 2, new Motor.Out() {
                 @Override public void ease() { android.os.Process.setThreadPriority(4); }      // abaixo da tela, mas fora do segundo plano, que só tem os núcleos fracos
                 @Override public boolean busy() { return desk.playing(); }
                 @Override public void piece(int i, byte[] whole, byte[] thin) throws InterruptedException {
@@ -195,7 +194,7 @@ final class WebEar {
                 try (java.io.DataInputStream in = new java.io.DataInputStream(Nets.open(nets, names[i], b.length, o.getString("sha")))) { in.readFully(b); }
                 if (!x.net(i, b)) throw new IOException("a rede " + names[i] + " não abriu");
             }
-            cores = Math.max(1, Math.min(small ? 4 : 8, Runtime.getRuntime().availableProcessors()));
+            cores = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
             motor = x;
             return true;
         } catch (IOException | JSONException | OutOfMemoryError e) { Log.w(TAG, "ouvido, motor: " + e); if (x != null) x.stop(); return false; }

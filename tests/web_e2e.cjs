@@ -47,7 +47,7 @@ function data() {                                           // notas válidas e 
   for (const f of ['tinta.c', 'estilos.c']) ink.update(fs.readFileSync(path.join(ROOT, 'shared/oficina', f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/oficina/tinta.sum'), 'utf8').trim(), ink.digest('hex'), 'motor da Oficina velho: rode tools/build_oficina.sh');
   const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
-  for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), ...ls('web/assets/gritos'), 'web/assets/taca.mp3', 'web/assets/taca-alma.mp3', 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), ...ls('web/assets/gritos'), 'web/assets/taca.mp3', 'web/assets/azul.mp3', 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/ps1.sum'), 'utf8').trim(), pak.digest('hex'), 'molde do disco de PS1 velho: rode tools/build_molde.sh');
   const hud = JSON.parse(fs.readFileSync(path.join(WEB, 'assets/hud.json'))), z = hud.marks.Z, trunk = hud.at.Z_BODY[0] + hud.pos.Z_BODY[2] / 2;
   assert(hud.pos.DALE && !hud.pos.USE, 'a plaquinha da garrafa cheia diz DALE');
@@ -2985,8 +2985,8 @@ const cases = {
     await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa');
     await p.waitForFunction(() => shots.every(s => !s.on), null, { timeout: 700 });
     const said = await p.evaluate(async () => { const snd = await import('/js/sound.js'); shots.length = 0; snd.star(); snd.over(); snd.star(true); for (const k of [1, 2, 4]) snd.howl(k); return shots.map(s => [s.of, Math.round(s.in * 10) / 10]); });
-    assert.deepStrictEqual(said, [['azul', 0], ['gameover', 0], ['taca', 1], ['roxo', 0], ['uivo', 0], ['taca-saci', 0], ['uivo', 0], ['taca-et', 0], ['uivo', 0], ['uivo', 0], ['taca-lobisomem', 0]], 'cada fogo com a sua voz, e a gravada 1 s depois da pancada');
-    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala; uma voz para cada fogo, e a gravada no fim de jogo'];
+    assert.deepStrictEqual(said, [['azul', 0], ['gameover', 0], ['taca', 1], ['roxo', 0], ['taca-saci', 0], ['taca-et', 0], ['uivo', 0], ['uivo', 0], ['taca-lobisomem', 0]], 'cada fogo com a sua voz, e a gravada 1 s depois da pancada');
+    return [p, 'dois gritos juntos e inteiros, corda só com 30 seguidas, pausa cala; uma voz para cada fogo, uivo só no roxo, e a gravada no fim de jogo'];
   },
   async 'editor de notas'() {                               // música em branco, editada só com o dedo a 640x360, testada, salva, tocada e no disco de PS1
     const p = await open('?auto', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), ed = '#editor';

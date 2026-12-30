@@ -20,7 +20,7 @@ from PIL import Image
 BTN = dict(x=0, square=1, select=2, start=3, up=4, down=5, left=6, right=7, circle=8, triangle=9,
            l1=10, r1=11, l2=12, r2=13)
 
-BOOT = 38                                         # quadros antes do 0: os sons ficaram maiores (#187), e o menu abre este tanto depois do que os roteiros esperam
+BOOT = 43                                         # quadros antes do 0: os sons ficaram maiores (#187), e o menu abre este tanto depois do que os roteiros esperam
 
 
 class Var(C.Structure):

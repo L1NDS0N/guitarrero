@@ -137,9 +137,9 @@ final class Game implements Rules.Events {
     private final List<float[]> sticks = new ArrayList<>(); // manches: qual, x e y, na ordem em que chegaram
     private boolean sticky;                                 // o controle em uso tem manche (Moons)
     private int moonTold;                                   // de que luas já disse, nesta música, como se faz
-    private static final float[][][] HOWL = {{}, {{1.12f, 0.22f}}, {{1, 0.32f}}, {}, {{0.8f, 0.34f}, {1.06f, 0.2f}}};      // o lobo uiva quando o fogo pega: longe no laranja, perto no verde e, no roxo, dois, um mais grosso
-    private static final String[] SPEECH = {"", "taca-saci", "taca-et", "", "taca-lobisomem"};      // e, por cima dele, o "taca o pau" na voz daquele fogo
-    private static final float[] LOUDER = {0, 0.6f, 0.75f, 0, 0.9f};
+    private static final float[][][] HOWL = {{}, {}, {}, {}, {{0.8f, 0.34f}, {1.06f, 0.2f}}};      // o lobo só uiva no fogo roxo (decisão do dono): dois, um mais grosso
+    private static final String[] SPEECH = {"", "taca-saci", "taca-et", "", "taca-lobisomem"};      // o "taca o pau" na voz e com o barulho daquele fogo (tools/gritos.py)
+    private static final float[] LOUDER = {0, 0.75f, 0.85f, 0, 0.9f};
     private double taught = -1e9;                           // quando ensinou outro gesto, que o aviso da lua não atropela
     private static final String[] HOW = {"Segure e arraste até o anel!", "Segure uma e bata na outra!", "Solte na barra e segure a outra!"};      // slide, hammer-on e pull-off: como se faz, uma vez por visita
     private final boolean[] howTold = new boolean[3];

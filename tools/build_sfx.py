@@ -17,7 +17,7 @@ from common import ROOT, find_audio
 SR = 22050
 VOICES = ["lobisomem", "saci", "papagaio", "alma", "et", "boitata", "radio"]
 CRIES = [c + v for c in ("miss", "miss2", "miss3") for v in ("", *("-" + v for v in VOICES))]
-NAMES = ["ambience", "starpower", "gameover", "taca", "taca-alma", "snap", "wrong"] + CRIES
+NAMES = ["ambience", "starpower", "gameover", "taca", "azul", "snap", "wrong"] + CRIES
 LOW, LONG = SR // 2, 1.3                                     # os com filtro: quase nada deles passa de 5 kHz, e o jogo solta cada um antes de 1,3 s
 FILT = np.array([(0, 0), (60, 0), (115, -52), (98, -55), (122, -60)])
 
@@ -135,7 +135,7 @@ def main(outdir):
     base += -base % 64
     for name in NAMES:
         src = find_audio(ROOT / "assets/sfx", name)
-        if not src and (name in CRIES or name.startswith("taca")):
+        if not src and (name in CRIES or name in ("taca", "azul")):
             src = ROOT / "web/assets" / ("gritos" if name in CRIES else "") / f"{name}.mp3"
         hz = LOW if name in CRIES and "-" in name else SR
         if src:

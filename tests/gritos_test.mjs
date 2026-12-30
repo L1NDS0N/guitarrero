@@ -27,9 +27,9 @@ export function check() {
   // Todos no volume de sempre, e nenhum vazio
   const base = [...seen].map(s => { const x = read(`gritos/${s}`); return [s, loud(x, 0.05, 1), x.length / HZ]; });
   for (const [s, v, len] of base) assert(Math.abs(v + 27.4) < 2.5 && len > 1 && len < 2, `${s}: ${v.toFixed(1)} dB, ${len.toFixed(2)} s`);
-  // Os fogos da garrafa: o vidro abre, e a fala e o uivo começam juntos. Tirando a fala, o que sobra embaixo dela é o uivo: ouve-se, e não a cobre
+  // O fogo roxo da garrafa: o vidro abre, e a fala e o uivo começam juntos. Tirando a fala, o que sobra embaixo dela é o uivo: ouve-se, e não a cobre
   let from, end;
-  for (const [fire, who] of [['azul', 'alma'], ['roxo', 'lobisomem']]) {
+  for (const [fire, who] of [['roxo', 'lobisomem']]) {
     const x = read(fire), say = read(`taca-${who}`), [near, like] = find(x, say);
     let at = 0, gain = 0, best = 0;
     for (let k = Math.round((near - 0.02) * HZ); k < (near + 0.02) * HZ; k++) { let ab = 0, bb = 0; for (let i = 0; i < say.length; i++) { ab += x[k + i] * say[i]; bb += say[i] ** 2; } if (ab ** 2 / bb > best) { best = ab ** 2 / bb; at = k; gain = ab / bb; } }
@@ -40,6 +40,14 @@ export function check() {
     for (let t = 0.1; t < 0.94; t += 0.2) { const v = loud(voice, t, t + 0.3), h = loud(left, t, t + 0.3); assert(h > -34 && v - h > 3, `aos ${t.toFixed(1)} s da fala: voz ${v.toFixed(0)} dB, uivo ${h.toFixed(0)} dB`); }
     for (let t = 0; t < end + 2; t += 0.02) assert(loud(x, t, t + 0.06) > -36, `buraco em ${t.toFixed(2)} s: ${loud(x, t, t + 0.06).toFixed(0)} dB`);
   }
+  // Os outros: a fala começa logo, o barulho daquele fogo a acompanha sem cobri-la, e segue depois dela
+  const said = read('taca');
+  for (const [f, soon, late] of [['taca-saci', 0.25, 0.45], ['taca-et', 0.15, 0.4], ['azul', 0.05, 0.3]]) {
+    const x = read(f), [at, like] = find(x, said), talk = loud(x, at, at + 1.1), rest = loud(x, at + 1.5, at + 2.2);
+    assert(like > 0.5 && at >= soon && at <= late, `${f}: a fala começa em ${at.toFixed(2)} s, parecida em ${like.toFixed(2)}`);
+    assert(talk - rest > 3 && talk - rest < 12, `${f}: fala ${talk.toFixed(0)} dB, barulho depois dela ${rest.toFixed(0)} dB`);
+  }
+  assert(sharp(read('azul'), 0, 0.05) > 0.5, 'no azul, o vidro abre');
   return { n: seen.size, at: from, end };
 }
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { const { n, at, end } = check(); console.log(`  ok   gritos: ${n} sons no mesmo volume, sem repetir; nos fogos da garrafa, vidro, e a voz de cada um junto com o uivo de ${at.toFixed(2)} a ${end.toFixed(2)} s`); }
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { const { n, at, end } = check(); console.log(`  ok   gritos: ${n} sons no mesmo volume, sem repetir; cada fogo com a sua voz e o seu barulho; no roxo, vidro, e a fala com o uivo de ${at.toFixed(2)} a ${end.toFixed(2)} s`); }

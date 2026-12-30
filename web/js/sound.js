@@ -79,9 +79,9 @@ export function miss() {
 /** Corda arrebentando, junto do desenho (strings.js). */
 export function snap() { err('snap', 1, 0.7); }
 
-// Luas do toque (moons.js; sons de tools/moon_sfx.py). O lobo uiva quando o fogo pega: longe no laranja, perto no verde e, no roxo, dois, um mais grosso.
-// Por cima dele, o "taca o pau" na voz daquele fogo: o saci no laranja, o ET no verde e o lobisomem no roxo.
-const HOWL = [[], [['uivo', 1.12, 0.22], ['taca-saci', 1, 0.6]], [['uivo', 1, 0.32], ['taca-et', 1, 0.75]], [], [['uivo', 0.8, 0.34], ['uivo', 1.06, 0.2], ['taca-lobisomem', 1, 0.9]]];
+// Luas do toque (moons.js; sons de tools/moon_sfx.py). Quando o fogo pega, o "taca o pau" sai na voz e com o barulho dele (tools/gritos.py): saci no laranja, ET no verde e, no roxo, o lobisomem.
+// O lobo só uiva no roxo (decisão do dono): dois, um mais grosso.
+const HOWL = [[], [['taca-saci', 1, 0.75]], [['taca-et', 1, 0.85]], [], [['uivo', 0.8, 0.34], ['uivo', 1.06, 0.2], ['taca-lobisomem', 1, 0.9]]];
 export function howl(fire) { for (const h of HOWL[fire]) err(...h); }
 // A alavanca da guitarra: 1, o tom desce com a lua na mão; 2, volta quando o giro termina; 3, a lua escapou, e ela se cala. semis: do mi até o acorde da hora.
 let bar = null;

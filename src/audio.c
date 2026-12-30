@@ -149,7 +149,7 @@ typedef struct { uint32_t off, size, rate, pad; } SfxEntry;
 
 static uint32_t sfx_addr[SFX_COUNT];
 static uint16_t sfx_pitch[SFX_COUNT];
-static int      off_timer[5], miss_voice, miss_gap, star_t;
+static int      off_timer[5], miss_voice, miss_gap;
 
 #define V_MISS 0             // vozes 0..3, revezadas
 #define V_BOO  4
@@ -243,7 +243,6 @@ void sfx_boo(void) {
 }
 
 void sfx_play(int id) {
-	if (id == SFX_STARPOWER) star_t = 0;
 	voice(id == SFX_STARPOWER ? V_SP : V_OVER, id, sfx_pitch[id], 0x3a00, 0x3a00);
 }
 
@@ -253,22 +252,7 @@ void sfx_go(int on) {
 }
 
 void sfx_star(void) {
-	sfx_play(SFX_STARPOWER);
-	star_t = 1;
-}
-
-/* Fogo azul: o estalo do vidro sai inteiro, a fala entra, e o uivo fica baixo até ela acabar. Os tempos são os de tools/gritos.py, em quadros. */
-#define SAY_AT   8
-#define SAY_END  81
-#define RISE     21
-static void star_update(void) {
-	if (!star_t) return;
-	int was = star_t, vol = 0x3a00;
-	star_t += frame_dt;
-	if (was < SAY_AT && star_t >= SAY_AT) voice(V_GO, SFX_ALMA, sfx_pitch[SFX_ALMA], 0x3a00, 0x3a00);
-	if (star_t >= SAY_AT) vol = star_t < SAY_END ? 0x1a00 : 0x1a00 + 0x2000 * (star_t - SAY_END) / RISE;
-	if (vol >= 0x3a00 && star_t >= SAY_END) { vol = 0x3a00; star_t = 0; }
-	SPU_CH_VOL_L(V_SP) = SPU_CH_VOL_R(V_SP) = vol;
+	voice(V_SP, SFX_BLUE, sfx_pitch[SFX_BLUE], 0x3a00, 0x3a00);
 }
 
 void sfx_ambience(int on) {
@@ -290,7 +274,6 @@ void sfx_update(void) {
 		SPU_REVERB_VOL_L = SPU_REVERB_VOL_R = wide_vol;
 		if (!wide_vol) SpuSetCommonCDReverb(0);
 	}
-	star_update();
 	miss_gap -= frame_dt;
 	for (int i = 0; i < 4; i++)
 		if (off_timer[i] > 0 && (off_timer[i] -= frame_dt) <= 0)

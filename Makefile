@@ -7,7 +7,7 @@ B := build
 PY := python3
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 ART := $(wildcard tools/generate_assets.py tools/ps1_hud.py tools/hud_art.py tools/wood.py tools/animals.py tools/sculpt.py tools/tim.py tools/common.py assets/raw/*) $(shell find assets/faces -type f)
-SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx web/assets/gritos -type f) web/assets/taca.mp3 web/assets/taca-alma.mp3
+SND := $(wildcard tools/build_sfx.py tools/common.py) $(shell find assets/sfx web/assets/gritos -type f) web/assets/taca.mp3 web/assets/azul.mp3
 
 .PHONY: all setup assets build disc discs disc-auto import missing web web-serve test-web server server-url test-server test-online apk apk-songs test-android test-cena test-e2e clean
 all: disc

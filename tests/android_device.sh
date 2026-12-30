@@ -217,7 +217,7 @@ caiu 'sair e voltar'
 # Tela "Configurar controle", só para a foto. Opções é a sétima tábua (Game.optionsLine)
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = v > 800 ? 800 : v; k = (v - 640) / 160; print 53 + 12 * k - v / 2, 346 + 94 * k - v / 2 }')      # as medidas de OptionsScreen
-tabua 6; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 88; sleep 2; foto controle
+tabua 6; sleep 2; foto opcoes; canto "$assunto" 276; sleep 1; canto "$ajuste" 131; sleep 2; foto controle
 caiu 'configurar controle'
 
 # Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página, a permissão, o leitor e a partida são os de verdade

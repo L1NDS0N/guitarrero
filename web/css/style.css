@@ -666,9 +666,11 @@ summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px s
 /* Frases: ao lado do botão dos memes; no celular em pé, embaixo dele. A lista abre longe da esteira e dos botões de tocar */
 #frases { position: fixed; top: calc(50dvh - var(--u) * 84); right: calc(var(--u) * 110 + 66px + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 6px; font-size: .85rem; opacity: .85; touch-action: none; }
 body[data-pinos] #frases { right: calc(var(--u) * 150 + 66px + env(safe-area-inset-right)); }
+@media (min-aspect-ratio: 1/1) { body[data-botoes] #frases { top: calc(50dvh - var(--u) * 35); right: calc(var(--u) * 167 - 28px + env(safe-area-inset-right)); } }      /* embaixo do dos memes, na coluna que os botões de tocar deixam livre (KEEP, em arrange.js) */
 #frases-lista:not([hidden]) { position: fixed; z-index: 1; top: calc(50dvh - var(--u) * 108); right: calc(4px + env(safe-area-inset-right)); width: calc(var(--u) * 100 + 58px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } #frases-lista button { min-height: 36px; padding: 0 2px; font-size: .85rem; white-space: nowrap; touch-action: none; }
+@media (min-aspect-ratio: 1/1) { body[data-botoes] #frases-lista { width: calc(var(--u) * 167 - 38px); } body[data-botoes] #frases-lista button { padding: 0; font-size: .75rem; } }      /* à direita do botão que a abre */
 #balao:not([hidden]) { position: fixed; z-index: 2; top: calc(50dvh - var(--u) * 52); left: max(calc(var(--u) * 112), env(safe-area-inset-left)); max-width: min(calc(var(--u) * 160), 60vw); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 2px solid #2a1510; border-radius: 3px 14px 14px 14px; background: #f7e7bd; color: #2a1510; overflow-wrap: anywhere; pointer-events: none; }
-body[data-pinos] #balao { top: auto; bottom: calc(50dvh + var(--u) * 6); left: calc(var(--u) * 70 + env(safe-area-inset-left)); }      /* esteira larga: acima do placar dos outros */
+body:is([data-pinos], [data-botoes]) #balao { top: auto; bottom: calc(50dvh + var(--u) * 6); left: calc(var(--u) * 70 + env(safe-area-inset-left)); }      /* esteira larga: acima do placar dos outros */
 body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area-inset-top)); left: 50%; max-width: min(480px, 92vw); transform: translateX(-50%); } #balao .rosto { width: 34px; flex: none; }
 
 /* tocar com a mão */
@@ -786,6 +788,7 @@ body[data-tela="jogo"] #meme-toca { left: auto; translate: none; bottom: auto; t
 #meme-lista { position: fixed; z-index: 1; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 100 + env(safe-area-inset-right)); width: calc(var(--u) * 132); display: grid; gap: 3px; }
 #meme-lista button { min-height: 36px; padding: 2px 6px; font-size: .8rem; line-height: 1.05; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; touch-action: none; }
 #meme-lista p { margin: 0; padding: 4px 6px; font-size: .8rem; line-height: 1.1; color: var(--cal); background: rgba(20, 8, 6, .8); }
+@media (min-aspect-ratio: 1/1) { body[data-botoes] #meme { right: calc(var(--u) * 167 - 28px + env(safe-area-inset-right)); } }
 body[data-pinos] #meme { right: calc(var(--u) * 150 + env(safe-area-inset-right)); }      /* a esteira larga sobe a plaquinha da garrafa para ali */
 body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 @media (max-aspect-ratio: 1/1) {                               /* em pé, sobra lugar em cima do palco */
@@ -848,6 +851,13 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 .chave small { display: block; font-size: .8rem; }
 .chave b { font-weight: 400; min-width: 84px; padding: 4px 8px; text-align: center; background: rgba(42, 21, 16, .2); }
 .chave[aria-checked="true"] b { background: var(--lacre); color: var(--cal); }
+/* o arranjo dos botões da tela (arrange.js): um papel no alto, e o resto da tela livre para arrastar */
+#arranjo { position: fixed; left: 50%; translate: -50%; top: calc(50dvh - var(--u) * 178); width: calc(var(--u) * 460); height: calc(var(--u) * 97); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 4); padding: 0 calc(var(--u) * 8); border-width: calc(var(--u) * 6) calc(var(--u) * 5); border-image-width: calc(var(--u) * 6) calc(var(--u) * 5); font-size: calc(var(--u) * 14); line-height: 1.15; box-shadow: calc(var(--u) * 4) calc(var(--u) * 5) 0 rgba(0, 0, 0, .5); }
+#arranjo .fila { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 6); }
+#arranjo p { margin: 0; } #arranjo p > * { display: block; } #arranjo p b { font-weight: 400; font-size: calc(var(--u) * 16); color: var(--urucum); }
+#arranjo .opcoes { flex: 1; flex-wrap: nowrap; margin: 0; }
+#arranjo button { min-height: calc(var(--u) * 36); padding: 0 calc(var(--u) * 8); font-size: calc(var(--u) * 14.5); white-space: nowrap; touch-action: none; }
+#arranjo .opcoes button, #arranjo .principal { min-height: calc(var(--u) * 42); }
 /* a lição: a frase no alto, por cima do escuro, e um botão de cada lado */
 #aula .papel { position: fixed; left: calc(50% + var(--u) * 14); translate: -50%; top: calc(50dvh - var(--u) * 178); width: min(var(--u) * 480, 100vw - var(--u) * 232); padding: 0 calc(var(--u) * 6); border-width: calc(var(--u) * 10) calc(var(--u) * 7); border-image-width: calc(var(--u) * 10) calc(var(--u) * 7); box-shadow: calc(var(--u) * 4) calc(var(--u) * 5) 0 rgba(0, 0, 0, .5); }
 #aula p { margin: 0; }

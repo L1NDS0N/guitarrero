@@ -66,9 +66,9 @@ export function curtain(c, s, w) {
   c.drawImage(drape, 0, 0, w, H - 28);
   c.restore();
 }
-let wide = false;
+let wide = false, round = false;                               // round: botões redondos nos cantos de baixo
 /** Tocando nos pinos, deitado, a esteira vai de beira a beira e passa na frente das cortinas. */
-export const setWide = on => { wide = on; };
+export const setWide = (on, pads = false) => { wide = on; round = pads; };
 /** k: quanto a esteira larga já está na frente delas; 1 com as cortinas abertas. */
 function curtains(c, w, k) {
   const x0 = -side(), x1 = W + side(), y = (1 - k) * 280;
@@ -286,7 +286,7 @@ export function drawMate(c, p, mate, x, y, w) {
 export function drawNames(c, duo, tags, fall) {
   const up = -(1 - soft(fall)) * 260, w = 74, h = w * 22 / 76;
   tags.forEach(([at, top], k) => {
-    const x = Math.min(at, W + side() - 162 - w / 2), l = x - w / 2, y = Math.max(k ? 65 : 61, top - h - 2) + up;      // à direita fica o botão de memes
+    const x = Math.min(Math.max(at, round ? 164 + w / 2 - side() : -1e9), W + side() - 162 - w / 2), l = x - w / 2, y = Math.max(k ? 65 : 61, top - h - 2) + up;      // à direita fica o botão de memes
     for (const q of [0.14, 0.86]) rope(c, l + w * q, 28, l + w * q, y + 3);
     bit(c, 'SCORE', l, y, w, h);
     painted(c, duo.who[k].name, x, y + w * 0.13, fitted(c, duo.who[k].name, 13, w * 0.86), '#ffecc4');
@@ -325,9 +325,9 @@ export const DALE_X = 36, DALE_Y = 392;                     // em pé, a plaquin
 export const ready = p => (p.mode === 'duelo' ? p.powers.length > 0 : p.sp >= SP_MIN && !p.spOn);
 /** O alto da placa da outra pessoa: em pé, embaixo da letra e dos recados. */
 export const mateY = few => tall() ? 275 : few ? 178 : 122;
-/** A placa da outra pessoa, na sala de duas: a esteira larga só deixa livre o alto. */
-export const mateAt = few => wide ? [60 - side(), 34] : [5 - side(), mateY(few)];
-/** few: a esteira larga toma os cantos de baixo, e as peças sobem, menores. fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
+/** A placa da outra pessoa, na sala de duas: a esteira larga e os botões só deixam livre o alto. */
+export const mateAt = few => wide || round ? [60 - side(), 34] : [5 - side(), mateY(few)];
+/** few: a esteira larga ou os botões redondos tomam os cantos de baixo, e as peças sobem, menores. fall: 0 as peças estão fora da tela, 1 no lugar; open: 0 cortina fechada, 1 aberta. */
 export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = false, few = false) {
   const x0 = -side(), x1 = W + side(), up = -(1 - soft(fall)) * 260, low = few ? up : (1 - soft(fall)) * 130, w = openWidth();
   const pull = w + (Math.min(w + 46, W * 0.16) - w) * soft(props.drape) * +(p.rock < 333 || props.drape > 0.02);
@@ -347,7 +347,7 @@ export function drawStage(c, p, now, len, mate, bar, { fall, open }, still = fal
       drawZe(c, p, x1 - 140, 17.5 + up, ZE, now);
       if (use) { plate(c, x1 - 107, 176 + up, 54, now, still); bit(c, 'DALE', x1 - 107, 176 + up, 54, 20); }
     }
-    if (mate?.crowd) drawCrowd(c, p, mate, x0 + 5, mateY(few) + up, 100);
+    if (mate?.crowd) drawCrowd(c, p, mate, x0 + (round ? 60 : 5), (round ? 34 : mateY(few)) + up, 100);
     else if (mate) {
       const v = mate.rival?.on && mate.rival, at = mateAt(few), [x, y] = v ? v.plate(...at) : at;
       if (v?.spot) for (const k of [16, 84]) rope(c, x + k, 28, x + k, y + 4 + up);      // ao lado, a placa pende da verga

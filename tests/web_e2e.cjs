@@ -205,7 +205,7 @@ const cases = {
   async 'três trilhas'() {                                  // quem chega começa em 4, no Médio; quem já escolheu fica com a escolha; a música inteira sai certa
     const a = await open('', { kept: { intro: true, tips: Object.keys(HELLO.tips) } }), b = await open('');
     assert.deepStrictEqual(await a.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); return [o.lanes, o.diff]; }), [4, 1]); assert.strictEqual(await b.evaluate(() => JSON.parse(localStorage.guitarrero).lanes), 5);
-    await a.evaluate(() => document.querySelector('#tocar').offsetParent ?? document.querySelector('#menu .linha').click());
+    await a.evaluate(() => document.querySelector('#tocar').offsetParent ?? document.querySelector('#itens .linha').click());
     await a.waitForFunction(() => document.querySelector('#op-lanes').offsetParent); assert.match(await a.textContent('#op-lanes'), /4 cordas/);
     for (const n of [5, 6, 2, 3]) { await a.click('#op-lanes'); assert.match(await a.textContent('#op-lanes'), new RegExp(`${n} cordas`)); }
     const p = await open('?auto'); await begin(p, 'Coco do Lobisomem', 'Expert', 3); await at(p, 16000); await shot(p, '3-trilhas');
@@ -1381,14 +1381,14 @@ const cases = {
     assert.deepStrictEqual(await seen(['#rosto', '#apelido', '#criar', '#codigo', '#entrar button']), [], 'fora da tela sem rolar');
     await b.focus('#rosto'); await b.keyboard.press('Enter');
     const face = () => b.evaluate(() => document.activeElement.dataset.rosto ?? document.activeElement.id);
-    await b.focus('[data-rosto=guitarrista]'); await b.keyboard.press('ArrowRight'); assert.strictEqual(await face(), 'baixista');
+    await b.focus('#rostos [data-rosto=guitarrista]'); await b.keyboard.press('ArrowRight'); assert.strictEqual(await face(), 'baixista');
     await b.keyboard.press('ArrowDown'); assert(!['baixista', 'zabumbeira', 'fechar-galeria'].includes(await face()), await face());
     await b.evaluate(() => { window.held = 0; navigator.getGamepads = () => [{ index: 0, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!(window.held >> i & 1), value: window.held >> i & 1 })) }]; });
     const press = async i => { for (const v of [1 << i, 0]) { await b.evaluate(v => { window.held = v; }, v); await b.waitForTimeout(120); } };       // o mesmo, no controle
     await b.focus('[data-rosto=lobisomem]'); await press(13); await press(12); await press(15); assert.strictEqual(await face(), 'mula');
     await press(0); assert.strictEqual(await b.locator('[data-rosto=mula]').getAttribute('aria-pressed'), 'true');
     await shot(b, 'rostos-celular');
-    assert.deepStrictEqual(await seen(['#galeria-titulo', '[data-rosto=radio]', '#fechar-galeria']), [], 'galeria fora da tela');
+    assert.deepStrictEqual(await seen(['#galeria-titulo', '#rostos [data-rosto=radio]', '#fechar-galeria']), [], 'galeria fora da tela');
     await press(1); await b.waitForFunction(() => document.querySelector('#online').open && document.activeElement.id === 'rosto');
     await b.fill('#apelido', 'Guitarrista Arretado'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click();
     await b.waitForFunction(() => guitarrero.screen === 'sala');
@@ -1767,7 +1767,7 @@ const cases = {
     assert.match(await q.textContent('.folheto'), /Do seu jeito/); await shot(q, 'intro-dica');
     await q.tap('.folheto button'); await q.tap('#fechar-opcoes'); await q.tap('.abrir-opcoes');
     assert.strictEqual(await q.locator('.folheto').count(), 0, 'cada dica, uma vez');
-    await subject(q, 'aparelho'); await q.tap('#rever'); assert.strictEqual(await q.evaluate(() => guitarrero.intro.page), 'ola');
+    await subject(q, 'controle'); await q.tap('#rever'); assert.strictEqual(await q.evaluate(() => guitarrero.intro.page), 'ola');
     await q.tap('text=Vamos tocar'); await q.tap('text=Pular treino'); await q.tap('text=Tocar a da casa');
     await q.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 });
     assert.strictEqual(await q.evaluate(() => guitarrero.play.diff), 1);
@@ -1793,7 +1793,7 @@ const cases = {
     await p.waitForFunction(() => guitarrero.intro.lesson?.at === 2, null, { timeout: 40000 }); await shot(p, 'intro-treino-em-pe');
     await p.waitForFunction(() => guitarrero.intro.page === 'musica', null, { timeout: 40000 }); await shot(p, 'intro-musica-em-pe');
     await p.evaluate(() => { window.halt = true; guitarrero.intro.skip(); });
-    await p.tap('.abrir-opcoes'); await p.tap('.folheto button'); await subject(p, 'aparelho'); await p.tap('#rever'); await p.tap('text=Vamos tocar');
+    await p.tap('.abrir-opcoes'); await p.tap('.folheto button'); await subject(p, 'controle'); await p.tap('#rever'); await p.tap('text=Vamos tocar');
     await p.evaluate(() => { pad.buttons[6].pressed = true; });
     await p.waitForFunction(() => guitarrero.intro.lesson.mode === 'pad');
     assert.strictEqual(await p.locator('.licao li').count(), 2, 'no controle não há nota de arrastar'); assert.match(await p.textContent('.ordem'), /Aperte a cor/);

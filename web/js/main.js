@@ -242,7 +242,7 @@ function walk(dx, dy) {
     adjust(key, dx);
     if (id) $(`[data-id="${id}"]`)?.focus({ preventScroll: true });
   } else {                                                  // da barra para a direita: Tocar, os atalhos e, no alto, o rosto
-    const row = [list[Math.max(0, i)], $('#seguir'), ...document.querySelectorAll('#canto button'), $('#abrir-vida')].filter(e => e?.offsetParent), at = row.indexOf(now);
+    const row = [list[Math.max(0, i)], $('#seguir'), ...document.querySelectorAll('#canto button'), $('#abrir-vida')].filter(e => e?.getClientRects().length), at = row.indexOf(now);
     row[at < 0 ? 0 : Math.max(0, Math.min(row.length - 1, at + dx))].focus();
   }
 }

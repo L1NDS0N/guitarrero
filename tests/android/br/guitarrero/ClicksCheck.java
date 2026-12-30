@@ -18,7 +18,7 @@ final class ClicksCheck {
         JSONArray l = o.getJSONArray("script");
         for (int i = 0; i < l.length(); i++) {
             JSONArray r = l.getJSONArray(i);
-            c.on = r.getBoolean(3);
+            c.level = r.getInt(3);
             for (int k = 0; k < r.getJSONArray(1).length(); k++) c.say(r.getJSONArray(1).getString(k));
             String s = c.take(r.getDouble(0), r.getBoolean(2));
             must(s.equals(r.getString(4)), "roteiro " + i + ": " + s + " em vez de " + r.getString(4));
@@ -56,7 +56,8 @@ final class ClicksCheck {
         for (int i = 0; i < 200; i++) { if (i % 20 == 0) p.tap(100 + i, 300); p.step(16); }
         for (String s : p.snd.fx) must(!s.startsWith("nav-"), "som de menu na partida: " + s);
         p.g.toMenu(); for (int i = 0; i < 8; i++) p.step(16);
-        p.g.clicks.on = false;
+        for (int l : new int[]{3, 0, 1, 2}) { p.g.nextClicks(); must(p.g.clicks.level == l && prefs.get("clicks").equals("" + l), "volume dos sons do menu: " + p.g.clicks.level); }
+        p.g.clicks.level = 0;
         after("desligados", () -> p.g.key(Game.Key.DOWN), "");
     }
 }

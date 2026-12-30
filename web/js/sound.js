@@ -34,7 +34,7 @@ function shot(name, rate = 1, vol = 1, loop = false, delay = 0) {
 }
 export const play = shot;
 /** Um som de navegação (clicks.js), abaixo da prévia e da trilha. */
-export const nav = name => shot(`nav/${name}`, 1, 0.7);
+export const nav = (name, vol) => shot(`nav/${name}`, 1, vol);
 /** Para os testes: que som de navegação é este pedaço da memória. */
 export const navOf = buffer => FILES.find(f => fx[`nav/${f}`] === buffer);
 navOf.ready = () => FILES.every(f => fx[`nav/${f}`]);

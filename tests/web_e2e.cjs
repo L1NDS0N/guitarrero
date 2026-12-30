@@ -772,7 +772,7 @@ const cases = {
     return [p, 'música e artista sem acento, letras que pulam, teclado e voltar, em cinco telas'];
   },
   async 'sons do menu'() {                                  // #189: cada gesto toca o seu som, um só, com o dedo, o teclado e o mouse; na partida, nenhum; desligado, nada
-    const spy = q => q.addInitScript(() => { window.heard = []; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const n = window.guitarrero?.navOf?.(this.buffer); if (n) heard.push(n); return start.apply(this, a); }; });
+    const spy = q => q.addInitScript(() => { window.heard = []; window.loud = 0; const wire = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { if (to instanceof GainNode) this.gain4test = to; return wire.call(this, to, ...a); }; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { const n = window.guitarrero?.navOf?.(this.buffer); if (n) { heard.push(n); loud = this.gain4test.gain.value; } return start.apply(this, a); }; });
     const p = await open('?auto', { kept: { ...SEEN, sample: false }, before: spy }), names = [];
     await p.mouse.click(4, 4); await p.waitForFunction(() => guitarrero.navOf?.ready());
     const after = async (what, act, want) => {
@@ -780,6 +780,10 @@ const cases = {
       const got = await p.evaluate(() => heard.map(n => n.replace(/\d$/, ''))); assert.deepStrictEqual(got, want ? [want] : [], `${what}: ${got}`); names.push(want);
     };
     await after('a seta passa de um a outro', () => p.keyboard.press('ArrowDown'), 'passa');
+    await p.evaluate(() => { window.held = 0; navigator.getGamepads = () => [{ index: 0, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!(window.held >> i & 1), value: window.held >> i & 1 })) }]; });
+    const pad = async k => { await p.evaluate(k => { held = 1 << k; }, k); await p.waitForTimeout(90); await p.evaluate(() => { held = 0; }); };
+    await pad(13);
+    await after('o controle passa de um a outro', () => pad(13), 'passa');
     await after('abrir Opções', () => p.click('.abrir-opcoes'), 'abre');
     await after('trocar de assunto', () => p.click('#assunto-som'), 'muda');
     await after('desligar', () => p.click('[data-opt=cry]'), 'desliga');
@@ -794,13 +798,19 @@ const cases = {
     await after('Esc fecha', () => p.keyboard.press('Escape'), 'fecha');
     await after('voltar', () => p.click('#voltar-menu'), 'volta');
     await step(p, 'dificuldade');
+    await after('Esc desce um passo', () => p.keyboard.press('Escape'), 'volta'); await step(p, 'dificuldade');
     await after('a largada', () => p.click('#tocar'), 'largada');
     await p.waitForFunction(() => guitarrero.screen === 'jogo'); await p.evaluate(() => { heard.length = 0; });
     for (const k of ['ArrowDown', 'ArrowLeft', 'a', 's']) await p.keyboard.press(k);
     await p.waitForTimeout(1500); assert.deepStrictEqual(await p.evaluate(() => heard), [], 'som de menu na partida');
     await p.keyboard.press('Escape'); await p.waitForFunction(() => guitarrero.screen === 'pausa'); await p.waitForTimeout(150);
     await p.evaluate(() => [...document.querySelectorAll('[data-in=pausa] button')].find(b => /Sair/.test(b.textContent)).click()); await p.waitForFunction(() => guitarrero.screen !== 'pausa');
-    await p.evaluate(() => { document.querySelector('.abrir-opcoes').click(); }); await p.click('#assunto-som'); await p.click('[data-opt=clicks]');
+    await p.evaluate(() => { document.querySelector('.abrir-opcoes').click(); }); await p.click('#assunto-som');
+    for (const [name, vol] of [['Alto', 1], ['Desligado', null], ['Baixo', 0.28], ['Médio', 0.7], ['Alto', 1], ['Desligado', null]]) {       // cada nível já se ouve ao trocar
+      await after(`volume ${name}`, () => p.click('#op-cliques'), vol ? 'muda' : ''); assert.strictEqual(await p.textContent('#op-cliques b'), name);
+      if (vol) assert(Math.abs(await p.evaluate(() => loud) - vol) < 1e-3, `volume ${name}`);
+    }
+    await shot(p, 'sons-do-menu');
     await after('desligados', async () => { await p.click('#assunto-tela'); await p.waitForTimeout(100); await p.click('#fechar-opcoes'); }, '');
     return [p, `${new Set(names.filter(Boolean)).size} sons, um por gesto; na partida e desligados, nenhum`];
   },
@@ -2507,7 +2517,7 @@ const cases = {
     await p.tap('#fechar-opcoes'); await p.tap('#itens .abrir-opcoes'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowDown');
     const at = () => p.evaluate(() => document.activeElement.id || document.activeElement.dataset.opt);
     assert.strictEqual(await at(), 'assunto-tela', 'abre no assunto de antes'); for (const k of ['ArrowDown', 'ArrowRight']) await p.keyboard.press(k);
-    assert.strictEqual(await at(), 'op-tema'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'cry'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'clicks'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'buzz'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).buzz, false);
+    assert.strictEqual(await at(), 'op-tema'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'cry'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'op-cliques'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'buzz'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).buzz, false);
     await p.keyboard.press('ArrowRight'); assert.strictEqual(await at(), 'opcoes-mudar'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).buzz, true); await shot(p, 'opcoes-teclado');
     await p.keyboard.press('Escape'); assert.strictEqual(await at(), 'assunto-som'); await p.keyboard.press('Escape'); assert(!await p.locator('#opcoes').evaluate(e => e.open), 'Esc no assunto fecha');
     // Na pausa, o que só abre pelo menu some, e em Aparelho ficam só os Gráficos

@@ -281,6 +281,7 @@ final class Game implements Rules.Events {
         view = num("rival", Rival.COMPACT, Rival.OFF);
         yard.place = num("place", 0, Yard.PLACES.length - 1);
         snd.theme(theme = num("theme", 2, LOUD.length - 1));
+        clicks.level = num("clicks", 2, Clicks.LEVELS.length - 1);
         kitOn = num("kit", 1, 1) > 0;
     }
 
@@ -1371,7 +1372,7 @@ final class Game implements Rules.Events {
         if (screen == Screen.SONGS && heardIn == screen && resting != null && song != resting) clicks.say("passa");
         hadAsked = asked; hadWindows = windows; heardIn = screen; resting = screen == Screen.SONGS ? song : null; asked = windows = 0;
         String s = clicks.take(now, screen == Screen.TUNER || screen == Screen.WATCH || screen == Screen.SCENE || screen == Screen.EDITOR && snd.playing());
-        if (!s.isEmpty()) snd.fx("nav-" + s, 1, 0.7f);
+        if (!s.isEmpty()) snd.fx("nav-" + s, 1, clicks.volume());
     }
     private static final List<String> LEAVE = java.util.Arrays.asList("Voltar", "Fechar", "Cancelar", "Agora não", "Depois");
     private void press(Button b) { clicks.say(b.kind != null ? b.kind : LEAVE.contains(b.text) ? "volta" : "entra"); b.go.run(); }
@@ -1718,8 +1719,7 @@ final class Game implements Rules.Events {
         {"slide", "Slide", "No Difícil e no Expert: arraste o dedo até o botão vizinho, sem soltar."},
         {"tie", "Hammer-on e pull-off", "No Difícil e no Expert: segure a primeira e bata na segunda, ou solte só a primeira."},
         {"moon", "Luas", "A nota com lua pede uma volta em torno do botão, com o dedo, ou um giro do manche."},
-        {"sample", "Prévia da música", "Ao parar numa música da lista, ela começa a tocar. Desligada, só toca no botão."},
-        {"clicks", "Sons do menu", "Um toque de corda ao passar, abrir, voltar e trocar um ajuste. Na partida, nenhum."}};
+        {"sample", "Prévia da música", "Ao parar numa música da lista, ela começa a tocar. Desligada, só toca no botão."}};
     static final String[] LOUD = {"Desligada", "Baixa", "Média", "Alta"};       // a música do menu, igual a main.js
     static final String[] SHAKE = {"Desligado", "De leve", "Normal", "Com força"};       // Tilt.sense; cada toque passa para o próximo
     static final String[][] GRAPHICS = {{"Alto", "Tudo no máximo"}, {"Médio", "Quase igual, e pesa menos"}, {"Leve", "Para celular mais fraco"}, {"Mínimo", "O mais leve de todos"}};      // perfis gráficos, iguais aos da web
@@ -1732,7 +1732,7 @@ final class Game implements Rules.Events {
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
     boolean rooms() { return wan != null || wifi(); }
-    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : i == 23 ? sampleOn : clicks.on; }
+    boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? cam : i == 19 ? tricks : i == 20 ? slides : i == 21 ? tiesOn : i == 22 ? moonsOn : sampleOn; }
     private void opt(int i, boolean v) {
         if (i == 0) board.showBar = v;
         else if (i == 1) lyricsOn = v;
@@ -1757,8 +1757,7 @@ final class Game implements Rules.Events {
         else if (i == 20) slides = v;
         else if (i == 21) tiesOn = v;
         else if (i == 22) moonsOn = v;
-        else if (i == 23) sampleOn = v;
-        else clicks.on = v;
+        else sampleOn = v;
     }
     void go(Screen s) { screen = s; focus = -1; }
     void flip(int i) {
@@ -1777,6 +1776,7 @@ final class Game implements Rules.Events {
     void nextView() { view((view + 1) % Rival.NAMES.length); }
     int theme;                                              // o volume da música do menu, em LOUD
     void nextTheme() { set("theme", theme = (theme + 1) % LOUD.length); snd.theme(theme); }
+    void nextClicks() { set("clicks", clicks.level = (clicks.level + 1) % Clicks.LEVELS.length); }
     void nextPlace() { set("place", yard.place = (yard.place + 1) % Yard.PLACES.length); }
     // Notas com seta (#192): uma linha só na tela; guardadas continuam as duas de sempre, arrow (Difícil e Expert) e pulls (Fácil e Médio). A última só vem de quem já a tinha assim
     static final String[] HEADS = {"Desligado", "Difícil e Expert", "Em todas", "Fácil e Médio"};
@@ -2342,6 +2342,7 @@ final class Game implements Rules.Events {
                 if (m.getString("code").equals("sala") && room != null && room.optBoolean("cup")) { job++; endMatch(); room = over = null; cups.open(); break; }      // o servidor reiniciou no meio, ou a queda foi longa: a chave diz o que houve
                 if (screen == Screen.PALS && !m.getString("code").equals("sala")) { pals.err(m); break; }
                 notice = place = m.getString("text");
+                clicks.say("erro");
                 if (m.getString("code").equals("sala") && room != null) { hang(); closeLan(); endMatch(); room = null; menu(); screen = Screen.ONLINE; }
                 break;
             case "lost":
@@ -2349,7 +2350,7 @@ final class Game implements Rules.Events {
                 if (pals != null && !lan) pals.lost();
                 if (cups != null) cups.lost(lan);
                 if (attempt != null || screen == Screen.END && tried) break;      // a tentativa não depende da conexão: o placar vai quando ela voltar
-                if (was || screen == Screen.RANK || screen == Screen.ONLINE || screen == Screen.LOBBY || room != null) notice = lan ? "A sala da Wi-Fi acabou ou saiu do alcance. Tente de novo." : "Sem conexão com o servidor. Tente de novo.";
+                if (was || screen == Screen.RANK || screen == Screen.ONLINE || screen == Screen.LOBBY || room != null) { notice = lan ? "A sala da Wi-Fi acabou ou saiu do alcance. Tente de novo." : "Sem conexão com o servidor. Tente de novo."; clicks.say("erro"); }
                 hang();
                 if (lan) { closeLan(); if (screen == Screen.CUP) cups.open(); }
                 if (room != null) { String say = notice; endMatch(); room = over = null; menu(); screen = cup ? Screen.CUP : Screen.ONLINE; if (cup) { job++; notice = say; } }

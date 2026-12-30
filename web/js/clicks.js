@@ -4,18 +4,20 @@
 /** Do mais leve ao que manda. */
 export const ORDER = ['passa', 'entra', 'volta', 'muda', 'desliga', 'liga', 'fecha', 'abre', 'nao', 'certo', 'erro', 'pergunta', 'largada'];
 export const WAYS = { passa: 3, entra: 2, volta: 2, muda: 2 }, GAP = 75;       // variações, que se revezam; e, em ms, o mínimo entre dois dos que se repetem
+export const VOLUMES = [0, 0.28, 0.7, 1], LEVELS = ['Desligado', 'Baixo', 'Médio', 'Alto'];       // a opção Sons do menu
 const OFTEN = ['passa', 'muda'];
 export const FILES = ORDER.flatMap(n => (WAYS[n] ? Array.from({ length: WAYS[n] }, (_, i) => n + (i + 1)) : [n]));
 
 export class Clicks {
-  on = true;
+  level = 2;
+  get volume() { return VOLUMES[this.level] ?? VOLUMES[2]; }
   #want = -1; #last = -1e9; #way = {};
   say(kind) { this.#want = Math.max(this.#want, ORDER.indexOf(kind)); }
   /** O som deste gesto, ou ''. still: há música tocando ou o microfone medindo, e só a largada passa. */
   take(t, still = false) {
     const n = ORDER[this.#want];
     this.#want = -1;
-    if (!n || !this.on || still && n !== 'largada' || OFTEN.includes(n) && t - this.#last < GAP) return '';
+    if (!n || !this.volume || still && n !== 'largada' || OFTEN.includes(n) && t - this.#last < GAP) return '';
     this.#last = t;
     if (!WAYS[n]) return n;
     this.#way[n] = ((this.#way[n] ?? -1) + 1) % WAYS[n];
@@ -28,6 +30,7 @@ const BACK = '.voltar, .sair, .fechar, [id^=fechar-], [id$=-voltar], [id$=-sair]
 export function kindOf(b) {
   const is = a => b.getAttribute(a);
   if (b.disabled || is('aria-disabled') === 'true') return 'nao';
+  if (is('data-som')) return is('data-som');
   if (is('aria-checked') !== null) return is('aria-checked') === 'true' ? 'desliga' : 'liga';       // lido antes de o botão mudar
   if (b.type === 'checkbox') return b.checked ? 'liga' : 'desliga';                                  // este já mudou
   if (['aria-pressed', 'aria-selected'].some(a => is(a) !== null) || b.type === 'radio') return 'muda';
@@ -38,7 +41,7 @@ const WALK = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 
 /** Liga os sons à página. play(nome), still(), asks: as janelas que são pergunta. Devolve quem avisa o que não é toque: say('certo'), say('erro'), say('passa'). */
 export function listen(clicks, { play, still, asks }) {
   let due = false, walked = -1e9, back = -1e9;
-  const flush = () => { due = false; const n = clicks.take(performance.now(), still()); if (n) play(n); };
+  const flush = () => { due = false; const n = clicks.take(performance.now(), still()); if (n) play(n, clicks.volume); };
   const say = kind => { clicks.say(kind); if (!due) { due = true; setTimeout(flush); } };             // depois do clique e do que ele abriu, no mesmo instante
   // Na fileira de capas (data-escolhe), o toque numa que não era a escolhida só a escolhe: quem avisa é a música que mudou
   let fresh = null;
@@ -49,12 +52,15 @@ export function listen(clicks, { play, still, asks }) {
   addEventListener('change', e => { if (e.target.matches('select')) say('muda'); }, true);
   addEventListener('keydown', e => { if (WALK.includes(e.key)) walked = performance.now(); if (e.key === 'Escape') back = performance.now(); }, true);
   addEventListener('focusin', () => { if (performance.now() - walked < 60) say('passa'); });
+  /** O controle, que não passa pelo teclado: andou (dir) ou voltou. */
+  say.pad = (dir, out) => { if (dir) walked = performance.now(); if (out) back = performance.now(); };
   let tela = document.body.dataset.tela;
   new MutationObserver(list => {
     for (const { target: d } of list) {
       if (d.tagName === 'DIALOG') say(d.open ? asks.includes(d.id) ? 'pergunta' : 'abre' : 'fecha');
+      else if (d.id === 'menu') { if (performance.now() - back < 60) say('volta'); }       // os passos de Jogar são uma tela só
       else if (d === document.body && tela !== d.dataset.tela) { tela = d.dataset.tela; if (tela === 'carregando') say('largada'); else if (performance.now() - back < 60) say('volta'); }
     }
-  }).observe(document.body, { subtree: true, attributeFilter: ['open', 'data-tela'] });
+  }).observe(document.body, { subtree: true, attributeFilter: ['open', 'data-tela', 'data-passo'] });
   return say;
 }

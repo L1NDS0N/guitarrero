@@ -43,9 +43,9 @@ export function cleanScreen(home) {
   const title = el('h2', 'Espaço e limpeza'), body = el('div'), say = el('p');
   let sum = null, ask = null, turn = 0, from = '';          // ask: { title, text, yes, go, done }, a pergunta aberta; from: de onde se abriu
   title.id = 'limpeza-titulo'; say.id = 'limpeza-aviso'; say.setAttribute('role', 'status');
-  const end = button('Pronto', () => box.close(), true);
-  end.id = 'fechar-limpeza';
-  box.append(title, body, say, end);
+  const end = button('', () => box.close());
+  end.id = 'fechar-limpeza'; end.className = 'icone fechar'; end.setAttribute('aria-label', 'Fechar'); end.append(el('i'));
+  box.append(end, title, body, say);
 
   async function measure() {
     const me = ++turn, songs = home.own().slice(), [weights, sound, disc] = await Promise.all([Promise.all(songs.map(weigh)), nets(), burner.left()]);

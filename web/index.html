@@ -242,7 +242,7 @@
   <form id="entrar"><label for="codigo">Ou entre com as quatro letras</label>
     <div class="botoes"><input id="codigo" maxlength="4" pattern="[A-Za-z]{4}" required placeholder="FOGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Entrar</button><button type="button" id="assistir" title="Ver a partida dos outros, com o código da sala">Assistir</button></div></form>
   <p id="online-aviso" role="status"></p>
-  <button type="button" id="fechar-online">Fechar</button>
+  <button type="button" id="fechar-online" class="voltar">Voltar</button>
 </dialog>
 
 <dialog id="salas" class="papel" aria-labelledby="salas-titulo">
@@ -277,7 +277,7 @@
   <div id="jogadores-conversa" hidden><ol id="jogadores-falas" class="falas" role="log" aria-label="Conversa" tabindex="0"></ol>
     <form id="jogadores-escreve"><input id="jogadores-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form><small id="jogadores-prazo"></small></div>
   <div id="jogadores-pe" hidden><button type="button" role="switch" id="jogadores-mostra" aria-label="Aparecer na lista"><span>Aparecer na lista<small>Desligado, ninguém vê você nem desafia</small></span><b></b></button><button type="button" role="switch" id="jogadores-chat" aria-label="Chat"><span>Chat<small>Conversa escrita com os amigos</small></span><b></b></button></div>
-  <button type="button" id="jogadores-voltar">Fechar</button>
+  <button type="button" id="jogadores-voltar" class="voltar">Voltar</button>
 </dialog>
 <dialog id="papo" class="papel" aria-labelledby="papo-titulo">
   <h2 id="papo-titulo">Conversa da sala</h2>
@@ -293,16 +293,16 @@
 </dialog>
 
 <dialog id="regras" class="papel" aria-labelledby="regras-titulo">
-  <h2 id="regras-titulo">Regras do torneio da semana</h2>
+  <button type="button" id="fechar-regras" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="regras-titulo" tabindex="-1" autofocus>Regras do torneio da semana</h2>
   <ul id="regras-lista"></ul>
-  <button type="button" id="fechar-regras">Fechar</button>
 </dialog>
 <dialog id="campeoes" class="papel" aria-labelledby="campeoes-titulo">
-  <h2 id="campeoes-titulo">Ranking dos torneios</h2>
+  <button type="button" id="fechar-campeoes" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="campeoes-titulo" tabindex="-1" autofocus>Ranking dos torneios</h2>
   <div class="opcoes" role="group" aria-label="Período"><button type="button" id="campeoes-mes">Este mês</button><button type="button" id="campeoes-sempre">Desde sempre</button></div>
   <table id="campeoes-lista"></table>
   <p id="campeoes-vazio" role="status"></p>
-  <button type="button" id="fechar-campeoes">Fechar</button>
 </dialog>
 
 <dialog id="ranking" class="papel" aria-labelledby="ranking-titulo">
@@ -311,7 +311,7 @@
   <div class="opcoes" id="ranking-abas" role="tablist" aria-label="De quem"><button type="button" role="tab" id="aba-meu" aria-controls="ranking-folha">Meu</button><button type="button" role="tab" id="aba-turma" aria-controls="ranking-folha">Da turma</button><button type="button" role="tab" id="aba-global" aria-controls="ranking-folha">Global</button></div>
   <div class="opcoes" role="group" aria-label="Partida"><button type="button" id="ranking-parte" title="Instrumento" hidden></button><button type="button" id="ranking-diff" title="Dificuldade"></button><button type="button" id="ranking-cordas" title="Cordas"></button><button type="button" id="ranking-jeito" title="Sozinho ou a dois"></button></div>
   <div id="ranking-folha" role="tabpanel"><table id="ranking-lista"></table><p id="ranking-vazio" role="status"></p></div>
-  <button type="button" id="fechar-ranking">Fechar</button>
+  <button type="button" id="fechar-ranking" class="voltar">Voltar</button>
 </dialog>
 
 <dialog id="estudio" class="papel" aria-labelledby="estudio-titulo">
@@ -333,11 +333,12 @@
     <button type="button" class="abrir-limpeza" aria-haspopup="dialog">Espaço e limpeza</button>
   </div>
   <input type="file" id="estudio-copia" accept=".zip,application/zip" hidden>
-  <button type="button" id="fechar-estudio">Fechar</button>
+  <button type="button" id="fechar-estudio" class="voltar">Voltar</button>
 </dialog>
 
 <dialog id="disco" class="papel" aria-labelledby="disco-titulo">
-  <h2 id="disco-titulo">Baixar para PS1</h2>
+  <button type="button" id="fechar-disco" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="disco-titulo" tabindex="-1" autofocus>Baixar para PS1</h2>
   <p>O jogo de PlayStation com as suas músicas dentro, num disco feito aqui neste aparelho. Descompacte e abra o arquivo .cue no emulador.</p>
   <label for="disco-nome">Nome do disco</label><input id="disco-nome" maxlength="31" autocomplete="off" spellcheck="false">
   <fieldset id="disco-lista"><legend>Músicas</legend></fieldset>
@@ -346,7 +347,6 @@
   <p id="disco-aviso" role="status"></p>
   <button type="button" id="disco-fazer" class="principal">Montar o disco</button>
   <a id="disco-baixar" class="botao" hidden></a>
-  <button type="button" id="fechar-disco">Fechar</button>
 </dialog>
 
 <dialog id="vida" class="papel" aria-labelledby="vida-titulo"></dialog>
@@ -396,7 +396,8 @@
 <dialog id="cantar" class="papel" aria-labelledby="cantar-titulo"></dialog>
 
 <dialog id="rom" class="papel" aria-labelledby="rom-titulo">
-  <h2 id="rom-titulo">Guitarrêro para PlayStation 1</h2>
+  <button type="button" id="fechar-rom" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>
+  <h2 id="rom-titulo" tabindex="-1" autofocus>Guitarrêro para PlayStation 1</h2>
   <p>O jogo original, em C, com Carreira, Duelo contra o Lobisomem, Co-op e a Barraca do Seu Zé. <span id="rom-versao"></span></p>
   <ul id="rom-lista"><li>Procurando a última versão...</li></ul>
   <details name="guia" open><summary>Game Stick Lite M8</summary>
@@ -409,7 +410,6 @@
   <details name="guia"><summary>DuckStation</summary>
     <ol><li>Configure a BIOS do seu console: o DuckStation não funciona sem uma.</li>
     <li>Arraste o <code>.chd</code> para a janela.</li></ol></details>
-  <button type="button" id="fechar-rom">Fechar</button>
 </dialog>
 <noscript>O Guitarrêro precisa de JavaScript para funcionar.</noscript>
 </body>

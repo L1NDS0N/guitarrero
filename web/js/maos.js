@@ -65,7 +65,7 @@ export class Maos {
     this.tempo = act('Acertar o tempo', '', () => this.#train());
     this.off = act('Desligar', '', () => this.stop());
     this.done = act('Pronto', 'principal', () => this.leave());
-    this.exit = act('Fechar', '', () => this.leave());
+    this.exit = act('Voltar', 'voltar', () => this.leave());
     const row = el('div', '', 'botoes');
     row.append(this.go, this.tempo, this.off, this.done, this.exit);
     this.tabs = el('div', '', 'opcoes'); this.tabs.setAttribute('role', 'group'); this.tabs.setAttribute('aria-label', 'Jeito de tocar');

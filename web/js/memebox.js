@@ -162,8 +162,9 @@ export class MemeBox {
     foot.append(take, label, halt);
     site.href = SITE; site.target = '_blank'; site.rel = 'noopener noreferrer';
     from.id = 'memes-credito'; from.append(site, ', enviados por quem usa o site.');
-    const end = button('Pronto', () => box.close()); end.id = 'fechar-memes'; end.className = 'principal';
-    box.append(title, tabs, form, list, say, foot, from, end);
+    const end = button('', () => box.close(), 'Fechar'); end.id = 'fechar-memes'; end.className = 'icone fechar'; end.append(el('i'));
+    title.tabIndex = -1; title.autofocus = true;
+    box.append(end, title, tabs, form, list, say, foot, from);
     box.addEventListener('close', () => { if (this.playing && !this.playing.from) this.stop(); });       // a prova é só da lista
   }
   draw() {

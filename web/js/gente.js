@@ -141,7 +141,6 @@ export class Gente {
     box.dataset.vista = v;
     $('#jogadores-titulo').textContent = v === 'conversa' && f.talk ? f.talk.name : v === 'perfil' && f.who ? f.who.name : 'Jogadores';
     const inside = v === 'conversa' || v === 'perfil' && !this.#alone;
-    $('#jogadores-voltar').textContent = inside ? 'Voltar' : 'Fechar'; $('#jogadores-voltar').classList.toggle('voltar', inside);
     if (v === 'chama' && !this.#said) this.#say('Chamando o servidor... Se ele estava dormindo, leva até um minuto.');
     for (const [id, on] of [['#jogadores-mostra', f.show], ['#jogadores-chat', f.chat]]) { $(id).setAttribute('aria-checked', on); $(`${id} b`).textContent = on ? 'Ligado' : 'Desligado'; }
     if (v === 'lista') {

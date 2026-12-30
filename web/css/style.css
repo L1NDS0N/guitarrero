@@ -29,6 +29,12 @@ button:is([aria-pressed="true"], [aria-selected="true"]), button:active { backgr
 button:disabled { color: var(--cinza-letra); background: var(--cinza); border-color: var(--cinza-letra); box-shadow: none; cursor: default; }
 .voltar:not(:has(.tecla))::before, .voltar .dedo::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-right: .45em; border: solid currentColor; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg) translate(1px, -1px); }
 .icone { width: 48px; min-height: 48px; padding: 0; border-radius: 50%; line-height: 1; }
+/* O X das janelas: no alto à direita, e ali fica quando elas rolam. */
+.fechar { position: sticky; top: 0; z-index: 2; float: right; justify-self: end; margin: -8px -10px -48px 10px; }
+.fechar i { position: relative; display: block; margin: auto; width: 20px; height: 20px; }
+.fechar i::before, .fechar i::after { content: ""; position: absolute; top: 8.5px; left: -2px; width: 24px; height: 3px; border-radius: 2px; background: currentColor; transform: rotate(45deg); }
+.fechar i::after { transform: rotate(-45deg); }
+.fechar + h2 { min-height: 40px; padding: 0 52px 0 0; align-content: center; outline: none; }
 .opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .opcoes button { flex: 1 0 auto; padding: 4px 10px; }
 .opcoes:has(> button:is([aria-pressed], [aria-selected])) { gap: 0; background: var(--barro); border: 2px solid var(--tinta); border-radius: 7px; box-shadow: 2px 3px 0 rgba(42, 21, 16, .4); }
@@ -408,8 +414,6 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #afinar-alvo { align-self: center; text-align: center; min-width: 6.5em; }
 #afinar-aviso { min-height: 1.35em; color: #7a1f12; }
 #partes[open] { display: grid; gap: 8px; }
-#partes h2 { min-height: 48px; padding-right: 56px; align-content: center; }
-#partes .fecha { position: absolute; top: 0; right: 0; width: 48px; height: 48px; padding: 0; border-radius: 50%; }
 #partes p:empty, #partes .botoes:empty { display: none; }
 #partes p { margin: 0; }
 .lista-partes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }

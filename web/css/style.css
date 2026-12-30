@@ -46,6 +46,12 @@ button:disabled { color: var(--cinza-letra); background: var(--cinza); border-co
 .papel :focus-visible { outline-color: #14376e; }
 .opcoes > button:focus-visible { z-index: 1; }
 
+.botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.botoes button { flex: 1 1 auto; }
+progress { width: 100%; height: 20px; appearance: none; border: 2px solid var(--tinta); background: #f3deab; }
+progress::-webkit-progress-bar { background: #f3deab; }
+progress::-webkit-progress-value { background: var(--urucum); }
+/* Até aqui, vai também na página da câmera do Android: export_android.py corta nesta linha */
 .rosto { flex: none; display: inline-block; width: 48px; aspect-ratio: 1; background-image: url(../assets/retratos.webp) !important; background-size: 500% 400% !important; }
 body { --u: min(100dvh / 360, 100vw / 640); }
 #botao-pausa { position: fixed; top: calc(50dvh - var(--u) * 150); right: max(calc(var(--u) * 5), env(safe-area-inset-right)); width: calc(var(--u) * 38); height: calc(var(--u) * 38); min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--pausa) 50% / 100% 100%; color: transparent; }
@@ -55,11 +61,6 @@ body[data-entrada] :is(#botao-pausa, #falar, #filtro, #publico, #frases) { visib
 .cartaz h2 { font-size: 1.9rem; }
 .cartaz .frase { font-size: 1.5rem; text-wrap: balance; }
 .cartaz h3 { font-size: 1.1rem; }
-.botoes { display: flex; flex-wrap: wrap; gap: 8px; }
-.botoes button { flex: 1 1 auto; }
-progress { width: 100%; height: 20px; appearance: none; border: 2px solid var(--tinta); background: #f3deab; }
-progress::-webkit-progress-bar { background: #f3deab; }
-progress::-webkit-progress-value { background: var(--urucum); }
 progress::-moz-progress-bar { background: var(--urucum); }
 input:not([type]), select { font: inherit; width: 100%; min-height: 44px; padding: 6px 12px; color: var(--tinta); background: #fff3d0; border: 2px solid var(--tinta); border-radius: 3px; }
 #codigo { flex: 1 1 120px; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .3em; }
@@ -611,21 +612,6 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 #olhar .opcoes { flex-wrap: nowrap; } #olhar .opcoes button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 4px 2px; }
 @media (max-width: 560px) { #olhar[open] { grid-template-columns: minmax(0, 1fr); } #olhar .moldura { width: min(100%, 300px); margin: auto; } }
 @media (max-height: 420px) and (orientation: landscape) { #olhar { padding-block: 4px; } #olhar h2 { font-size: 1.25rem; } #olhar h3 { margin: 2px 0; font-size: .95rem; } #olhar p { margin-top: 2px; font-size: .8rem; line-height: 1.15; } #olhar .opcoes button { min-height: 38px; } }
-#mao { width: min(860px, calc(100vw - 24px)); }
-#mao-tela { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; }
-#mao-tela p { margin: 0; }
-#mao-tela canvas { width: min(100%, 82dvh); height: auto; justify-self: center; border: 2px solid var(--tinta); border-radius: 3px; background: var(--noite); }
-#mao-tela canvas.batida { border-color: var(--cal); box-shadow: 0 0 0 4px var(--urucum); }
-.mao-pinos { display: flex; flex-wrap: wrap; gap: 6px; }
-.mao-pinos span { flex: 1 1 76px; display: grid; justify-items: center; padding: 5px 2px; border: 1px solid var(--tinta); border-radius: 3px; line-height: 1.15; }
-.mao-pinos i { width: 22px; height: 22px; border: 2px solid var(--tinta); border-radius: 50%; background: var(--cor); }
-.mao-pinos b { font-weight: 400; } .mao-pinos small { font-size: .8rem; }
-.mao-pinos .aceso { background: var(--tinta); color: var(--cal); } .mao-pinos .aceso i { border-color: var(--cal); }
-.mao-recado { min-height: 1.35em; }
-@media (min-width: 640px) and (max-height: 600px) { /* celular deitado: a imagem de um lado, o resto do outro */
-  #mao { padding-block: 4px; } #mao h2 { font-size: 1.25rem; } #mao-tela { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 12px; margin-top: 2px; } #mao-tela > .opcoes, #mao-tela > .opcoes + p { grid-column: 1 / -1; } #mao-tela > .opcoes + p { font-size: .85rem; line-height: 1.2; }
-  #mao-tela canvas { grid-row: 3 / span 4; width: 100%; } .mao-pinos span { flex: 1 0 28%; }
-}
 /* A turma no menu (folk.js): o botão Quintal, o nome de quem está aceso e a tela sem o menu por cima */
 #fechar-quintal { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); min-height: 48px; padding: 2px 16px; }
 #gente-dica { position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0; padding: 0 16px; text-align: center; text-shadow: 0 0 4px #000, 0 2px 0 #000; pointer-events: none; }
@@ -741,31 +727,6 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
   body[data-em-pe][data-tela="jogo"] #frases-lista { top: calc(var(--u) * 100); }
   body[data-em-pe][data-tela="jogo"] #balao { bottom: auto; top: calc(var(--u) * 112); left: calc(var(--u) * 70); }
   body[data-em-pe][data-tela="jogo"] #publico { top: calc(var(--u) * 205); left: calc(var(--u) * 5); }
-}
-
-#mao-tela .opcoes { justify-content: center; }
-/* Escolinha: com as mãos na frente da câmera não dá para rolar, então imagem, lição e recado ficam sempre à vista */
-.escola:not([hidden]) { display: contents; }
-#mao-tela:has(.escola:not([hidden])) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; }
-#mao-tela:has(.escola:not([hidden])) > * { grid-column: 1 / -1; }
-#mao-tela:has(.escola:not([hidden])) > .opcoes + p { display: none; }
-#mao-tela:has(.escola:not([hidden])) > canvas { grid-area: 2 / 1 / span 2; width: 100%; }
-#mao-tela:has(.escola:not([hidden])) > .mao-recado { grid-area: 3 / 2; min-height: 2.7em; }
-.ensino { grid-area: 2 / 2; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; line-height: 1.2; }
-.ensino .nome { font: 400 1.5rem/1.2 Sancreek, Georgia, serif; color: var(--urucum); }
-.letras i, .ensino .sinal { width: 40px; aspect-ratio: 1; background: url(../assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }     /* como no espelho */
-.ensino .sinal { width: 130px; grid-row: span 3; }
-.letras { grid-area: 4 / 1 / auto / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.letras button { display: grid; grid-template-columns: auto 1fr; justify-items: start; align-items: center; min-width: 0; padding: 2px 4px; line-height: 1.1; text-align: left; }
-.letras i { grid-row: span 2; }
-.letras b { font: 400 1.2rem/1 Sancreek, Georgia, serif; } .letras small { font-size: .8rem; }     /* na outra letra, o U é igual ao V */
-.letras .sabe b::after { content: " ✓"; }
-.acertos { letter-spacing: 4px; color: var(--urucum); }
-@media (max-height: 600px) { .ensino { font-size: .9rem; } .ensino .sinal { width: 92px; } .letras i { width: 30px; } }
-@media (max-width: 560px) {
-  #mao-tela:has(.escola:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
-  #mao-tela:has(.escola:not([hidden])) > canvas { grid-area: 2 / 1; } .ensino { grid-area: 3 / 1; } #mao-tela:has(.escola:not([hidden])) > .mao-recado { grid-area: 4 / 1; }
-  .letras { grid-row: 5; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ensino .sinal { width: 92px; } .letras i { width: 26px; } .letras button { padding: 2px; } .letras small { font-size: .72rem; }
 }
 
 /* Treino dos gestos (#148). */

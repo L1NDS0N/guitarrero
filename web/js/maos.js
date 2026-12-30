@@ -59,29 +59,66 @@ export function drawHands(c, w, h, camera, hands, dim = 0.55, signs = false) {
   });
 }
 
+// A mão desenhada, antes de a câmera ligar: a esquerda, como no espelho, com a altura valendo 1; a direita é a mesma, virada. Os pontos são os do leitor
+const POSE = [[.42, 1], [.57, .92], [.7, .8], [.8, .69], [.88, .58], [.6, .56], [.645, .38], [.665, .27], [.68, .17], [.47, .52], [.48, .31], [.48, .19], [.48, .08], [.35, .55], [.32, .36], [.31, .25], [.3, .15], [.24, .62], [.18, .47], [.15, .38], [.12, .3]];
+const MEET = [[.79, .42], [.72, .38], [.64, .4]], TURN = 1300;      // onde o polegar encontra cada dedo; ms em cada um
+/** k: 0 a mão aberta, 1 o polegar encostado no dedo f. */
+function posed(f, k) {
+  const at = POSE.map(p => [...p]), [x, y] = MEET[f] ?? [0, 0], to = (i, tx, ty) => { at[i][0] += (tx - at[i][0]) * k; at[i][1] += (ty - at[i][1]) * k; };
+  if (k <= 0) return at;
+  const b = 5 + 4 * f, [bx, by] = POSE[b];
+  to(b + 1, bx + (x - bx) * .3, by + (y - by) * .3 - .13); to(b + 2, bx + (x - bx) * .8, by + (y - by) * .75 - .09); to(b + 3, x, y + .01); to(3, x + .06, y + .15); to(4, x + .01, y + .03);
+  return at;
+}
+/** As duas mãos ensinando a pinça, uma pista de cada vez. Devolve a pista em que o polegar está encostado, ou -1. */
+function drawDemo(c, w, h, lanes, t, still, signs) {
+  const lane = still || signs ? -1 : Math.floor(t / TURN) % lanes, part = t % TURN / TURN, k = lane < 0 ? 0 : Math.max(0, Math.min(1, Math.sin(part * Math.PI) * 1.9 - .35)), tall = h * .82;
+  c.fillStyle = '#1a1420'; c.fillRect(0, 0, w, h);
+  c.lineCap = c.lineJoin = 'round';
+  for (const side of [0, 1]) {
+    const f = [0, 1, 2].find(f => lane >= 0 && laneOf(side, f, lanes) === lane), p = posed(f ?? 0, f === undefined ? 0 : k), at = i => [side ? w * .98 - p[i][0] * tall : w * .02 + p[i][0] * tall, h * .12 + p[i][1] * tall];
+    const draw = (color, more) => {
+      c.strokeStyle = c.fillStyle = color;
+      c.beginPath(); [0, 1, 5, 9, 13, 17].forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](...at(i))); c.closePath(); c.lineWidth = tall * .1 + more; c.fill(); c.stroke();
+      for (const b of [[13, 14, 15, 16], [17, 18, 19, 20], [9, 10, 11, 12], [5, 6, 7, 8], [1, 2, 3, 4]]) { c.lineWidth = tall * (b[0] === 1 ? .115 : .095) + more; c.beginPath(); b.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](...at(i))); c.stroke(); }
+    };
+    draw('#2a1510', tall * .03); draw('#c98d62', 0);
+    if (signs) continue;
+    const dot = (i, color, r) => { c.beginPath(); c.arc(...at(i), tall * r, 0, 7); c.fillStyle = color; c.fill(); c.lineWidth = tall * .014; c.strokeStyle = '#2a1510'; c.stroke(); };
+    dot(4, '#ffe9c0', .036);
+    [8, 12, 16].forEach((i, n) => { const l = laneOf(side, n, lanes); if (l >= 0) dot(i, hue(l, lanes), n === f && k > .9 ? .075 : .05); });
+  }
+  return k > .9 ? lane : -1;
+}
+
 export class Maos {
   /** box: onde a tela mora. on: { save(ligada, fix), close(), star(), e, se quiser, lost(), event(t, held) e offset(), o atraso do som que o jogo já desconta }. */
   constructor(box, on, { fix = 0, mode = 'pinca', known = [] } = {}) {
     Object.assign(this, { box, on, fix, mode, lanes: 5, asked: 5, hands: new Hands(5), air: null, beats: null, next: 0 });
     this.camera = new Camera(m => this.#see(m));
     const act = (text, cls, go) => { const b = el('button', text, cls); b.onclick = go; return b; };
-    this.view = el('canvas'); this.view.width = 640; this.view.height = 360; this.view.setAttribute('role', 'img'); this.view.setAttribute('aria-label', 'Sua mão na câmera');
+    this.pic = el('canvas'); this.pic.width = 640; this.pic.height = 360;
+    this.view = el('canvas'); this.view.width = 720; this.view.height = 514; this.view.setAttribute('role', 'img');
     this.pins = el('div', '', 'mao-pinos');
     this.say = el('p', '', 'mao-recado'); this.say.setAttribute('role', 'status');
+    this.speed = el('small');
     this.bar = el('progress'); this.bar.max = 1; this.bar.setAttribute('aria-label', 'Preparando o leitor de mãos');
     this.go = act('Ligar a câmera', 'principal', () => this.start());
     this.tempo = act('Acertar o tempo', '', () => this.#train());
     this.off = act('Desligar', '', () => this.stop());
     this.done = act('Pronto', 'principal', () => this.leave());
-    this.exit = act('Voltar', 'voltar', () => this.leave());
-    const row = el('div', '', 'botoes');
-    row.append(this.go, this.tempo, this.off, this.done, this.exit);
+    this.exit = act('', 'icone fechar', () => this.leave()); this.exit.setAttribute('aria-label', 'Fechar'); this.exit.append(el('i'));
+    this.row = el('div', '', 'botoes'); this.row.append(this.tempo, this.off, this.done);
     this.tabs = el('div', '', 'opcoes'); this.tabs.setAttribute('role', 'group'); this.tabs.setAttribute('aria-label', 'Jeito de tocar');
     this.tabs.append(...[['pinca', 'Pinça'], ['libras', 'Libras']].map(([m, name]) => { const b = act(name, '', () => { this.mode = m; this.beats = null; this.on.mode?.(m); this.open(this.asked); }); b.dataset.modo = m; return b; }));
     this.school = new Escola(known, l => this.on.learn?.(l));
     this.intro = el('p');
-    box.append(this.tabs, this.intro,
-      this.view, this.pins, this.school.box, this.say, this.bar, row, el('small', 'A imagem fica neste aparelho: nada é gravado nem enviado.'));
+    const title = el('h2', 'Tocar com gestos'), shot = el('div', '', 'moldura'), left = el('section', '', 'mao-imagem'), right = el('section', '', 'mao-lado');
+    title.id = 'mao-titulo';
+    shot.append(this.view, this.go, this.bar);
+    left.append(shot, this.speed, el('small', 'A imagem fica neste aparelho: nada é gravado nem enviado.'));
+    right.append(this.intro, this.pins, this.school.box, this.say, this.row);
+    box.append(this.exit, title, this.tabs, left, right);
     this.#screen('fora');
   }
   get live() { return this.camera.live; }
@@ -90,20 +127,28 @@ export class Maos {
   #screen(name, text) {
     this.name = name;
     const on = name === 'ligada';
-    for (const [e, show] of [[this.view, on], [this.pins, on && !this.signs], [this.school.box, on && this.signs], [this.bar, name === 'abrindo'], [this.go, name === 'fora'], [this.tempo, on && !this.signs], [this.off, on], [this.done, on], [this.exit, !on]]) e.hidden = !show;
-    this.say.textContent = text ?? (on ? '' : name === 'abrindo' ? 'Abrindo a câmera...' : `Na primeira vez, baixa cerca de ${mb(this.signs)} MB.`);
+    const had = document.activeElement === this.go;
+    this.box.dataset.jeito = on && this.signs ? 'escola' : 'pinca';
+    for (const [e, show] of [[this.intro, !(on && this.signs)], [this.pins, !this.signs], [this.school.box, on && this.signs], [this.bar, name === 'abrindo'], [this.go, name === 'fora'], [this.tempo, on && !this.signs], [this.row, on], [this.speed, on]]) e.hidden = !show;
+    if (on && had) this.done.focus({ preventScroll: true });
+    this.view.setAttribute('aria-label', on ? 'Sua mão na câmera' : 'Desenho de duas mãos com o polegar encostando em cada dedo');
+    this.say.textContent = text ?? (on ? '' : name === 'abrindo' ? 'Abrindo a câmera...' : `Ligue a câmera para experimentar. Na primeira vez, baixa cerca de ${mb(this.signs)} MB.`);
   }
   open(lanes) {
     this.set(this.asked = lanes);
     [...this.tabs.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === this.mode));
     this.intro.textContent = this.signs ? 'Cada cor é uma letra do alfabeto manual de Libras. Aprenda cada uma na frente da câmera; as que você souber entram na música, uma de cada vez.'
-      : 'Encoste o polegar num dedo: cada dedo toca uma cor. Deixe o aparelho parado, com as duas mãos na frente da câmera e as palmas viradas para ela.';
-    this.pins.replaceChildren(...Array.from({ length: lanes }, (_, l) => {
+      : 'Encoste o polegar num dedo: cada dedo toca uma cor. Deixe o aparelho parado e vire as palmas para a câmera.';
+    this.did = 0;                                           // os dedos que já valeram desde que a tela abriu
+    const boxes = ['Mão esquerda', 'Mão direita'].map(name => { const d = el('div'); d.append(el('small', name)); return d; });
+    this.pads = Array.from({ length: lanes }, (_, l) => {
       const side = l < (lanes + 1 >> 1) ? 0 : 1, f = [0, 1, 2].find(f => laneOf(side, f, lanes) === l), p = el('span');
-      p.append(el('i'), el('b', FINGER[f]), el('small', side ? 'direita' : 'esquerda'));
-      p.style.setProperty('--cor', hue(l, lanes)); p.setAttribute('aria-label', `${NAME[lanes === 2 ? l * 3 : l]}: ${FINGER[f]} da mão ${side ? 'direita' : 'esquerda'}`);
+      p.append(el('i'), el('b', FINGER[f]));
+      p.style.setProperty('--cor', hue(l, lanes)); p.setAttribute('role', 'img'); p.setAttribute('aria-label', `${NAME[lanes === 2 ? l * 3 : l]}: ${FINGER[f]} da mão ${side ? 'direita' : 'esquerda'}`);
+      boxes[side].append(p);
       return p;
-    }));
+    });
+    this.pins.replaceChildren(...boxes);
     this.shown = true;
     if (this.live) this.#screen('ligada'); else if (this.name !== 'abrindo') this.#screen('fora');
     this.#paint();
@@ -197,31 +242,41 @@ export class Maos {
     });
   }
 
+  /** A tela inteira a cada quadro: desligada, as mãos desenhadas; ligada, a câmera. */
   #paint() {
-    if (!this.shown || !this.live || this.painting) return;
+    if (!this.shown || this.painting) return;
     this.painting = true;
+    const c = this.pic.getContext('2d'), out = this.view.getContext('2d'), k = 640 / WIDE, calm = matchMedia('(prefers-reduced-motion: reduce)');
     const step = () => {
       this.painting = false;
-      if (!this.shown || !this.live) return;
-      const now = performance.now(), cam = this.camera, n = this.hands.side.filter(s => s.points).length;
-      drawHands(this.view.getContext('2d'), 640, 360, this.camera, this.hands, 0.55, this.signs);
-      if (now > (this.told ?? 0)) {                         // a velocidade neste aparelho, em palavras; duas vezes por segundo, para dar tempo de ler
-        this.told = now + 500;
-        this.pace = [cam.fps > 1 && `câmera: ${Math.round(cam.fps)} imagens por segundo`, cam.rate > 1 && `leitura: ${Math.round(cam.rate)} por segundo, ${cam.cost} ms cada`].filter(Boolean);
-      }
-      note(this.view.getContext('2d'), this.pace, 630, 348, 23);
-      if (this.signs) { this.say.textContent = this.school.step(now, this.hands.held, n); this.painting = true; return requestAnimationFrame(step); }
-      const hot = this.beats?.some(b => now >= b && now < b + 120);
-      this.view.classList.toggle('batida', !!hot);
-      [...this.pins.children].forEach((p, l) => p.classList.toggle('aceso', !!(this.hands.held >> l & 1)));
-      if (!this.beats) {
-        const slow = n && cam.ages.length > 40 && cam.fps < 20;
-        this.say.textContent = this.note?.[0] > now ? this.note[1] : slow ? 'A câmera está lenta. Mais luz no ambiente ajuda.' : n === 2 ? `Tudo pronto. Atraso da câmera: ${lagOf(this.camera.ages, this.fix)} ms, já descontado.` : n ? 'Mostre também a outra mão.' : 'Mostre as duas mãos para a câmera.';
-      }
+      if (!this.shown) return;
+      const now = performance.now(), live = this.live && this.name === 'ligada';
+      let held = this.hands.held, hot = false;
+      if (live) { drawHands(c, 640, 360, this.camera, this.hands, 0.55, this.signs); hot = this.#tell(now); }
+      else { const l = drawDemo(c, 640, 360, this.lanes, now, calm.matches || this.name === 'abrindo', this.signs); held = l < 0 ? 0 : 1 << l; }
+      out.clearRect(0, 0, 720, 514); out.drawImage(this.pic, 40, 114);
+      mold(out, 40, 114, 640, 360);
+      if (hot) { out.strokeStyle = '#ffe9c0'; out.lineWidth = 14; out.strokeRect(47, 121, 626, 346); }
+      this.pads.forEach((p, l) => { p.classList.toggle('aceso', !this.signs && !!(held >> l & 1)); p.classList.toggle('feito', live && !!(this.did >> l & 1)); });
       this.painting = true;
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  }
+  /** O recado e a velocidade, com a câmera ligada. true: é a hora de uma batida de acertar o tempo. */
+  #tell(now) {
+    const cam = this.camera, n = this.hands.side.filter(s => s.points).length;
+    if (now > (this.told ?? 0)) {                           // duas vezes por segundo, para dar tempo de ler
+      this.told = now + 500;
+      this.speed.textContent = [cam.fps > 1 && `Câmera: ${Math.round(cam.fps)}/s`, cam.rate > 1 && `leitura: ${Math.round(cam.rate)}/s`, n && !this.signs && `atraso: ${lagOf(cam.ages, this.fix)} ms`].filter(Boolean).join(', ');
+    }
+    if (this.signs) { this.say.textContent = this.school.step(now, this.hands.held, n); return false; }
+    this.did |= this.hands.held;
+    if (!this.beats) {
+      const slow = n && cam.ages.length > 40 && cam.fps < 20, all = this.did === (1 << this.lanes) - 1;
+      this.say.textContent = this.note?.[0] > now ? this.note[1] : all ? 'Tudo pronto: todos os dedos valeram.' : slow ? 'A câmera está lenta. Mais luz no ambiente ajuda.' : n === 2 ? 'Encoste o polegar em cada dedo, um de cada vez.' : n ? 'Mostre também a outra mão.' : 'Mostre as duas mãos para a câmera.';
+    }
+    return !!this.beats?.some(b => now >= b && now < b + 120);
   }
 }
 export { able };

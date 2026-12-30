@@ -1,0 +1,67 @@
+/* Tocar com gestos (#252): a mesma tela na web, numa janela, e na página da câmera do Android (android/mao/). Em cima dela vai o começo de style.css: papel, letra e botões. */
+#mao { width: min(860px, calc(100vw - 24px)); padding: 8px 18px 10px; }
+#mao[open], main#mao { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); grid-template-rows: auto minmax(0, 1fr); gap: 2px 20px; align-content: start; align-items: center; }
+#mao > h2 { grid-area: 1 / 1; margin: 0; min-height: 0; font-size: 1.6rem; }
+#mao > .opcoes { grid-area: 1 / 2; justify-self: start; flex-wrap: nowrap; width: min(260px, calc(100% - 60px)); }
+#mao > .opcoes button { flex: 1 1 0; min-height: 40px; }
+#mao > .fechar { grid-area: 1 / 2; float: none; margin: 0; }
+#mao p { margin: 0; line-height: 1.25; }
+#mao small { display: block; font-size: .85rem; line-height: 1.2; }
+.mao-imagem { display: grid; gap: 2px; text-align: center; }
+.mao-imagem .moldura { position: relative; width: 100%; justify-self: center; }
+.mao-imagem canvas { display: block; width: 100%; height: auto; }
+.mao-imagem .moldura > :is(button, progress) { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); }
+.mao-imagem .moldura > button { white-space: nowrap; }
+.mao-imagem .moldura > progress { width: 62%; }
+.mao-lado { display: grid; gap: 10px; }
+.mao-pinos { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 10px; text-align: center; }
+.mao-pinos > div { display: flex; flex-wrap: wrap; align-content: start; gap: 4px; padding: 5px 6px 7px; background: rgba(255, 240, 200, .45); border: 2px solid var(--tinta); border-radius: 6px; }
+.mao-pinos small { flex: 1 0 100%; }
+.mao-pinos span { flex: 1 1 auto; display: grid; justify-items: center; gap: 3px; padding: 4px 3px; border-radius: 5px; line-height: 1.1; }
+.mao-pinos i { display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--tinta); border-radius: 50%; background: var(--cor); font-style: normal; }
+.mao-pinos b { font-weight: 400; font-size: .92rem; }
+.mao-pinos .feito i::after { content: ""; width: 7px; height: 13px; margin-top: -4px; border: solid var(--tinta); border-width: 0 3.5px 3.5px 0; transform: rotate(42deg); }
+.mao-pinos .aceso { background: var(--tinta); color: var(--cal); } .mao-pinos .aceso i { border-color: var(--cal); }
+.mao-recado { min-height: 2.5em; display: grid; align-content: center; padding-left: 10px; border-left: 4px solid var(--urucum); font-size: 1.05rem; }
+#mao .botoes { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; }
+#mao .botoes button { padding: 4px 12px; }
+#mao[data-jeito="escola"] .botoes { grid-template-columns: auto 1fr; }
+
+/* Escolinha: com as mãos na frente da câmera não dá para rolar, então imagem, lição e letras cabem juntas */
+.escola:not([hidden]) { display: grid; gap: 8px; }
+.letras { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.letras button { display: grid; justify-items: center; min-width: 0; padding: 2px 0; line-height: 1.1; }
+.letras i, .ensino .sinal { width: 36px; aspect-ratio: 1; background: url(../assets/mao/sinais.webp) calc(var(--n) * 20%) 0 / 600% 100%; transform: scaleX(-1); }     /* como no espelho */
+.letras b { font: 400 1.15rem/1 Sancreek, Georgia, serif; }     /* na outra letra, o U é igual ao V */
+#mao .letras small { font-size: .75rem; }
+.letras .sabe b::after { content: ""; display: inline-block; width: 5px; height: 10px; margin: 0 2px 2px 6px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); }
+.ensino { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; line-height: 1.2; }
+.ensino .sinal { width: 120px; grid-row: span 3; }
+.ensino .nome { font: 400 1.4rem/1.2 Sancreek, Georgia, serif; color: var(--urucum); }
+.acertos { letter-spacing: 4px; color: var(--urucum); }
+
+/* Celular deitado */
+@media (max-height: 460px) and (orientation: landscape) {
+  #mao { padding: 2px 14px 4px; max-height: calc(100dvh - 8px); }
+  #mao > h2 { font-size: 1.35rem; } #mao p, .ensino { font-size: .9rem; line-height: 1.2; } #mao small { font-size: .78rem; }
+  .mao-lado { gap: 6px; } .mao-pinos > div { padding: 3px 4px 4px; } .mao-pinos span { padding: 2px 0; } .mao-pinos i { width: 26px; height: 26px; } .mao-pinos b { font-size: .85rem; }
+  #mao .principal { min-height: 46px; font-size: 1.25rem; }
+  .escola:not([hidden]) { gap: 4px; } .letras i { width: 26px; } .ensino .sinal { width: 84px; } .ensino .nome { font-size: 1.15rem; }
+}
+@media (max-height: 375px) and (orientation: landscape) {
+  #mao[data-jeito="escola"] .moldura { width: 88%; } .ensino .sinal { width: 70px; } .letras i { width: 22px; } #mao .letras small { font-size: .68rem; } .letras { gap: 3px; }
+  #mao .botoes { gap: 6px; } #mao .botoes button { padding: 2px 8px; font-size: .9rem; } #mao .botoes .principal { font-size: 1.15rem; min-height: 44px; }
+}
+/* Em pé: a imagem em cima, o resto embaixo */
+@media (orientation: portrait) {
+  #mao { padding: 4px 12px 10px; }
+  #mao[open], main#mao { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 8px; } .mao-pinos { gap: 6px; } .mao-pinos > div { padding: 5px 2px 7px; gap: 0; } .mao-pinos b { font-size: .85rem; }
+  #mao > h2 { font-size: 1.45rem; min-height: 44px; align-content: center; } #mao > .fechar { grid-area: 1 / 1; } #mao > .opcoes { grid-area: 2 / 1; width: 100%; }
+  .mao-imagem .moldura { width: min(100%, 46dvh); } .letras { gap: 3px; } #mao .letras small { font-size: .68rem; }
+  #mao .botoes { grid-template-columns: 1fr 1fr; } #mao .botoes .principal { grid-column: 1 / -1; } #mao[data-jeito="escola"] .botoes { grid-template-columns: 1fr 1.6fr; } #mao[data-jeito="escola"] .botoes .principal { grid-column: auto; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  #mao { max-height: calc(100dvh - 8px); padding-block: 2px 6px; } #mao small { font-size: .78rem; } #mao[open], main#mao { gap: 4px; } .mao-lado { gap: 6px; } #mao p, .ensino { font-size: .9rem; }
+  .mao-imagem .moldura { width: min(100%, 31dvh); } #mao .botoes button { min-height: 40px; } #mao[data-jeito="escola"] .moldura { width: min(100%, 29dvh); }
+  .escola:not([hidden]) { gap: 4px; } .letras i { width: 26px; } .ensino .sinal { width: 84px; } .ensino .nome { font-size: 1.15rem; } #mao .botoes .principal { min-height: 44px; font-size: 1.25rem; }
+}

@@ -46,11 +46,12 @@ final class Home {
 
         if (s != null) paper(s, again, stars, how, top, tall, g.status(said.isEmpty() ? g.padInUse() ? "" : HINT : said));
 
-        float gap = 8, tw = tall ? 66 : Math.min(96, (246 * u - gap * (tiles.size() - 1)) / Math.max(1, tiles.size()));
-        tileW = tiles.size() * (tw + gap) - gap;
+        int k = tiles.size(), cols = !tall && k > 3 ? 2 : k;       // deitado, quatro atalhos vão dois a dois
+        float gap = cols < k ? 24 : 8, tw = tall ? 66 : cols < k ? 80 : Math.min(96, (246 * u - gap * (k - 1)) / Math.max(1, k));
+        tileW = cols * (tw + gap) - gap;
         float room = 246 * u, tx = tall ? vw / 2 - tileW / 2 : paperX + paperW + 14 + (room - tileW) / 2;
-        tileX = tx; tileY = tall ? barY + n * pitch + 8 : 176 - tw / 2;
-        for (int i = 0; i < tiles.size(); i++) tile(tiles.get(i), tx + i * (tw + gap), tileY, tw, tall);
+        tileX = tx; tileY = tall ? barY + n * pitch + 8 : cols < k ? 64 : 176 - tw / 2;
+        for (int i = 0; i < k; i++) tile(tiles.get(i), tx + i % cols * (tw + gap), tileY + i / cols * (tw + 42), tw, tall);
         if (fresh) g.loose("Atualizar", tall ? vw / 2 + 60 : paperX + paperW + 14 + (room - 150) / 2, tall ? top + 8 : 306, tall ? 100 : 150, 42, false, false, g::toUpdate);
     }
 
@@ -105,6 +106,7 @@ final class Home {
     private void tile(Object[] o, float x, float y, float s, boolean tall) {
         squares.add(new float[] {x + s / 2, y + s / 2});
         boolean f = g.zone(x, y, s, s + 20, (Runnable) o[4]);
+        g.buttons.get(g.buttons.size() - 1).text = (String) o[0];
         if (f) a.round(x - 4, y - 4, s + 8, s + 8, 8, Buttons.EMBER);
         a.round(x + 3, y + 4, s, s, 5, 0x80000000);
         a.round(x, y, s, s, 5, 0xff0d0a16);

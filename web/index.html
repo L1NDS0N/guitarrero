@@ -32,6 +32,7 @@
 <input type="file" id="intro-arquivo" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.flac" aria-label="A sua música" hidden>
 
 <section id="treino" class="papel cartaz" data-in="treino" aria-label="Treino" hidden></section>
+<section id="campanha" data-in="campanha" aria-label="Campanha" hidden></section>
 <section id="aula" data-in="aula" aria-label="Lição" hidden></section>
 
 <main id="inicio" data-in="menu" hidden>
@@ -52,7 +53,7 @@
     <button type="button" id="seguir" class="principal"><i class="toca"></i>Tocar</button>
     <p id="dica" role="status"></p>
   </section>
-  <div id="canto"><button type="button" id="abrir-torneio" class="precisa-rede" hidden><i data-peca="medalha"></i><b>Torneios</b><small>Da semana</small></button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden><i data-rosto="cantora"></i><b>Jogadores</b><small>Agora</small></button></div>
+  <div id="canto"><button type="button" id="abrir-campanha"><i data-peca="carranca"></i><b>Campanha</b><small>Com as suas</small></button><button type="button" id="abrir-torneio" class="precisa-rede" hidden><i data-peca="medalha"></i><b>Torneios</b><small>Da semana</small></button><button type="button" id="abrir-gente" aria-haspopup="dialog" hidden><i data-rosto="cantora"></i><b>Jogadores</b><small>Agora</small></button></div>
 </main>
 <main id="menu" data-in="musicas" data-passo="capas" hidden>
   <nav id="rumo" aria-label="Ir para"></nav>
@@ -135,6 +136,7 @@
   </div>
   <div class="botoes" id="fim-solo">
     <button type="button" class="recomecar principal" data-foco>Tocar de novo</button>
+    <button type="button" id="fim-proxima" hidden>Tocar a próxima</button>
     <button type="button" class="sair">Escolher outra</button>
     <button type="button" id="fim-recordes" aria-haspopup="dialog">Recordes</button>
   </div>

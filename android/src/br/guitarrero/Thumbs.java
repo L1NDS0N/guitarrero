@@ -11,7 +11,7 @@ final class Thumbs {
     static int side(int lane, int lanes) { return lane < (lanes + 1 >> 1) ? 0 : 1; }
 
     /** Saquinho: tira uma de cada até acabar, sem repetir a última quando dá. A semente vem das notas: a mesma música sorteia sempre igual, aqui e na web. */
-    private static final class Sack {
+    static final class Sack {
         private final int[] all;
         private final java.util.List<Integer> bag = new java.util.ArrayList<>();
         private int x, last = -1;
@@ -89,12 +89,12 @@ final class Thumbs {
 
     /** O que a tela fez com as notas, num número só: vai nos lotes da plateia (Tape.k), igual a touchOf em web/js/tape.js. FAIR: sala com ou sem setas, nada que só o toque tenha. */
     static final int TOUCH = 1, SPLIT = 2, EASY = 4, MOONS = 8, PINS = 16, FLAT = 32, NO_SLIDE = 64, NO_TIE = 128, FAIR = 256, AIR = 512, ALL = 1023;
-    static void dress(Rules.Note[] notes, int lanes, int diff, int k, int[] beats, boolean[] bar, int[][] moves) {
+    static void dress(Rules.Note[] notes, int lanes, int diff, int k, int[] beats, boolean[] bar, int[][] moves, int[][] climax) {
         if ((k & TOUCH) == 0) return;
         if ((k & AIR) != 0) { air(notes, lanes, diff); return; }
         fit(notes, lanes, diff, (k & SPLIT) != 0, (k & EASY) != 0, (k & FLAT) != 0, (k & PINS) != 0, moves);
         if ((k & SPLIT) == 0 || diff < 2) return;
-        if ((k & MOONS) != 0) Moons.orbit(notes, beats, bar, lanes, moves);
+        if ((k & MOONS) != 0) Moons.orbit(notes, beats, bar, lanes, diff, climax);
         if ((k & (FAIR | NO_SLIDE)) == 0) glides(notes, lanes, moves);
         if ((k & (FAIR | NO_TIE)) == 0) ties(notes, lanes, moves);
     }
@@ -193,22 +193,26 @@ final class Thumbs {
         if (far >= 0.6) for (int s = 0; s < 2; s++) if (pull[s] != 0 && x * dx(pull[s], s) + y * dy(pull[s]) >= far * 0.8) bits |= 1 << s * 4 + pull[s] - 1;
         return bits;
     }
-    /** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
+    /** A volta do dedo (luas no toque): soma o quanto o rumo dele virou, em radianos, para cada lado. Não importa onde fica o centro nem o tamanho da roda; ir e voltar não é girar.
      *  TURNS: com folga, porque o polegar cobre o botão: 115 graus na meia-lua e 285 na inteira. */
     static final double[] TURNS = {0, 2, 5};
     static final class Curl {
-        private double x, y, dir = Double.NaN, way;
-        double sum;
+        private double x, y, dir = Double.NaN, way, sum, lo, hi;
         Curl(double x, double y) { this.x = x; this.y = y; }
         double add(double nx, double ny) {
             double dx = nx - x, dy = ny - y, d = Math.hypot(dx, dy);
-            if (d < 7) return sum;                          // tremor do dedo não tem rumo
+            if (d < 7) return turned();                     // tremor do dedo não tem rumo
             double a = Math.atan2(dy, dx), gap = Double.isNaN(dir) ? 0 : a - dir, t = gap - (gap > Math.PI ? 2 * Math.PI : gap < -Math.PI ? -2 * Math.PI : 0);
-            sum = Math.abs(t) < 2.2 ? sum + t : 0;
+            if (Math.abs(t) < 2.2) { sum += t; lo = Math.min(lo, sum); hi = Math.max(hi, sum); } else sum = lo = hi = 0;
             dir = a; x = nx; y = ny; way += d;
-            return sum;
+            return turned();
         }
-        /** Bits para Rules.step: 1, meia volta; 2, a volta inteira. */
-        int did() { double s = Math.abs(sum); return (s >= TURNS[1] && way >= 45 ? 1 : 0) | (s >= TURNS[2] && way >= 90 ? 2 : 0); }
+        /** O que girou mais: positivo, como o relógio; negativo, ao contrário. Quem errou o lado e voltou começa a contar da virada. */
+        double turned() { double a = sum - lo, b = hi - sum; return a >= b ? a : -b; }
+        private int far(double s) { return (s >= TURNS[1] && way >= 45 ? 1 : 0) | (s >= TURNS[2] && way >= 90 ? 2 : 0); }
+        /** Quatro bits: meia volta e volta inteira como o relógio, e as duas ao contrário. spin os põe no lugar de cada lado. */
+        int did() { return far(sum - lo) | far(hi - sum) << 2; }
     }
+    /** Bits da volta para Rules.step: como o relógio, do 8º em diante; ao contrário, do 18º, porque do 12º ao 17º são os do slide. */
+    static int spin(int side, int did) { return (did & 3) << 8 + side * 2 | did >> 2 << 18 + side * 2; }
 }

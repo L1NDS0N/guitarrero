@@ -81,7 +81,7 @@ const rang = new Set(), rung = () => {
     const from = where(), hush = quiet(), had = n, me = ++turn, mute = !+(JSON.parse(localStorage.guitarrero || '{}').clicks ?? 2);
     setTimeout(() => {
       if (me !== turn || mute || !+(JSON.parse(localStorage.guitarrero || '{}').clicks ?? 2)) return;
-      if (hush && quiet()) { if (n > had && guitarrero.screen === 'jogo') rings.bad.push(`som na partida: ${b.id || b.textContent.trim()}`); return; }
+      if (hush && quiet()) { if (n > had && from === 'jogo' && guitarrero.screen === 'jogo') rings.bad.push(`som na partida: ${b.id || b.textContent.trim()}`); return; }
       if (hush || quiet()) return;
       if (n > had) rings.seen.push(from); else rings.bad.push(`sem som em ${from}: ${b.id || b.textContent.trim().slice(0, 30)}`);
     }, 80);

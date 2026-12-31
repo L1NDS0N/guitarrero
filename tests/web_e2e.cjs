@@ -71,7 +71,7 @@ const HELLO = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/apresenta.json'
 const SEEN = { diff: 1, lanes: 5, intro: true, folk: true, tips: [...Object.keys(HELLO.tips), 'cv.causo'] };         // o que fica guardado de quem já viu a apresentação e as dicas
 /** Os sons do menu (#189), em toda tela por onde qualquer caso passe: botão tocado tem som, e na partida não. Quem confere qual deles é, e que é um só, é o caso "sons do menu". */
 const rang = new Set(), rung = () => {
-  window.rings = { seen: [], bad: [] };
+  const rings = { seen: { push: k => sons4test('ouvido', k) }, bad: { push: k => sons4test('mudo', k) } };      // direto para fora da página: recarregar não apaga o que já se ouviu
   let last = -1e9, n = 0, turn = 0;
   const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (window.guitarrero?.navOf?.(this.buffer)) { n++; last = performance.now(); } return start.apply(this, a); };
   const where = () => [...document.querySelectorAll('dialog[open]')].at(-1)?.id || guitarrero.screen, quiet = () => ['jogo', 'aula', 'cena', 'assistindo'].includes(guitarrero.screen) || document.querySelector('#afinar')?.open || guitarrero.screen === 'editor' && guitarrero.sounding();     // com a música soando, o editor também se cala
@@ -87,10 +87,16 @@ const rang = new Set(), rung = () => {
     }, 80);
   }, true);
 };
+/** Muda opções guardadas e recarrega. Vai por último, na saída da página: até lá o jogo ainda pode gravar as dele por cima. */
+async function reopen(p, change) {
+  await p.evaluate(c => addEventListener('pagehide', () => { localStorage.guitarrero = JSON.stringify({ ...JSON.parse(localStorage.guitarrero), ...c }); }), change);
+  await p.reload(); await p.waitForSelector('.abrir-opcoes');
+}
 async function open(query = '', opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts }), p = await ctx.newPage();
   mine.getStore()?.push(ctx);
-  p.errors = []; p.urls = [];
+  p.errors = []; p.urls = []; p.mute = new Set();
+  await p.exposeFunction('sons4test', (kind, k) => { kind === 'ouvido' ? rang.add(k) : p.mute.add(k); });
   p.on('console', m => m.type() === 'error' && !m.location().url.startsWith('https://lrclib.net') && p.errors.push(m.text()));
   if (process.env.CASO) p.on('console', m => m.type() !== 'log' && !/GL Driver/.test(m.text()) && console.log('    navegador:', m.text().slice(0, 300)));
   p.on('pageerror', e => p.errors.push(process.env.CASO ? e.stack : e.message));
@@ -849,6 +855,9 @@ const cases = {
     await after('trocar de assunto', () => p.click('#assunto-som'), 'muda');
     await after('desligar', () => p.click('[data-opt=cry]'), 'desliga');
     await after('ligar', () => p.click('[data-opt=cry]'), 'liga');
+    await after('Controle', () => p.click('#assunto-controle'), 'muda');
+    await after('Meus botões', () => p.click('#abrir-botoes'), 'abre'); await p.waitForSelector('#botoes[open]');
+    await after('sair de Meus botões', () => p.click('#fechar-botoes'), 'fecha'); await p.waitForSelector('#opcoes[open]');
     await after('fechar', () => p.click('#fechar-opcoes'), 'fecha');
     await after('fechar pelo teclado', async () => { await p.click('.abrir-opcoes'); await p.waitForTimeout(120); await p.evaluate(() => { heard.length = 0; }); await p.keyboard.press('Escape'); }, 'fecha');
     // As telas em que nenhum outro caso clica: sair delas também soa
@@ -1151,7 +1160,7 @@ const cases = {
     await p.reload(); await p.waitForSelector('.abrir-opcoes'); await p.tap('.abrir-opcoes'); await enter(p); assert.deepStrictEqual(await pads(p), now, 'guardado depois de reabrir'); await p.keyboard.press('Escape'); await p.waitForTimeout(100); assert(await p.locator('#opcoes').evaluate(e => e.open), 'Esc volta para Opções'); await p.tap('#fechar-opcoes');
     // Uma música em cada arranjo, com setas, luas, slides e ligadas; pela pausa, os botões mudam sem perder a partida
     const said = [], play = async (q, kind) => {
-      if (kind < 2) { await q.evaluate(k => { const o = JSON.parse(localStorage.guitarrero); o.lanes = 4; o.botoes = k; localStorage.guitarrero = JSON.stringify(o); }, kind); await q.reload(); await q.waitForSelector('.abrir-opcoes'); }
+      if (kind < 2) await reopen(q, { lanes: 4, botoes: kind });
       const name = ['fliperama', 'lado-a-lado', 'livre'][kind];
       await begin(q, 'Baião do Quintal', 'Expert', 4); await fingers(q); await at(q, 9000); await shot(q, `botoes-${name}-na-musica`); await at(q, 14000);
       const s = await stat(q), n = await q.evaluate(() => guitarrero.play.notes.filter(n => n.ms < guitarrero.now() - 400).length);
@@ -1163,7 +1172,7 @@ const cases = {
     await p.locator('#arranjo .principal').tap(); await p.tap('#fechar-opcoes'); assert.strictEqual(await p.evaluate(() => guitarrero.screen), 'pausa'); await p.click('[data-in=pausa] [data-foco]'); await p.waitForFunction(() => guitarrero.screen === 'jogo'); await p.waitForTimeout(100);      // o quadro seguinte é que alarga a tela
     assert.deepStrictEqual(await pads(p), first); await p.evaluate(() => { window.halt = false; }); await p.waitForFunction(h => guitarrero.play.hits > h + 2, hits, { timeout: 15000 });
     // Em pé se toca nos pinos: sem botões, e a linha some de Opções
-    const up = more[0]; await up.setViewportSize({ width: 390, height: 844 }); await up.evaluate(() => { const o = JSON.parse(localStorage.guitarrero); o.up = true; localStorage.guitarrero = JSON.stringify(o); }); await up.reload(); await up.waitForSelector('.abrir-opcoes');
+    const up = more[0]; await up.setViewportSize({ width: 390, height: 844 }); await reopen(up, { up: true });
     await up.tap('.abrir-opcoes'); assert.strictEqual(await up.locator('#abrir-arranjo').evaluate(e => e.hidden), true, 'arranjo em pé'); await up.tap('#fechar-opcoes'); await begin(up, 'Baião do Quintal', 'Fácil', 4); assert.deepStrictEqual(await pads(up), []); await at(up, 3000); await shot(up, 'botoes-em-pe');
     for (const x of [p, ...more]) assert.deepStrictEqual(x.errors, []);
     return [p, `${said.join('; ')}; arrastar, guardar, reabrir, mudar pela pausa e voltar ao padrão`];
@@ -4759,7 +4768,7 @@ const chosen = n => (slice ? slice.includes(n) : !process.env.CASO || n === proc
     const from = Date.now();
     try {
       const [p, text] = await f();
-      for (const c of mine.getStore()) for (const q of c.pages?.() ?? []) { const r = await q.evaluate(() => window.rings).catch(() => null); if (r) { r.seen.forEach(k => rang.add(k)); assert.deepStrictEqual([...new Set(r.bad)], [], 'sons do menu'); } }
+      for (const c of mine.getStore()) for (const q of c.pages?.() ?? []) assert.deepStrictEqual([...q.mute ?? []], [], 'sons do menu');
       assert.deepStrictEqual(p.errors, [], `erros no console: ${p.errors.join(' | ').slice(0, 600)}`);
       console.log(`  ok   ${name}: ${text}`);
     } catch (e) {

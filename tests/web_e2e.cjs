@@ -1189,10 +1189,10 @@ const cases = {
     const dev = await p.context().newCDPSession(p), send = (type, pts) => dev.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
     // O toque sai daqui e, com a máquina ocupada, pode chegar tarde: a página anota a hora da música em que cada um chegou. O que chegou a tempo tem de valer; o atrasado repete na nota seguinte
     await p.evaluate(() => { window.felt = []; for (const k of ['touchstart', 'touchend']) addEventListener(k, () => felt.push(guitarrero.now()), true); });
-    const got = [], none = []; let late = 0;
+    const got = [], none = []; let late = 0, seen = false;
     const kinds = () => new Set(got.map(g => g[0]));
     while (got.length < 6 || kinds().size < 3 || none.length < 2) {              // nas duas últimas, só toca: não pode valer
-      const drag = got.length < 6 || kinds().size < 3, i = got.length + none.length + late;
+      const drag = got.length < 6 || kinds().size < 3;
       assert(late < 14, `${late} toques atrasados`);
       await p.evaluate(() => { felt.length = 0; });
       const [ms, pts, pull] = await p.evaluate(() => {
@@ -1201,7 +1201,7 @@ const cases = {
       });
       await p.waitForFunction(t => guitarrero.now() >= t - 40, ms, { polling: 5 });
       await send('touchStart', pts);
-      if (!i) await shot(p, 'arrastar');
+      if (!seen) { seen = true; await shot(p, 'arrastar'); await send('touchEnd', []); continue; }      // a foto para a tela no meio do arrasto: esta combinação não conta
       for (const d of drag ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? d : pull[s] === 3 ? -d : 0) * (s ? -1 : 1), y + (pull[s] === 4 ? d : pull[s] === 2 ? -d : 0)]));
       await send('touchEnd', []);
       await p.waitForFunction(t => guitarrero.play.notes.find(n => n.ms === t).st % 3, ms);

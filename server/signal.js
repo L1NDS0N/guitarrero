@@ -1,4 +1,4 @@
-// Sinalização da ligação direta: só estes campos passam, só para a outra pessoa da sala, com teto de tamanho e de taxa.
+// Sinalização da ligação direta: só estes campos passam, só para uma pessoa da mesma sala, com teto de tamanho e de taxa.
 import { int } from './songs.js';
 
 export const MAX_SIGNAL = 16384;
@@ -22,9 +22,9 @@ export function clean(m) {
   }
 }
 
-/** Cabe na cota desta conexão? O que passa é descartado, sem derrubar a partida. */
-export function fits(conn, size, now) {
+/** Cabe na cota desta conexão, que cresce com as pessoas a quem ela se liga (mates)? O que passa é descartado, sem derrubar a partida. */
+export function fits(conn, size, now, mates = 1) {
   const q = conn.signal ??= { since: now, count: 0, bytes: 0 };
   if (now - q.since > PER) Object.assign(q, { since: now, count: 0, bytes: 0 });
-  return ++q.count <= COUNT && (q.bytes += size) <= BYTES;
+  return ++q.count <= COUNT * mates && (q.bytes += size) <= BYTES * mates;
 }

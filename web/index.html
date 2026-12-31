@@ -236,9 +236,9 @@
     <div class="so-filtro"><div id="voz-filtros" role="group" aria-label="Filtro da voz"></div><div class="botoes"><button type="button" id="voz-ouvir">Ouvir como fico (3 s)</button><small>Grava e toca só aqui, sem sair do aparelho.</small></div></div>
     <div class="linha"><label for="voz-limiar">Limiar da voz automática<small>A barra é o seu microfone agora: ela deve passar da marca só quando você fala.</small></label><div id="voz-nivel"><i></i><input type="range" id="voz-limiar" min="-70" max="-15" step="1"></div></div>
     <div class="linha"><label for="voz-volume">Volume da voz</label><input type="range" id="voz-volume" min="0" max="100" step="5"></div>
-    <button type="button" role="switch" data-voz="vroom" aria-label="Voz nas salas"><span>Voz nas salas<small>Desligada, este aparelho não se liga ao da outra pessoa: nem ouve, nem fala</small></span><b></b></button>
-    <button type="button" role="switch" data-voz="vmute" aria-label="Silenciar a outra pessoa"><span>Silenciar a outra pessoa<small>Só para você</small></span><b></b></button>
-    <button type="button" role="switch" data-voz="vduck" aria-label="Baixar a música"><span>Baixar a música<small>Enquanto a outra pessoa fala</small></span><b></b></button>
+    <button type="button" role="switch" data-voz="vroom" aria-label="Voz nas salas"><span>Voz nas salas<small>Desligada, este aparelho não se liga a nenhum outro: nem ouve, nem fala</small></span><b></b></button>
+    <button type="button" role="switch" data-voz="vmute" aria-label="Silenciar os outros"><span>Silenciar os outros<small>Só para você</small></span><b></b></button>
+    <button type="button" role="switch" data-voz="vduck" aria-label="Baixar a música"><span>Baixar a música<small>Enquanto alguém fala</small></span><b></b></button>
     <button type="button" role="switch" data-voz="vclean" aria-label="Limpar o som"><span>Limpar o som<small>Tira ruído e eco e acerta o volume do microfone</small></span><b></b></button>
   </div>
   <p id="voz-aviso" role="status"></p>

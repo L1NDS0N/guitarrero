@@ -64,7 +64,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       try { m = JSON.parse(raw); } catch { return ws.close(4007, 'mensagem inválida'); }
       if (!m || typeof m !== 'object' || typeof m.t !== 'string') return ws.close(4007, 'mensagem inválida');
       if (raw.length > MAX && m.t !== 'rtc' && m.t !== 'list') return ws.close(1009, 'mensagem grande demais');
-      if (m.t === 'rtc') { const s = conn.room && !conn.room.cup && fits(conn, raw.length, now) && clean(m); if (s) rooms.relay(conn, s); return; }
+      if (m.t === 'rtc') { const k = rooms.mates(conn), s = k && fits(conn, raw.length, now, k) && clean(m); if (s) { conn.count--; rooms.relay(conn, s, m.to); } return; }      // tem cota própria: a de mensagens é da partida
       try { await receive(conn, m, now); } catch (e) { console.error(m.t, e); conn.err('erro', 'O servidor tropeçou. Tente de novo.'); }
     });
   });
@@ -94,9 +94,8 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
         if (!s || name.length < 2 || m.failed || !validResult(m, s) || now - s.at < songs.get(s.song).length_ms - LEAD) return conn.err('placar', 'Esse placar não entrou no ranking.');
         return conn.send({ t: 'rank', place: await db.save({ song: board(s), diff: s.diff, lanes: s.lanes, name, score: m.score, hits: m.hits, best: m.best }) });
       }
-      case 'ice': {                                   // só com duas pessoas na sala: a credencial custa
-        const r = conn.room;
-        if (r?.players.length === 2 && !r.cup && rooms.linked(r)) conn.send({ t: 'ice', ...await ice.for(r) });
+      case 'ice': {                                   // uma credencial por sala, e só com alguém para se ligar: ela custa
+        if (rooms.mates(conn)) conn.send({ t: 'ice', ...await ice.for(conn.room) });
         return;
       }
       case 'cup-new': case 'cup-enter': {

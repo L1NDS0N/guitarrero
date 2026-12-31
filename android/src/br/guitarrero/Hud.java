@@ -303,8 +303,8 @@ final class Hud {
             boolean total = p.team && from + i == 0, gone = out(q) > 0 || q.how == 1;
             if (q == m.crowd[m.you]) a.rect(x, at - ROW_H / 2, w, ROW_H, 0x47e8b83a);
             if (!p.team) a.painted("" + (from + i + 1), x + 7, at, 9, 10, 0xffffd8a0, 0, false);
-            if (!total) a.face(q.pic, x + 13, at - 6.5f, 13);
-            a.painted(q.name, x + (total ? 5 : 29), at, 9.5f, total ? 32 : 34, total ? 0xffffd36a : gone ? 0xffa89a8a : 0xffffe6b0, -1, false);
+            if (!total) a.face(q.talking && !q.mask.isEmpty() ? q.mask : q.pic, x + 13, at - 6.5f, 13);
+            a.painted(q.name, x + (total ? 5 : 29), at, 9.5f, total ? 32 : 34, total ? 0xffffd36a : q.talking ? 0xff9fe06a : gone ? 0xffa89a8a : 0xffffe6b0, -1, false);
             a.painted(q.how == 1 ? "caiu" : q.how == 2 ? "apagou" : q.how == 4 ? "saiu" : String.format(BR, "%,d", q.score), x + w - 4, at, 9.5f, total ? 56 : 31, total ? 0xffffd36a : gone ? 0xffe0705a : 0xffffecc4, 1, false);
         }
     }

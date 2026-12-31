@@ -35,7 +35,7 @@ async function fit({ f, mine, ms }) {
   say({ t: 'files', e: 'fit', f, off: out ? off : null });
 }
 const DO = {
-  set: c => talk.set(c.o), peer: c => talk.peer(c.you), signal: c => talk.signal(c.m), press: c => talk.press(c.on), hear: c => talk.hear(c.on), state: c => talk.state(c.s),
+  set: c => talk.set(c.o), peers: c => talk.peers(c.list), signal: c => talk.signal(c.m), press: c => talk.press(c.on), hear: c => talk.hear(c.on), state: c => talk.state(c.s),
   meme: c => share.meme(c) || say({ t: 'send', m: { t: 'meme', f: c.f, title: c.title } }),      // canal ainda fechado: pela sala
   turma: c => share.tell(c.sheets), offer: c => share.offer(c.files), want: c => { cards = c.cards; share.want(c.files); }, pause: c => share.pause(c.on), slow: c => { share.slow = c.on; }, drop: () => { share.drop(); notes.clear(); clean.clear(); }, fit,
 };

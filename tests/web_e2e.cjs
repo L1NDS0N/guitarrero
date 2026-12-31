@@ -2578,7 +2578,7 @@ const cases = {
     const url = await a.evaluate(() => guitarrero.net.url), room = await a.textContent('#sala-codigo');
     assert.deepStrictEqual(await a.locator('#sala-quantos button').allTextContents(), ['2', '3', '4', '6', '8']);
     await a.locator('#sala-quantos').getByRole('button', { name: '8' }).click(); await a.waitForFunction(() => /Faltam 7/.test(document.querySelector('#sala-gente').textContent));
-    assert(!await a.isVisible('#abrir-voz') && !await a.isVisible('#abrir-bloco'), 'sem ligação direta'); await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
+    assert(await a.isVisible('#abrir-voz') && !await a.isVisible('#abrir-bloco'), 'voz para todos, envio de músicas não'); await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
     for (let i = 1; i < 8; i++) {
       const ws = new WebSocket(url), say = m => ws.readyState === 1 && ws.send(JSON.stringify(m)), one = { ws, say, load: null, crowd: 0 };
       ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'load') { one.load = m; say({ t: 'loaded' }); } if (m.t === 'stands') one.crowd++; if (m.t === 'hurt') one.hurt = m.name; });
@@ -2607,6 +2607,33 @@ const cases = {
     for (const o of all) o.ws.close();
     assert.deepStrictEqual(a.errors, []);
     return [a, 'oito na mesma partida: uma mensagem de placar para todos, saída no meio e colocação'];
+  },
+  async 'voz na turma'() {                                  // três páginas, uma ligação para cada par: quem fala aparece, sala grande não manda música, e quem sai não derruba os outros
+    const all = await Promise.all([open('?auto'), open('?auto'), open('?auto')]), [a, b, c] = all;
+    const enter = async (p, n) => { await p.click('#abrir-duelo'); await p.fill('#apelido', n); }, up = (p, n) => p.waitForFunction(k => { const l = guitarrero.voice.talk.lines; return l.length === k && l.every(x => x.link === 'direta'); }, n, { timeout: 25000 });
+    const seen = (p, who, on) => p.waitForFunction(([n, v]) => [...document.querySelectorAll('#sala-gente li')].some(l => l.textContent.startsWith(n) && l.classList.contains('falando')) === v, [who, on], { timeout: 6000 });
+    await enter(a, 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await a.locator('#sala-quantos').getByRole('button', { name: '4' }).click(); await a.waitForFunction(() => /Faltam 3/.test(document.querySelector('#sala-gente').textContent));
+    const code = await a.textContent('#sala-codigo');
+    for (const [p, n] of [[b, 'Maria'], [c, 'Tonho']]) { await enter(p, n); await p.fill('#codigo', code); await p.getByRole('button', { name: 'Entrar' }).click(); await p.waitForFunction(() => guitarrero.screen === 'sala'); }
+    await Promise.all(all.map(p => up(p, 2)));
+    assert.match(await a.textContent('#sala-voz'), /Voz para todos.*endereço da sua internet/); assert(!await a.isVisible('#abrir-bloco'));
+    assert.deepStrictEqual(await a.evaluate(() => [guitarrero.voice.conf.mode, guitarrero.voice.talk.mic ?? null, guitarrero.voice.talk.state('1')]), ['off', null, false], 'microfone fechado, e o placar pelo servidor');
+    await b.click('#abrir-voz'); await b.locator('#voz [data-modo=ptt]').click(); await b.waitForFunction(() => guitarrero.voice.talk.mic);
+    assert.match(await b.textContent('#voz-ligacao'), /com todo mundo/); await shot(b, 'voz-turma'); await b.click('#fechar-voz');
+    await b.keyboard.down('v'); await Promise.all([seen(a, 'Maria', true), seen(c, 'Maria', true)]); await shot(a, 'voz-turma-sala');
+    assert.strictEqual(await a.locator('#sala-gente .falando').count(), 1, 'só ela fala');
+    await b.keyboard.up('v'); await Promise.all([seen(a, 'Maria', false), seen(c, 'Maria', false)]);
+    // Na partida, o nome de quem fala fica verde; e um sai sem derrubar a ligação dos outros dois
+    for (const p of all) await p.click('#sala-pronto');
+    await Promise.all(all.map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 30000 })));
+    await at(a, 3000); await b.keyboard.down('v'); await a.waitForFunction(() => guitarrero.voice.who.size && guitarrero.mate?.crowd.some(q => q.name === 'Maria' && q.talking), null, { timeout: 6000 }); await shot(a, 'voz-turma-jogo');
+    const kept = await a.evaluateHandle(() => guitarrero.voice.talk.lines[0].pc);
+    await c.close(); await a.waitForTimeout(3000);       // quem caiu ainda pode voltar: a vaga continua dela
+    assert(await a.evaluate(pc => pc.connectionState === 'connected' && guitarrero.voice.talk.lines.some(l => l.pc === pc), kept), 'a ligação dos outros dois segue');
+    await b.keyboard.up('v');
+    assert.deepStrictEqual([...a.errors, ...b.errors], []);
+    return [a, 'três pessoas, uma ligação por par, quem fala aparece na sala e na partida, e quem cai não derruba os outros'];
   },
   async cordas() {                                          // vibra no acerto, afrouxa no erro, arrebenta depois de uma sequência grande
     const p = await open('?auto');

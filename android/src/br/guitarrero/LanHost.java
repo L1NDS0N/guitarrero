@@ -72,7 +72,7 @@ final class LanHost {
         String name, key, pic, part, way;                   // way: com o que toca agora
         List<String> wear = java.util.Collections.emptyList();      // adornos do rosto, só as chaves
         Conn conn;
-        int diff = 1;
+        int diff = 1, n;                                    // n: o número dela na sala, que não muda quando alguém sai
         boolean ready, loaded;
         long score, combo, mult, rock, hits, best;
         boolean hasState;
@@ -95,7 +95,7 @@ final class LanHost {
         final LanPapo papo = new LanPapo();
         LanCup.Match cup;                                   // partida de torneio
         String code, phase = "sala", mode = "dupla";
-        int lanes = 4, pos, size = 2;
+        int lanes = 4, pos, size = 2, next;
         String arrows = "cada", hands = "cada";            // setas: cada pessoa com as suas Opções, todas com, ou todas sem; no celular: livre, só os polegares ou a mão na câmera
         boolean same;                                       // mesma dificuldade: vale a de quem manda na sala
         List<JSONObject> list = new ArrayList<>();
@@ -276,8 +276,15 @@ final class LanHost {
             if (t.isEmpty()) throw new IOException("mensagem inválida");
             boolean rtc = t.equals("rtc");                  // só a sinalização da voz e a lista do bloco podem ser grandes
             if (!rtc && !t.equals("list") && raw.length() > 2048) throw new IOException("mensagem grande demais");
-            JSONObject signal = rtc && quota.fits(raw.length(), now) ? Signal.clean(m) : null;
-            if (rtc && signal == null) return;
+            JSONObject signal = null;
+            if (rtc) {
+                Room r = room;
+                int mates = r == null || r.cup != null ? 0 : r.players.size() - 1;
+                if (mates > 0 && quota.fits(raw.length(), now, mates)) signal = Signal.clean(m);
+                if (signal == null) return;
+                count--;                                    // tem cota própria: a de mensagens é da partida
+                signal = Online.with(signal, "to", m.optInt("to", -1));
+            }
             synchronized (LanHost.this) {
                 try { receive(this, rtc ? signal : m, t, now); } catch (RuntimeException e) { err("erro", "A sala tropeçou. Tente de novo."); }
             }
@@ -419,7 +426,7 @@ final class LanHost {
     private Player seat(Room r, Conn c, String name, String pic, String key, int v, String part) {
         Player p = new Player();
         p.part = java.util.Arrays.asList(Studio.PARTS).contains(part) ? part : "guitarra";
-        p.name = name; p.pic = pic; p.key = key; p.conn = c; p.v = v;
+        p.n = r.next++; p.name = name; p.pic = pic; p.key = key; p.conn = c; p.v = v;
         if (c != null) p.wear = c.wear;
         r.players.add(p);
         if (c != null) { c.room = r; c.player = p; }
@@ -468,7 +475,7 @@ final class LanHost {
         for (Player q : r.players) { q.have.retainAll(ids); q.total = 0; }
     }
     private JSONObject player(Room r, Player q) {
-        JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic, "wear", q.wear.isEmpty() ? null : new JSONArray(q.wear), "diff", q.diff, "part", part(r, q), "ready", q.ready, "way", q.way, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
+        JSONObject o = Online.msg("p", "n", q.n, "name", q.name, "pic", q.pic, "wear", q.wear.isEmpty() ? null : new JSONArray(q.wear), "diff", q.diff, "part", part(r, q), "ready", q.ready, "way", q.way, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
         o.remove("t");
         return o;
     }
@@ -722,9 +729,17 @@ final class LanHost {
             case "state": state(r, p, m); return;
             case "cast": cast(r, p, m); return;
             case "ice":                                     // na mesma rede os aparelhos se acham sozinhos, sem STUN nem internet; no torneio não há ligação direta
-                if (r.size == 2 && r.players.size() == 2 && r.cup == null) c.send(Online.msg("ice", "turn", false, "servers", new JSONArray()));
+                if (r.players.size() > 1 && r.cup == null) c.send(Online.msg("ice", "turn", false, "servers", new JSONArray()));
                 return;
-            case "rtc": { Player o = r.size == 2 && r.cup == null ? other(r, p) : null; if (o != null && o.conn != null) o.conn.send(Signal.place(m, c.s.getInetAddress().isLoopbackAddress() ? null : c.s.getInetAddress().getHostAddress())); return; }
+            case "rtc": {                                   // na sala grande, para a pessoa do número to, que recebe em from o de quem mandou
+                int to = m.optInt("to", -1);
+                Player o = null;
+                if (r.cup == null) { if (r.size == 2) o = other(r, p); else for (Player q : r.players) if (q != p && q.n == to) o = q; }
+                m.remove("to");
+                if (r.size > 2) Online.with(m, "from", p.n);
+                if (o != null && o.conn != null) o.conn.send(Signal.place(m, c.s.getInetAddress().isLoopbackAddress() ? null : c.s.getInetAddress().getHostAddress()));
+                return;
+            }
             case "end": end(r, p, m); return;
             case "ev": events(r, p, m); return;
             case "stands":                                  // abre ou fecha a plateia; também é como o aplicativo diz que sabe dela
@@ -749,7 +764,7 @@ final class LanHost {
         JSONObject m = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode, "arrows", r.arrows, "hands", r.hands, "part", part(r, p));
         if (r.cast.size() > 2) try {
             JSONArray who = new JSONArray();
-            for (Player q : r.cast) { JSONObject o = Online.msg("p", "name", q.name, "pic", q.pic); o.remove("t"); who.put(o); }
+            for (Player q : r.cast) { JSONObject o = Online.msg("p", "n", q.n, "name", q.name, "pic", q.pic); o.remove("t"); who.put(o); }
             m.put("you", r.cast.indexOf(p)).put("players", who);
         } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
         p.conn.send(m);

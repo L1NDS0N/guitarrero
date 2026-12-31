@@ -309,9 +309,9 @@ function drawCrowd(c, p, mate, x, y, w, l = crowdRows(p, mate), from = 0) {
     const m = y + 1.5 + (i + 0.5) * ROW_H, gone = q.how === 1 || q.how === 2 || q.how === 4;
     if (q.me) { c.fillStyle = 'rgba(232,184,58,.28)'; c.fillRect(x, m - ROW_H / 2, w, ROW_H); }
     if (p.mode === 'duelo') painted(c, `${from + i + 1}`, x + 7, m, 9, '#ffd8a0');
-    if (!q.total) { c.globalAlpha = gone ? 0.45 : 1; face(c, q.pic, x + 13, m - 6.5, 13); c.globalAlpha = 1; }
+    if (!q.total) { c.globalAlpha = gone ? 0.45 : 1; face(c, q.talking && q.mask || q.pic, x + 13, m - 6.5, 13); c.globalAlpha = 1; }
     const s = q.how === 1 ? 'caiu' : q.how === 2 ? 'apagou' : q.how === 4 ? 'saiu' : q.score.toLocaleString('pt-BR');
-    painted(c, q.name, x + (q.total ? 5 : 29), m, fitted(c, q.name, 9.5, q.total ? 32 : 34), q.total ? '#ffd36a' : gone ? '#a89a8a' : '#ffe6b0', 'left');
+    painted(c, q.name, x + (q.total ? 5 : 29), m, fitted(c, q.name, 9.5, q.total ? 32 : 34), q.total ? '#ffd36a' : q.talking ? '#9fe06a' : gone ? '#a89a8a' : '#ffe6b0', 'left');      // verde: falando agora
     painted(c, s, x + w - 4, m, fitted(c, s, 9.5, q.total ? 56 : 31), q.total ? '#ffd36a' : gone ? '#e0705a' : '#ffecc4', 'right');
   });
 }

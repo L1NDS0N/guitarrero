@@ -17,7 +17,7 @@ final class PalsScreen {
     private static final int SOFT = 0xcc2a1510, SAY = 0xff7a1f12, NEW = 0xff14376e;
     private static final String WAKE = "Chamando o servidor... Se ele estava dormindo, leva até um minuto.";
     private static final String[] DAY = {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"};
-    private static final java.util.Set<String> MINE = new java.util.HashSet<>(java.util.Arrays.asList("me", "people", "who", "friends", "friend", "chat", "said", "reported", "daring", "dared", "dare-end"));
+    private static final java.util.Set<String> MINE = new java.util.HashSet<>(java.util.Arrays.asList("me", "people", "who", "friends", "friend", "chat", "said", "reported", "daring", "dared", "dare-end", "yard", "yard-said", "yard-dots", "yard-reported", "yard-off"));
     final Pals data = new Pals();
     private final Game g;
     private final Art a;
@@ -62,10 +62,11 @@ final class PalsScreen {
         try { if (want != null) m.put("show", want.getBoolean("show")); } catch (JSONException e) { throw new IllegalStateException(e); }
         wan.me = m;
     }
-    private void agree(boolean show) { g.host.save("folk", "1"); want = Online.msg("me-set", "show", show); key = null; said = WAKE; same(); }
+    void agree(boolean show) { g.host.save("folk", "1"); want = Online.msg("me-set", "show", show); key = null; said = WAKE; same(); }
     /** Fora da tela a pessoa não está no jogo: some da lista, e volta quando o jogo volta. */
     void pause() { if (wan.me == null) return; away = true; wan.close(); }
     void lost() {
+        g.roda.lost();
         if (data.talk != null && !data.talk.wait.isEmpty() && draft.isEmpty()) draft = data.talk.wait.get(0).optString("text");
         data.clear();
         if (wan.me != null) retryAt = clock() + 8000 + (long) (Math.random() * 8000);
@@ -74,7 +75,7 @@ final class PalsScreen {
     /** A cada quadro. playing: há música em andamento, e ninguém chama nem avisa. */
     void tick(boolean playing) {
         long now = clock();
-        if (away) { away = false; data.clear(); retryAt = 0; if (view.equals("conversa") || view.equals("perfil")) view = tab; if (wan.me != null) wan.connect(); }
+        if (away) { away = false; data.clear(); g.roda.lost(); retryAt = 0; if (view.equals("conversa") || view.equals("perfil")) view = tab; if (wan.me != null) wan.connect(); }
         same();
         if (retryAt != 0 && now >= retryAt) { retryAt = 0; if (wan.me != null) wan.connect(); }
         data.tick(now);
@@ -105,7 +106,7 @@ final class PalsScreen {
     void back() {
         if (data.id == null || view.equals("lista") || view.equals("amigos")) { data.talk = null; said = ""; if (from == Game.Screen.MENU) g.toMenu(); else g.go(from); }
         else if (view.equals("conversa") && data.who != null) go("perfil", null);
-        else if (from == Game.Screen.ROOM || from == Game.Screen.END) { view = tab; g.go(from); }
+        else if (from == Game.Screen.ROOM || from == Game.Screen.END || from == Game.Screen.YARD) { view = tab; g.go(from); }
         else go(tab, null);
     }
 
@@ -113,10 +114,12 @@ final class PalsScreen {
 
     void got(JSONObject m) {
         String t = m.optString("t");
+        if (t.startsWith("yard")) { g.roda.got(m); return; }
         boolean here = g.screen == Game.Screen.PALS;
         if (t.equals("said") && !m.isNull("err") && data.talk != null) for (JSONObject w : data.talk.wait) if (w.optLong("c") == m.optLong("c") && draft.isEmpty()) draft = w.optString("text");      // não saiu: volta para onde foi escrita
         String text = data.got(m, clock());
         if (t.equals("me")) {
+            g.roda.known(data.id != null);
             if (data.id != null) {
                 if (want != null && want.optBoolean("show") != data.show) wan.send(want);      // já tinha perfil de outro aparelho: vale o que escolheu agora
                 want = null; busy = false;

@@ -20,6 +20,7 @@ final class Yard {
     static final String[] PLACES = {"Quintal", "Feira", "Encruzilhada"};
     static final int[] OVER = {0x02030e, 0x323053, 0x2c2d58};      // a cor do céu de cada um, lá no alto, para a tela em pé
     int place;                                              // um de PLACES; as contas são as de venue(), em shared/cena/web.c
+    boolean inside;                                         // a roda de conversa (RodaScreen) é sempre no quintal
     private int shown;
     Stage stage;
     double beat;
@@ -70,7 +71,7 @@ final class Yard {
     void draw(long t) {
         owed = Math.min(6, owed + Math.max(0, t - last) * 60 / 1000.0);
         last = t;
-        int now = stage != null && stage.fair(place) ? place : 0;
+        int now = stage != null && stage.fair(place) && !inside ? place : 0;
         if (now != shown) { Cena.venue(shown = now); figures = 0; }
         if (owed >= Math.max(cost > 6 ? 2 : 1, detail > 1 ? detail : 1) - 0.2 || figures == 0) {      // aparelho lento ou perfil leve: o cenário a 30 ou 20 por segundo, as notas a 60
             int dt = (int) Math.max(1, Math.round(owed));

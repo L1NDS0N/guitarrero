@@ -75,10 +75,12 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `chat {id}`, `read {id, n}`, `say {id, text, c}` | abrir a conversa com um amigo, marcar como lida, escrever (`c` volta na resposta) |
 | `dare {id, song, diff, lanes}`, `dare-back {id, on}`, `dare-off` | desafiar, responder, desistir |
 | `papo-on {on}`, `papo {text}`, `papo-report {n}` | chat da sala: liga ou desliga; escreve; denuncia quem mandou a mensagem `n` |
+| `yard-in`, `yard-out`, `yard-say {text, c}`, `yard-dots {on}`, `yard-report {id}` | Quintal: entra, sai, fala, está escrevendo, denuncia |
 | `stands {on}` | quem joga abre (`true`) ou fecha a plateia; é também como o jogo diz que sabe dela. Sem isso dos dois, ninguém assiste |
 | `ev {n, k, e}` | só com plateia, ou com a outra pessoa querendo ver: eventos da partida (`web/js/tape.js`). `n` é o número do primeiro, `e` são três inteiros por evento (hora na música, tipo, valor), até 70 por lote; `k` diz como a tela mudou as notas |
 | `view {on, n}` | sala de duas, na partida: quero (ou não) ver a esteira da outra pessoa, a partir do evento `n` dela. Sem esse pedido, e sem plateia, ela não manda `ev`; jogo ou servidor antigo ignora o recado, e fica só o placar |
-| `watch {room}` | assistir, sem nome; a conexão só entra e sai (`leave`), com cota de 15 mensagens por segundo |
+| `watch {room}` ou `watch {id}` | assistir, sem nome, com o código ou pela lista; a conexão só entra, sai (`leave`) e reage, com cota de 15 mensagens por segundo |
+| `cheer {k}` | reação de quem assiste: `palma`, `assobio` ou `fogo`; vale uma a cada 1,5 s por pessoa |
 | `ice` | pede os endereços de STUN e TURN; só em sala de duas pessoas, e com as duas nela |
 | `rtc {k, id, ...}` | sinalização, repassada só à outra pessoa: `oi`, `offer`, `answer`, `ice`, `again`, `bye` (`signal.js`). `oi {on, f}`: `on`, este aparelho ouve; `f`, filtro de voz (0 a 31, opcional) |
 | `meme {f, title}` | meme para a sala (`memes.js`): só o nome de um arquivo da pasta de sons do MyInstants e o título, um a cada 5 s por pessoa; endereço é recusado. Com a ligação direta de pé, vai por ela, conferido por quem recebe |
@@ -99,13 +101,14 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `crowd {list, team?}` | partida com mais de duas pessoas: o placar de todas numa mensagem só, até 5 vezes por segundo, na ordem de `load.players`; cada uma é `[pontos, multiplicador, ponteiro, como está]` (0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu). Toma o lugar de `state` |
 | `aimed {power, name}` | partida com mais de duas pessoas: quem o meu feitiço pegou (o adversário que está na frente); `hurt` leva o `name` de quem soltou |
 | `meme {f, title, name}` | meme de alguém da sala; jogo antigo ignora |
-| `rooms {list}` | salas esperando gente; a privada vem sem `id`, e o código nunca vai na lista |
+| `rooms {list, live}` | salas esperando gente; a privada vem sem `id`, e o código nunca vai na lista. `live`: partidas em jogo para assistir (`id, song, mode, lanes, n, players`) |
 | `load`, `go {at}` | carregar a música; largada na hora `at` do relógio do servidor |
 | `state`, `team {rock}`, `hurt {power}` | placar da outra pessoa, ponteiro da dupla, feitiço recebido |
 | `ice {turn, servers}`, `rtc` | endereços para a ligação direta; sinalização da outra pessoa |
 | `result`, `left {name}` | resultado, saída |
 | `stands {n, open, on, next, view}` | para quem joga: quantos assistem, se está aberta, a escolha desta pessoa, e o próximo evento que a sala espera (depois de uma queda, o jogo recomeça daí); `view`: a outra pessoa da sala quer ver esta esteira, e os lotes passam a sair a cada 100 ms |
-| `seat {phase, song, mode, lanes, n, at?, players}` | para quem assiste: a sala vista de fora, sem código, chave nem endereço |
+| `seat {phase, song, mode, lanes, n, cheer, at?, players}` | para quem assiste: a sala vista de fora, sem código, chave nem endereço; `cheer`: esta sala aceita reações |
+| `cheer {n}` | para quem joga e quem assiste: quantas de cada reação (palma, assobio, fogo) chegaram no último meio segundo |
 | `tape {at, who, k, n, e}`, `final`, `out {why}` | para quem assiste (e `tape`, da outra pessoa, para quem pediu com `view`): eventos de cada pessoa, na ordem e desde o começo; resultado; a plateia fechou ou a sala acabou |
 | `rank {place}`, `top {list}`, `err {code, text}` | ranking e recusas |
 | `me {id, show, chat}` | quem este aparelho é na lista; `id` nulo: conta não reconhecida |
@@ -115,6 +118,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `daring {id, name, ms}`, `dared {id, name, pic, friend, song, diff, lanes, ms}`, `dare-end {id, name, why}` | convite saiu, convite chegou, convite acabou (`recusou`, `demora`, `saiu`, `tocando`, `desistiu`, `aceito`). Aceito, vêm `room` e `load`, com `mode: "desafio"` |
 | `reported {id}` | denúncia guardada e pessoa bloqueada |
 | `papo-on {on, others}`, `papo {n, me, name, pic, text}`, `papo-reported {n, name, kept}` | chat da sala: quantas pessoas recebem o que eu escrever; mensagem, ou `err` e `text`; a denúncia, e se ficou cópia |
+| `yard {total, list}`, `yard-said {id, name, pic, text}`, `yard-dots {id, on}`, `yard-reported {id, name}`, `yard-off` | Quintal: quantas pessoas há e as até oito que aparecem, com `me` na própria; fala, ou `err` e `text`; quem escreve; a denúncia; o chat foi desligado e a pessoa saiu |
 | `cup {code, phase, next, song, diff, lanes, max, people, rounds, you, boss, key?}` | tudo sobre o torneio entre amigos, a cada mudança; `phase` é `aberto`, `jogando` ou `fim`; `next`, quando começa a próxima fase (0: tocando); `boss`, quem manda. Em `rounds`, uma lista por fase: `a`, `b` e `w` são números em `people` (`b` nulo: passou direto), `s` os pontos dos dois, `on` a partida em andamento |
 | `cup-live {s}` | uma vez por segundo, para quem não está tocando: por partida da fase, `[pontos, ponteiro, multiplicador, sequência]` de cada um |
 | `cup-top {ever, list}` | ranking dos torneios: nome, pontos e estrelas de campeão |
@@ -139,6 +143,7 @@ Quem assiste refaz a partida no próprio aparelho, cerca de 2 s depois, a partir
 Só anda o que muda (`crowd.js`): sem plateia, quem joga não manda evento nenhum. Cada evento é conferido (tipo, ordem, hora, nota que existe e que só se
 resolve uma vez). A entrega sai em lotes a cada 200 ms, depois do placar de quem joga, e quem tem a ligação lenta espera, sem segurar os outros.
 Só sala de duas pessoas tem plateia. Limites: 20 pessoas por sala, 300 no servidor inteiro; na sala da Wi-Fi, 6. Depois de 5 códigos errados a conexão fecha.
+Só sala pública, com a plateia aberta pelos dois, aparece em `live`; a privada só se assiste com o código. As reações são três fixas, sem texto, somadas pela sala: dizem quantas, nunca de quem.
 
 ## Esteira da outra pessoa
 
@@ -188,6 +193,7 @@ placares. Não vale pontos nem prêmios, e não vai ao banco: se o servidor rein
 - **Amigos:** até 100, e a amizade só vale com o sim dos dois. **Bloqueio:** os dois deixam de se ver, em tudo; a outra pessoa não é avisada.
 - **Conversa particular:** só entre amigos. Cada mensagem some 7 dias depois de enviada: a leitura já não a mostra, e a limpeza de hora em hora a apaga. Até 300 letras e 200 mensagens por conversa.
 - **Chat da sala** (`papo.js`; na Wi-Fi, `LanPapo.java`): para todos da sala, com conta ou sem, antes, durante e depois da música. Fica só na memória, some com a sala, e quem chega não lê o que veio antes. Jogo antigo não recebe, e quem escreve é avisado.
+- **Quintal** (`quintal.js`, #251): um lugar só para todo mundo com conta e o chat ligado. O servidor repassa cada fala a quem está lá e a esquece: nada no banco, em registro ou na memória. Quem fala entra na tela dos outros no lugar de quem está calado há mais tempo. A denúncia bloqueia e fica contada, sem texto. As escolhas estão em `RULES`, no começo do arquivo.
 - **Denúncia:** bloqueia na hora e guarda por 30 dias uma cópia da conversa (até 50 mensagens). É a única cópia que passa dos 7 dias, e as telas dizem isso antes de a pessoa escrever. Na Wi-Fi não há quem leia: só cala os dois.
 
 Para ler as denúncias, abra `https://O-SEU-ENDERECO.onrender.com/denuncias` e cole a chave `DENUNCIAS_KEY`. O Render a sorteia sozinho pelo `render.yaml`; ela fica no painel dele, em

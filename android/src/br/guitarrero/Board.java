@@ -490,11 +490,12 @@ final class Board {
         hoop(e[0], e[1], e[2] * 1.04f, 1, 1.2f, to, 1);
     }
 
+    private static final float SKY = 270;                   // em pé, a letra fica no céu, entre a botija e Seu Zé, para não cobrir a turma; cantando, desce para junto das faixas
     private void words(Rules p, double now, long t, boolean touch) {
         boolean sing = !lyrics.isEmpty(), five = showChords && chords.ms.length > 0;
         boolean plate = touch && (!pins || wide) && mate != null && (mate.rival == null || mate.rival.spot == null);      // a placa da outra pessoa está no alto: os medalhões não entram nela
         double[] at = Rival.words(cx, plate ? 160 : cx != vw / 2 ? touch ? 62 : 68 : -1e9, vw - (touch ? 118 : 145));
-        sayX = five && !tall() ? (float) at[2] : cx; sayW = tall() ? 320 : five ? (float) at[3] : 400;
+        sayX = tall() && low == 0 ? cx - 15 : five && !tall() ? (float) at[2] : cx; sayW = tall() ? low == 0 ? SKY : 320 : five ? (float) at[3] : 400;
         if (sing) lyrics(now);
         if (five) hud.medals(chords, now, tall() ? cx - 26 : sing ? (float) at[0] : cx, 47, sing && !tall() && at[1] == 1);
         long age = t - msgAt, life = 1300 + msg.length() * 32;              // frase comprida fica mais tempo
@@ -515,8 +516,8 @@ final class Board {
         boolean on = now >= cur.start;
         int at = l.indexOf(cur), i = at + (on ? 1 : 0);
         int[][][] hot = lit;
-        if (on) sing(cur.text, tall() ? 196 : 43 + low, low > 0 ? 23 : 19, 0xfffff3cf, l == lines && at < hot.length ? hot[at] : null, now);
-        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? 217 : 60 + low, 15, 0xffb9aca0, null, now);
+        if (on) sing(cur.text, tall() ? low == 0 ? 84 : 196 : 43 + low, low > 0 ? 23 : 19, 0xfffff3cf, l == lines && at < hot.length ? hot[at] : null, now);
+        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? low == 0 ? 104 : 217 : 60 + low, 15, 0xffb9aca0, null, now);
     }
     float low;                                              // cantando, os versos descem para junto das faixas (SingScreen)
     private float sayX, sayW;                               // meio e largura da letra

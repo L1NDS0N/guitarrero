@@ -63,6 +63,7 @@ export const setLyrics = (l, melody) => { lyrics = l; lyrI = 0; heat = light(l, 
 const SUNG = '#ffc24d', HOT = '#ff7a1a';                    // a já cantada e a de agora, em brasa
 export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?? '';
 
+const SKY = 270;                                            // em pé, a letra fica no céu, entre a botija e Seu Zé, para não cobrir a turma; cantando, desce para junto das faixas
 function drawLyrics(c, now, x, room) {                               // verso atual e, em tom suave, o próximo
   if (lyrics[lyrI - 1]?.[1] > now) lyrI = 0;
   while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
@@ -77,8 +78,8 @@ function drawLyrics(c, now, x, room) {                               // verso at
     if (from) { c.fillStyle = SUNG; c.fillText(s.slice(0, from), left, y); }
     c.fillStyle = HOT; c.fillText(s.slice(from, to), left + (from ? c.measureText(s.slice(0, from)).width : 0), y);
   };
-  if (on) line(cur[2], up ? 196 : 43 + down, down ? 23 : 19, '#fff3cf', heat[lyrI]);
-  if (next && next[0] - now < 6000) line(next[2], up ? 217 : 60 + down, 15, '#b9aca0');
+  if (on) line(cur[2], up ? down ? 196 : 84 : 43 + down, down ? 23 : 19, '#fff3cf', heat[lyrI]);
+  if (next && next[0] - now < 6000) line(next[2], up ? down ? 217 : 104 : 60 + down, 15, '#b9aca0');
 }
 
 function drawMsg(c, star) {
@@ -423,7 +424,7 @@ function drawTail(c, p, now, keys, mate) {
   else if (keys && now < 6000) keys.forEach((k, l) => text(c, k, laneX(l, p.lanes) + dx, SY + 24, 15, '#ffe6b0', 'center', p.late ? 'Sancreek' : undefined));      // U e V, em Libras, são iguais na outra letra
   const [m, few, x, room] = words(W / 2 + side() + dx, (wide() || buttons() && !mate?.rival?.spot) && mate && !mate.crowd ? 160 : dx ? buttons() ? 62 : 68 : -1e9, W + 2 * side() - (buttons() ? 118 : 145));      // de lado, sem encostar no medalhão do multiplicador
   const up = tall(), five = hasChords();
-  if (lyrics.length) drawLyrics(c, now, five && !up ? x - side() : W / 2 + dx, up ? 320 : five ? room : 400);
+  if (lyrics.length) drawLyrics(c, now, up && !down ? W / 2 - 15 : five && !up ? x - side() : W / 2 + dx, up ? down ? 320 : SKY : five ? room : 400);
   if (five) medals(c, chords, now, up ? W / 2 - 26 : lyrics.length ? m - side() : W / 2 + dx, 47, few && !up && lyrics.length > 0);
   drawMsg(c, p.spOn);
 }

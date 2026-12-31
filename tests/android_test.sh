@@ -19,7 +19,7 @@ mkdir -p "$T/causo"; python3 -c "from PIL import Image; import json; [Image.open
 A="$B/assets-teste"; rm -rf "$A"; mkdir -p "$A/songs"; cp -r "$B/assets/." "$A"; rm -rf "$A/charts" "$A"/songs/*
 cp -r tests/songs/charts tests/songs/catalog.json "$A"; for f in baiao-do-quintal coco-do-lobisomem frevo-do-saci; do : >"$A/songs/$f.ogg"; done
 javac -nowarn -encoding UTF-8 -cp "$J" -d "$T" $(find tests/android -name '*.java') \
-  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceTheme|DeviceMix|DeviceRig|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion|DeviceMic|DeviceMeme|DeviceEye|/Bell\.java|/Hint\.java') "$B"/gen/br/guitarrero/{Cena,Tinta}.java
+  $(ls android/src/br/guitarrero/*.java | grep -vE 'MainActivity|Installed|Away|DeviceSound|DeviceTheme|DeviceMix|DeviceRig|DeviceDecoder|DeviceDisc|GlStage|WebVoice|WebEar|WebHand|DeviceMidi|DeviceMotion|DeviceMic|DeviceMeme|DeviceEye|DeviceSlip|/Bell\.java|/Hint\.java') "$B"/gen/br/guitarrero/{Cena,Tinta}.java
 node --input-type=module - >"$T/roteiro.json" <<'JS'
 import { Play, LANES, masks } from './web/js/game.js';
 import { sideOf, spin, HAMMER } from './web/js/thumbs.js';
@@ -197,6 +197,7 @@ console.log(JSON.stringify(out));
 JS
 node tests/olho_test.mjs
 node tests/eye_test.mjs "$T/olhar.json" "$T/olhar.imagens"
+node tests/arm_test.mjs "$T/braco.json"
 JSON="$J" node tests/olho_nativo_test.mjs
 node tests/android/mao_page.mjs "$B/assets/mao"
 node tests/edit_test.mjs "$T/edicao.json"

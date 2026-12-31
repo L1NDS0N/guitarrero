@@ -1,4 +1,5 @@
 // Câmera -> pontos das mãos, tudo no aparelho: a imagem vai só até o trabalhador (hand-worker.js) e se perde ali. Nada é gravado nem enviado.
+import { count, tally } from './laudo.js';
 import { FPS, SIZES, Gate, rest } from './eye.js';
 // O Android abre este mesmo arquivo no WebView (android/mao/), que troca os endereços em from.
 const HOME = new URL('../assets/mao/', import.meta.url), at = f => new URL(f, HOME).href;
@@ -69,7 +70,7 @@ export class Camera {
     this.#next();
   }
   #eye(side, files) {
-    const worker = new Worker(from.worker), eye = { side, worker, busy: false, wait: 0, from: 0, free: 0, timer: 0, rate: 0, last: 0, hand: null, since: 0 };
+    const worker = new Worker(from.worker), eye = { side, worker, tally: tally(), busy: false, wait: 0, from: 0, free: 0, timer: 0, rate: 0, last: 0, hand: null, since: 0 };
     (this.crew ??= []).push(worker);
     return new Promise((ok, no) => {
       const bad = m => { console.warn(`mão: ${m}`); no(fail('motor')); };
@@ -120,7 +121,8 @@ export class Camera {
     eye.worker.postMessage({ image, t, other: this.eyes[1 - eye.side].hand, lose: eye.lose, whole: this.whole }, [image]);
     eye.lose = false;
   }
-  #read(eye, { t, hand, ms, error }) {
+  #read(eye, { t, hand, ms, error, pix, hunt, form }) {
+    count(eye.tally, { hand, ms, pix, hunt }, performance.now() - eye.from); this.format = form ?? this.format;
     if (!this.eyes.includes(eye)) return;                   // de uma câmera que já fechou
     eye.busy = false; eye.free = rest(FPS[this.eye[0]], eye.from, performance.now() - eye.from);
     if (error) return console.warn(`mão: ${error}`);

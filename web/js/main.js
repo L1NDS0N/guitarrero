@@ -353,7 +353,7 @@ async function load(song) {
   show('carregando');
   $('#carga-nome').textContent = [song.title, playing(song).toLowerCase()].filter(Boolean).join(', ');
   $('#carga').value = 0;
-  $('#carga-erro').hidden = $('#sem-mao').hidden = true;
+  $('#carga-erro').hidden = $('#sem-mao').hidden = $('#de-novo').hidden = true;
   try {
     await snd.wake();
     const [ch] = song.own ? await openOwn(song) : await Promise.all([
@@ -369,6 +369,7 @@ async function load(song) {
     if (e.name === 'AbortError') { if (screen === 'carregando') show(room ? 'sala' : stands?.code ? 'plateia' : tour ? 'campanha' : 'musicas'); return false; }
     $('#carga-erro').hidden = false;
     $('#carga-erro').textContent = song.own ? 'Este navegador apagou a música. Ponha o arquivo de novo.' : 'A música não chegou. Confira a internet e tente de novo.';
+    $('#de-novo').hidden = !!(song.own || match || attempt || stands?.code);      // na sala e no torneio, quem manda na hora de começar é a sala
     return false;
   }
 }
@@ -1102,7 +1103,7 @@ const onNet = {
 
 /** O rosto de alguém da sala, com os adornos de quem os tem. */
 const look = (p, size) => (p.wear ? vida.face(size, p.pic, p.wear) : perfil.wear(node('span', ''), p.pic));
-function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('fala', on); }
+function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('falando', on); }
 function drawRoom() {
   const host = room.you === 0, me = room.players[room.you], house = cat.songs.find(s => !s.own && s.id === room.song), parts = me.part && house ? studio.mapsOf(house) : [], two = parts.length > 1;      // servidor antigo não manda part
   $('#sala-codigo').textContent = room.room;
@@ -1836,6 +1837,7 @@ function setup() {
   setupBack(() => screen === 'menu' || screen === 'abertura');
   tick = listen(clicks, { play: snd.nav, still: () => ['jogo', 'aula', 'cena', 'assistindo'].includes(screen) || $('#afinar').open || screen === 'editor' && snd.sounding(), asks: ['pergunta', 'meme-pede', 'receber', 'chamado'] });
   $('#tocar').onclick = begin;
+  $('#de-novo').onclick = () => begin(singing);
   $('#cancelar').onclick = () => { if (match) leaveRoom(); else if (attempt) attemptStop(); else if (loading) loading.abort(); else if (stands?.code) show('plateia'); else { maos?.close(); canto?.shut(); singing = false; drawList(); toList(); } };
   $('#voltar').onclick = resume;
   $('#fim-proxima').onclick = playNext;

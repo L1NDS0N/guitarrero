@@ -113,7 +113,7 @@ def main(out):
     for f in ("motor.wasm", "rapido.wasm", "redes.json"):
         shutil.copy(WEB / "assets/ouvido" / f, a / "ouvido")
     shutil.copytree(ROOT / "android/mao", a / "mao", dirs_exist_ok=True)       # página que lê a mão pela câmera; as redes o aplicativo baixa na primeira vez (Nets.java)
-    for f in ("camera", "eye", "hands", "air", "arm", "armview", "libras", "escola", "maos", "hand-worker", "olho"):
+    for f in ("camera", "eye", "hands", "air", "arm", "armview", "libras", "escola", "maos", "hand-worker", "olho", "laudo"):
         shutil.copy(WEB / "js" / f"{f}.js", a / "mao")
     (a / "mao/base.css").write_text((WEB / "css/style.css").read_text().split("/* Até aqui, vai também na página da câmera do Android")[0])      # papel, letra e botões, os mesmos da web
     shutil.copy(WEB / "css/mao.css", a / "mao/maos.css")

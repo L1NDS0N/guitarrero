@@ -6,6 +6,7 @@ import { Air, lagOf, fixOf } from './air.js';
 import { Signs, SIGNS } from './libras.js';
 import { Escola } from './escola.js';
 import { Arm, Lesson, sane, MOST } from './arm.js';
+import { report } from './laudo.js';
 import { drawArm, drawBands, drawRings } from './armview.js';
 const MOLD = new URL('../assets/moldura.webp', import.meta.url), WIDE = 146, EDGE = 9, TOP = 17;       // a moldura (tools/moldura.py): a largura da imagem, a beirada de papel e o alto, com o prego e o barbante
 const SHEET = new URL('../assets/mao/sinais.webp', import.meta.url);     // V E A U L O, 256 pontos cada, a mão direita vista de frente
@@ -151,10 +152,18 @@ export class Maos {
     this.intro = el('p');
     const title = el('h2', 'Tocar com gestos'), shot = el('div', '', 'moldura'), left = el('section', '', 'mao-imagem'), right = el('section', '', 'mao-lado');
     title.id = 'mao-titulo';
+    let taps = [];                                          // cinco toques seguidos no título abrem os registros (laudo.js)
+    title.onclick = () => { const now = performance.now(); taps = [...taps.filter(t => now - t < 2500), now]; if (taps.length >= 5) { taps = []; this.#log(); } };
+    this.log = el('section', '', 'mao-laudo'); this.log.hidden = true; this.log.setAttribute('aria-label', 'Registros dos gestos');
+    this.text = el('pre'); this.text.tabIndex = 0;
+    this.copy = act('Copiar', 'principal', () => this.#copy());
+    const foot = el('div', '', 'botoes'), back = act('', 'voltar', () => this.#logged(false)); back.append(el('b', 'Voltar'));
+    foot.append(back, this.copy);
+    this.log.append(el('h2', 'Registros'), el('small', 'Só números do leitor. Nada sai daqui se você não colar em algum lugar.'), this.text, foot);
     shot.append(this.view, this.go, this.bar);
     left.append(shot, this.speed, el('small', 'A imagem fica neste aparelho: nada é gravado nem enviado.'));
     right.append(this.intro, this.pins, this.school.box, this.say, this.row);
-    box.append(this.exit, title, this.tabs, left, right);
+    box.append(this.exit, title, this.tabs, left, right, this.log);
     this.#screen('fora');
   }
   get live() { return this.camera.live; }
@@ -174,7 +183,14 @@ export class Maos {
     this.view.setAttribute('aria-label', on ? 'Sua mão na câmera' : this.arm ? 'Desenho de um antebraço com quatro faixas de cor e os dedos da outra mão nelas' : 'Desenho de duas mãos com o polegar encostando em cada dedo');
     this.say.textContent = text ?? (on ? '' : name === 'abrindo' ? 'Abrindo a câmera...' : `Ligue a câmera para experimentar. Na primeira vez, baixa cerca de ${mb(this.signs)} MB.`);
   }
+  #log() { this.text.textContent = report(this, this.base); this.copy.textContent = 'Copiar'; this.#logged(true); this.copy.focus({ preventScroll: true }); }
+  #logged(on) { this.log.hidden = !on; if (on) this.box.dataset.laudo = ''; else delete this.box.dataset.laudo; }
+  async #copy() {
+    try { await (this.on.copy ? this.on.copy(this.text.textContent) : navigator.clipboard.writeText(this.text.textContent)); this.copy.textContent = 'Copiado'; }
+    catch { getSelection().selectAllChildren(this.text); this.copy.textContent = 'Copie o texto marcado'; }
+  }
   open(lanes) {
+    this.#logged(false);
     this.set(this.asked = lanes);
     [...this.tabs.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === this.mode));
     this.intro.textContent = this.signs ? 'Cada cor é uma letra do alfabeto manual de Libras. Aprenda cada uma na frente da câmera; as que você souber entram na música, uma de cada vez.'
@@ -221,7 +237,7 @@ export class Maos {
   stop() { this.close(); this.on.save(false, this.fix); }
   /** Solta a câmera; a escolha de tocar com gestos continua valendo. */
   close() { this.camera.close(); this.hands.reset(); if (this.arm) this.hands.known = this.taught; this.air = this.beats = this.waiting = null; this.#screen('fora'); }
-  leave() { this.shown = false; this.beats = null; if (this.name === 'abrindo') { this.camera.close(); this.#screen('fora'); } this.on.close(); }
+  leave() { if (!this.log.hidden) return this.#logged(false); this.shown = false; this.beats = null; if (this.name === 'abrindo') { this.camera.close(); this.#screen('fora'); } this.on.close(); }
 
   /** Antes da partida: liga a câmera, se preciso, e espera saber quanto ela atrasa. true: pode tocar. */
   async ready() {
@@ -247,7 +263,7 @@ export class Maos {
       return;
     }
     const { events, star } = this.hands.see(m.t, m.hands, m.wide);
-    if (this.arm && this.shown && this.hands.rested && this.rested !== this.hands.known) { this.rested = this.hands.known; this.note = [performance.now() + 3500, 'Pronto! Levante os dedos e toque uma cor de cada vez.']; }
+    if (this.arm && this.shown && this.hands.rested && this.rested !== this.hands.known) { this.rested = this.hands.known; this.on.rest?.(this.rested); this.note = [performance.now() + 3500, 'Pronto! Levante os dedos e toque uma cor de cada vez.']; }
     for (const e of events) {
       this.air?.put(e.t, e.held);
       this.on.event?.(e.t, e.held);

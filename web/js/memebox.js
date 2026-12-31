@@ -190,7 +190,7 @@ export class MemeBox {
     $('#memes-lista').replaceChildren(...all.map(m => {
       const li = el('li'), on = now?.f === m.f && !now.from, liked = this.fav.some(o => o.f === m.f);
       const hear = button(on ? 'Parar' : 'Ouvir', () => this.try(m), `${on ? 'Parar' : 'Ouvir'} ${m.title}, só para mim`), star = button(liked ? '★' : '☆', () => this.star(m), `${liked ? 'Tirar dos' : 'Pôr nos'} favoritos: ${m.title}`), go = button('Mandar', () => this.mail(m), `Mandar ${m.title}`);
-      go.className = 'principal'; go.disabled = !out;
+      go.disabled = !out;
       li.append(el('span', m.title), hear, star, go);
       return li;
     }));

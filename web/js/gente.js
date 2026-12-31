@@ -75,7 +75,7 @@ export class Gente {
       if (view === 'conversa') net.send({ t: 'chat', id });
     }
     this.draw();
-    if (view === 'perfil' || view === 'conversa') $('#jogadores-voltar').focus({ preventScroll: true });
+    $('#jogadores').scrollTop = 0; if (view === 'perfil' || view === 'conversa') $('#jogadores-voltar').focus({ preventScroll: true });
   }
   /** O perfil de alguém da sala ou do resultado. */
   see(id) { if (!this.open_) { $('#jogadores').showModal(); this.#alone = true; } this.go('perfil', id); }

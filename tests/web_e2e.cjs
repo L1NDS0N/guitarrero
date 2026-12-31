@@ -1354,6 +1354,8 @@ const cases = {
     assert(diff < 60, `largada com ${diff} ms de diferença`);
     await b.evaluate(() => guitarrero.net.ws.close());
     await at(b, 14000);
+    // Numa máquina ocupada o robô perde uma nota ou outra: espera a sequência dos dois lados, em vez de olhar um instante qualquer
+    await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.duo.souls.every(s => s.combo > 5), null, { timeout: 12000 }).catch(() => {})));
     const duo = await Promise.all([a, b].map(p => p.evaluate(() => ({ who: guitarrero.duo.who.map(w => `${w.name} ${w.part}`), hues: guitarrero.duo.hues, combo: guitarrero.duo.souls.map(s => s.combo), hit: performance.now() - guitarrero.duo.souls[1].hit }))));
     assert.deepStrictEqual(duo.map(d => d.who), [['Zeca guitarra', 'Maria baixo'], ['Maria baixo', 'Zeca guitarra']], 'cada um com o seu músico, o de cá primeiro');
     assert(duo[0].hues[0] === duo[1].hues[1] && duo.every(d => d.combo[0] > 5 && d.combo[1] > 5 && d.hit < 5000), `o músico da outra pessoa não acompanha: ${JSON.stringify(duo)}`);

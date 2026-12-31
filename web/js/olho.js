@@ -73,6 +73,7 @@ export class Olho {
     if (p.turn === 90) [X, Y] = [Y, flip(X, p.h)]; else if (p.turn === 180) [X, Y] = [flip(X, p.w), flip(Y, p.h)]; else if (p.turn === 270) [X, Y] = [flip(Y, p.w), X];
     const [a, u, v] = p.planes, at = q => q ? this.pixels + q[0] : 0;
     this.x.crop(at(a), p.kind, p.w, p.h, a[1], at(u), p.kind === 1 ? at(u) + 1 : at(v), u?.[1] ?? 0, ...X, ...Y, n, round ? 1 : 0, net.input);
+    for (let i = 0; i < 2; i++) this.x.soft?.(net.input, n);   // com uma passada só, no escuro a mão ainda some (#266); o motor guardado no navegador pode ser o de antes, sem isto
   }
   /** Procura uma palma na faixa de from a to da largura (0 a 1), fora da outra mão (other, os pontos dela); devolve o quadrado da mão, ou null. */
   find(from = 0, to = 1, other = null) {

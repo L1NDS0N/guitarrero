@@ -40,9 +40,10 @@ export function kindOf(b) {
 const WALK = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'PageUp', 'PageDown'];
 /** Liga os sons à página. play(nome), still(), asks: as janelas que são pergunta. Devolve quem avisa o que não é toque: say('certo'), say('erro'), say('passa'). */
 export function listen(clicks, { play, still, asks }) {
-  let due = false, walked = -1e9, back = -1e9;
-  const flush = () => { due = false; const n = clicks.take(performance.now(), still()); if (n) play(n, clicks.volume); };
+  let due = false, walked = -1e9, back = -1e9, shut = -1e9;      // shut: quando soou o fechar de uma janela, até o próximo gesto
+  const flush = () => { due = false; const n = clicks.take(performance.now(), still()); if (n) play(n, clicks.volume); if (n === 'fecha') shut = performance.now(); };
   const say = kind => { clicks.say(kind); if (!due) { due = true; setTimeout(flush); } };             // depois do clique e do que ele abriu, no mesmo instante
+  for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { shut = -1e9; }, true);
   // Na fileira de capas (data-escolhe), o toque numa que não era a escolhida só a escolhe: quem avisa é a música que mudou
   let fresh = null;
   addEventListener('pointerdown', e => { const b = e.target.closest?.('[data-escolhe] button'); fresh = b?.getAttribute('aria-current') === 'false' ? b : null; }, true);
@@ -53,11 +54,11 @@ export function listen(clicks, { play, still, asks }) {
   addEventListener('keydown', e => { if (WALK.includes(e.key)) walked = performance.now(); if (e.key === 'Escape') back = performance.now(); }, true);
   addEventListener('focusin', () => { if (performance.now() - walked < 60) say('passa'); });
   /** O controle, que não passa pelo teclado: andou (dir) ou voltou. */
-  say.pad = (dir, out) => { if (dir) walked = performance.now(); if (out) back = performance.now(); };
+  say.pad = (dir, out) => { shut = -1e9; if (dir) walked = performance.now(); if (out) back = performance.now(); };
   let tela = document.body.dataset.tela;
   new MutationObserver(list => {
     for (const { target: d } of list) {
-      if (d.tagName === 'DIALOG') say(d.open ? asks.includes(d.id) ? 'pergunta' : 'abre' : 'fecha');
+      if (d.tagName === 'DIALOG') { if (!d.open) say('fecha'); else if (asks.includes(d.id)) say('pergunta'); else if (performance.now() - shut > 150) say('abre'); }      // fechou, e a de baixo volta: é o mesmo gesto
       else if (d.id === 'menu') { if (performance.now() - back < 60) say('volta'); }       // os passos de Jogar são uma tela só
       else if (d === document.body && tela !== d.dataset.tela) { tela = d.dataset.tela; if (tela === 'carregando') say('largada'); else if (performance.now() - back < 60) say('volta'); }
     }

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { Olho } from '../web/js/olho.js';
 import { gaps, PRESS, FREE } from '../web/js/hands.js';
-import { W, H, scene, frame } from './maos/cenas.mjs';
+import { W, H, scene, night, frame } from './maos/cenas.mjs';
 
 const R = new URL('..', import.meta.url).pathname, D = `${R}build/olho`, AT = `${R}web/assets/mao/`, P = 'android/src/br/guitarrero', JAR = process.env.JSON ?? `${process.env.TOOLCHAINS ?? `${process.env.HOME}/toolchains`}/json-20240303.jar`, times = +(process.argv[2] ?? 20);
 const ran = (c, ...a) => execFileSync(c, a, { cwd: R, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28 }), buf = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -31,6 +31,7 @@ for (const [w, h] of [[W, H], [480, 360], [320, 240], [176, 144]]) for (const fo
   const p = scene([0, 3], cols);
   shots.push({ ...frame(w === W ? p : less(p, w, h), format, turn, w, h), press, fresh: !press && press !== null, wide: w / h, name: `${w}x${h} ${format} ${turn}` });
 }
+for (const [cols, press] of [[[0, 0], false], [[0, 0], null], [[7, 7], true]]) shots.push({ ...frame(night(scene([0, 3], cols)), 'NV12', 0), press, fresh: press === false, wide: W / H, name: 'pouca luz' });
 fs.writeFileSync(`${D}/imagens`, Buffer.concat(shots.flatMap(s => {
   const [y, u, v] = s.planes, nv = s.format === 'NV12';
   return [Buffer.from(Int32Array.of(+s.fresh, s.bytes.length, s.w, s.h, s.turn, y[1], u[1], nv ? 2 : 1, u[0], nv ? u[0] + 1 : v[0]).buffer), Buffer.from(s.bytes)];

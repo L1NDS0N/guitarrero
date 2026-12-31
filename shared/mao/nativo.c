@@ -165,6 +165,21 @@ static void NAME(crop)(const u8 *p, int w, int h, int stride, const u8 *u, const
 		}
 	}
 }
+/** Desfoca o recorte antes da rede (#266), cada ponto com os vizinhos em 1-2-1, deitado e em pé: no escuro a câmera chuvisca, e sem isto a mão some. A beira fica como está. Como em mao.c. */
+static void NAME(soft)(T *p, int size) {
+	T was[3 * 256], old[3 * 256];
+	int n = size * 3;
+	for (int j = 0; j < size; j++) {
+		T *r = p + j * n;
+		for (int i = 0; i < n; i++) old[i] = r[i];
+		for (int i = 3; i < n - 3; i++) r[i] = (old[i - 3] + old[i] + old[i] + old[i + 3]) * (T) .25;
+	}
+	for (int i = 0; i < n; i++) was[i] = p[i];
+	for (int j = 1; j < size - 1; j++) {
+		T *r = p + j * n;
+		for (int i = 0; i < n; i++) { T v = r[i]; r[i] = (was[i] + v + v + r[i + n]) * (T) .25; was[i] = v; }
+	}
+}
 #undef F
 #undef ld
 #undef st

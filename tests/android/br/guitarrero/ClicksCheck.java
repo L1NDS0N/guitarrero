@@ -36,6 +36,11 @@ final class ClicksCheck {
         for (String s : p.snd.fx) if (s.startsWith("nav-")) got += (got.isEmpty() ? "" : " ") + s.substring(4).replaceAll("\\d$", "");
         must(got.equals(want), what + ": \"" + got + "\" em vez de \"" + want + "\", em " + p.g.screen + ", foco em " + (p.g.focus < 0 || p.g.focus >= p.g.buttons.size() ? "nada" : p.g.buttons.get(p.g.focus).text));
     }
+    private static void leave(Runnable open, Game.Screen at, String by) {
+        open.run(); for (int i = 0; i < 12; i++) p.step(16);
+        must(p.g.screen == at, "abrir " + at + ", ficou em " + p.g.screen);
+        p.snd.fx.clear(); Check.on(p, by); p.step(16); must(p.g.screen != at, by + " não saiu de " + at);
+    }
     private static void screens() throws Exception {
         Map<String, String> prefs = new HashMap<>(Map.of("lanes", "4", "diff", "1", "sample", "0"));
         p = new Check.Phone(800, prefs, null, true); p.step(16);
@@ -55,6 +60,17 @@ final class ClicksCheck {
         p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar"); p.snd.fx.clear();
         for (int i = 0; i < 200; i++) { if (i % 20 == 0) p.tap(100 + i, 300); p.step(16); }
         for (String s : p.snd.fx) must(!s.startsWith("nav-"), "som de menu na partida: " + s);
+        p.g.toMenu(); for (int i = 0; i < 8; i++) p.step(16);
+        // As telas em que nenhum outro teste sai pelo toque: o som de voltar, ou de fechar, também vale nelas
+        after("sair do Treino", () -> leave(() -> p.g.drills.open(Game.Screen.MENU), Game.Screen.DRILLS, "Voltar"), "volta");
+        after("sair da História", () -> leave(() -> p.g.story.open(Game.Screen.MENU), Game.Screen.STORY, "Voltar"), "volta");
+        after("sair do Quintal", () -> leave(() -> p.g.folk.open(), Game.Screen.YARD, "Voltar"), "volta");
+        Check.Phone old = p; String server = Check.server;
+        Check.server = "ws://127.0.0.1:9";                       // ninguém atende: a lista fica vazia
+        p = new Check.Phone(800, new HashMap<>(Map.of("clicks", "2")), null, true); p.web = true; p.step(16);
+        after("sair da lista de salas", () -> leave(() -> p.g.lobby.open(), Game.Screen.LOBBY, "Voltar"), "volta");
+        p.g.close(); p = old; Check.server = server;
+        after("fechar os rostos", () -> leave(() -> p.g.go(Game.Screen.FACES), Game.Screen.FACES, "Fechar"), "fecha");
         p.g.toMenu(); for (int i = 0; i < 8; i++) p.step(16);
         for (int l : new int[]{3, 0, 1, 2}) { p.g.nextClicks(); must(p.g.clicks.level == l && prefs.get("clicks").equals("" + l), "volume dos sons do menu: " + p.g.clicks.level); }
         p.g.clicks.level = 0;

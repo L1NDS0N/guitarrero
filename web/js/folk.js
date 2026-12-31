@@ -6,7 +6,7 @@ import { W, H, side } from './art.js';
 export const STAY = 6000;                                    // quanto o nome fica depois do toque
 
 export class Folk {
-  lit = -1; #until = 0; #now = 0; #opt; #T; #screen; #go; #tag;
+  lit = -1; /** a conversa aberta (rodaview.js): aí os toques e as setas são dela */ roda = null; #until = 0; #now = 0; #opt; #T; #screen; #go; #tag;
 
   /** screen() diz a tela, ou nada com uma janela aberta; go(tela) troca de tela. */
   constructor(texts, opt, screen, go, touch) {
@@ -24,10 +24,10 @@ export class Folk {
     document.querySelector('#abrir-vida').before(room, this.#tag);
     open.onclick = () => go('quintal');
     back.onclick = () => go('menu');
-    addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && this.#on()) this.#light(this.#find(e), Infinity); });
-    addEventListener('pointerdown', e => { if (this.#on() && !this.#over(e)) this.tap(this.#find(e), e.pointerType === 'mouse'); });
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && this.#on() && !this.roda?.on) this.#light(this.#find(e), Infinity); });
+    addEventListener('pointerdown', e => { if (this.#on() && !this.#over(e)) if (this.roda?.on) { e.preventDefault(); this.roda.tap(this.#find(e)); } else this.tap(this.#find(e), e.pointerType === 'mouse'); });
     addEventListener('keydown', e => {
-      if (screen() !== 'quintal' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (screen() !== 'quintal' || this.roda?.on && e.key !== 'Escape' || e.target.id?.startsWith('roda-') && e.key !== 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
       const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
       if (by) this.next(by);
       else if (e.key === 'Escape') go('menu');
@@ -37,7 +37,7 @@ export class Folk {
     });
   }
   #on() { return ['menu', 'quintal'].includes(this.#screen()); }
-  #over(e) { return !!e.target.closest?.('button, a, dialog, .quadro, .folheto, #itens, #continuar'); }      // o que está por cima do quintal
+  #over(e) { return !!e.target.closest?.('button, a, dialog, input, .papel, .quadro, .folheto, #itens, #continuar'); }      // o que está por cima do quintal
   /** O menu cobre a tela toda; o quintal cabe nela inteiro. */
   #scale() { return this.#screen() === 'quintal' ? Math.min(innerWidth / (W + 2 * side()), innerHeight / H) : Math.max(innerWidth / W, innerHeight / H); }
   #find(e) {
@@ -63,12 +63,16 @@ export class Folk {
   /** Botões novos do controle; verdadeiro: eram para cá. */
   pad(down) {
     if (this.#screen() !== 'quintal') return false;
+    if (this.roda?.on) { if (down & 2) this.#go('menu'); return true; }
     if (down & (1 << 12 | 1 << 14)) this.next(-1);
     else if (down & (1 << 13 | 1 << 15)) this.next(1);
+    else if (down & 1 << 9 && this.roda) this.roda.join();
     else if (down & (1 | 1 << 9)) this.poke();
     else if (down & 2) this.#go('menu');
     return true;
   }
+  /** Onde a caixa de alguém cai na página: o meio, o alto da cabeça e o pé. */
+  spot(b) { const k = this.#scale(); return { x: (b[0] + b[2] / 2 - W / 2) * k + innerWidth / 2, head: (b[1] - H / 2) * k + innerHeight / 2, foot: (b[1] + b[3] - H / 2) * k + innerHeight / 2 }; }
   /** Um quadro: o nome acompanha a pessoa. */
   step(t) {
     this.#now = t;

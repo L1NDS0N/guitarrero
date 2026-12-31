@@ -11,14 +11,19 @@ final class FolkCheck {
     static void run(File script) throws Exception {
         JSONArray s = new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
         Check.Phone p = new Check.Phone(800, new HashMap<>(), null, true);       // carrega a cena; nenhum quadro ainda
-        for (int k = 0; k < s.length(); k++) {
+        for (int k = 0, t = 0; k < s.length(); k++) {
             JSONArray o = s.getJSONArray(k), boxes = o.getJSONArray(8);
             if (o.getInt(0) == 1) Cena.glow(o.getInt(1));
             if (o.getInt(0) == 2) Cena.poke(o.getInt(1), o.getInt(2));
             if (o.getInt(0) == 3) Cena.lead(o.getInt(1), o.getInt(2) & 1);
-            for (int i = 0; i < o.getInt(3); i++) Cena.draw(2, 3, (k * 40 + i) * 200, 64, 0);
+            if (o.getInt(0) == 4 && t == 0) Cena.lead(0, 1);
+            for (int i = 0; i < o.getInt(3); i++) if (o.getInt(0) == 4) Cena.draw(2, 4, t++ * 182, 4, 0); else Cena.draw(2, 3, (k * 40 + i) * 200, 64, 0);      // 4: com a música tocando
             Check.must(Cena.who_at(o.getInt(4), o.getInt(5)) == o.getInt(6) && Cena.list() == o.getInt(7), "passo " + k + ": outra pessoa ou outra conta de figuras");
             for (int w = 0; w < 26; w++) {
+                if (o.getInt(0) == 4) {
+                    for (int j = 0; w < 8 && j < 3; j++) Check.must(Cena.M.getShort(Cena.crowns() + w * 6 + j * 2) == boxes.getJSONArray(w).getInt(j), "passo " + k + ": cabeça de " + w + ", " + Cena.M.getShort(Cena.crowns() + w * 6 + j * 2) + " em vez de " + boxes.getJSONArray(w).getInt(j));
+                    continue;
+                }
                 int at = Cena.box_at() + w * 16;
                 boolean see = Cena.M.getFloat(at + 8) > 0;
                 Check.must(see == (boxes.optJSONArray(w) != null), "passo " + k + ": " + w + " na tela");

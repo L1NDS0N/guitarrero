@@ -41,18 +41,19 @@ final class DeviceSound implements Sound {
     });
     final Clock clock = new Clock();
     private float rate = 1, set = 1;                          // velocidade da música; no relógio, o tempo do sistema anda por ela
-    private long since;
+    private long since, turned;                             // since: hora do sistema na última troca de velocidade; turned: a do relógio da música ali
+    private boolean fixed;                                  // o aparelho não deixou mudar a velocidade no meio
 
     // PlaybackParams é da API 23: numa classe à parte, o Android 5 nunca a carrega
-    private static final class Slow { static void set(MediaPlayer m, float r) { m.setPlaybackParams(new android.media.PlaybackParams().allowDefaults().setPitch(1).setSpeed(r)); } }
+    private static final class Slow { static void set(MediaPlayer m, float r, float pitch) { m.setPlaybackParams(new android.media.PlaybackParams().allowDefaults().setPitch(pitch).setSpeed(r)); } }
     @Override public boolean slows() { return android.os.Build.VERSION.SDK_INT >= 23; }
-    private long tick() { long t = SystemClock.elapsedRealtime(); return rate == 1 ? t : since + Math.round((t - since) * (double) rate); }
+    private long tick() { long t = SystemClock.elapsedRealtime(); return rate == 1 && turned == since ? t : turned + Math.round((t - since) * (double) rate); }
     private boolean none() { return mp == null && mix == null; }
     private String learnt() { return mix == null ? "largada" : "largada-soma"; }        // cada tocador tem o seu atraso
     private void roll() {                                   // a velocidade só pega com a música andando, e fica no tocador até trocar
         if (mix != null) { mix.start(from); return; }
         mp.start();
-        if (rate != set) try { Slow.set(mp, rate); set = rate; } catch (RuntimeException e) { rate = 1; }
+        if (rate != set) try { Slow.set(mp, rate, 1); set = rate; } catch (RuntimeException e) { rate = 1; }
     }
 
     DeviceSound(Context ctx) throws IOException {
@@ -124,8 +125,17 @@ final class DeviceSound implements Sound {
         if (!waiting) roll();
         playing = true;
         learned = rate != 1;                                // devagar, no editor, o atraso não serve de medida
-        since = SystemClock.elapsedRealtime();
+        since = turned = SystemClock.elapsedRealtime();
         clock.start(waiting ? ms : ms - late, since);
+    }
+    /** Na sala, para a música chegar à hora combinada. O tom acompanha, sem esticar o som, e com até 2% mal se nota. Na largada o relógio ainda procura o som: espera. */
+    @Override public synchronized void pace(float v) {
+        if (v == rate || fixed || none() || !playing || waiting || clock.launching() || !(mix != null ? mix.playing() : mp.isPlaying())) return;
+        try { if (mix != null) mix.speed(v); else Slow.set(mp, v, v); }
+        catch (RuntimeException e) { fixed = true; Log.w("Guitarrero", "a velocidade não muda no meio: " + e); return; }
+        turned = tick(); since = SystemClock.elapsedRealtime(); rate = v;
+        if (mix == null) set = v;
+        Log.i("Guitarrero", "SALA música a " + v);
     }
     @Override public synchronized void stop() { wide(false); cries.hush(); lever(3, 0); if (playing && !waiting) { if (mix != null) mix.stop(); else if (mp != null) mp.pause(); } playing = false; }
     private java.util.List<org.json.JSONArray> chains = java.util.Collections.emptyList();

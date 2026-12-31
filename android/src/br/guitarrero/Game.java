@@ -122,6 +122,8 @@ final class Game implements Rules.Events {
     final Block block;                                      // as músicas da sala, e as que vêm de lá
     private int matchOff;                                   // com outra gravação: quanto a daqui está deslocada
     private Sync.Ghost ghost;
+    private Sync.Chase pace;
+    private long matchSeen;
     private long sentN, directAt;
     private double serverAt;                                // hora combinada da largada, no relógio do servidor
     double slip;                                            // quanto a música daqui fugiu dela
@@ -1283,10 +1285,15 @@ final class Game implements Rules.Events {
                 stands.step(t, rules);                                    // pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
                 long at = Math.round(pos()) - matchOff, rock = (int) rules.rock;
                 if (t - directAt >= 50 && talk.state(Sync.pack(++sentN, at, rules.score, rules.combo, rules.mult(), rock))) directAt = t;
-                if (board.mate.crowd == null) board.mate.score = ghost.look(at);
+                double dt = Math.min(200, t - matchSeen); matchSeen = t;
+                for (Board.Mate q : board.mate.crowd != null ? board.mate.crowd : new Board.Mate[] {board.mate}) {
+                    q.score = (board.mate.crowd != null ? q.ghost : ghost).look(at);
+                    q.rock = (int) Math.round(q.needle = Sync.glide(q.needle, q.want, dt));
+                }
                 board.mate.talking = talk.hear;
                 board.mate.voice = talk.other == 0 ? "" : Talk.FILTERS[talk.other][1]; board.mate.mask = Talk.FILTERS[talk.other][0];
                 slip = at + matchOff - (net.now(true) - serverAt);
+                snd.pace((float) pace.step(t, slip));
             }
             if (match && t - sentAt >= (t - directAt < 200 ? 200 : 100)) {
                 sentAt = t;
@@ -2272,7 +2279,7 @@ final class Game implements Rules.Events {
     /** Placar da outra pessoa, de qualquer um dos dois caminhos: vale o mais novo. */
     private void mate(long[] v) {
         if (board.mate == null || board.mate.crowd != null || !ghost.push(v)) return;
-        board.mate.mult = (int) v[4]; board.mate.rock = (int) v[5];
+        board.mate.mult = (int) v[4]; board.mate.want = (int) v[5];
         if (board.duo != null) board.duo.heard(v[3], v[4], (int) v[5], frameT);
     }
 
@@ -2398,7 +2405,7 @@ final class Game implements Rules.Events {
                 if (!match || pending == null) break;
                 serverAt = m.getLong("at") - matchOff;
                 startAt = t + Math.round(serverAt - net.now(false));
-                quitAt = 0;
+                quitAt = 0; pace = new Sync.Chase(); matchSeen = t;
                 play(pending);
                 break;
             case "state":
@@ -2416,10 +2423,12 @@ final class Game implements Rules.Events {
             case "crowd": {
                 JSONArray l = m.getJSONArray("list");
                 if (board.mate == null || board.mate.crowd == null || l.length() != board.mate.crowd.length) break;
+                long at = Math.round(pos()) - matchOff;
                 for (int i = 0; i < l.length(); i++) {
                     JSONArray q = l.getJSONArray(i);
                     Board.Mate o = board.mate.crowd[i];
-                    o.score = q.getLong(0); o.mult = q.getInt(1); o.rock = q.getInt(2); o.how = q.getInt(3);
+                    o.mult = q.getInt(1); o.want = q.getInt(2); o.how = q.getInt(3);
+                    o.ghost.push(new long[] {o.ghost.n + 1, at, q.getLong(0), o.how == 0 ? 1 : 0, o.mult, o.want});      // quem parou de tocar não anda sozinho
                 }
                 if (m.has("team") && rules != null) rules.rock = m.getInt("team");
                 break;

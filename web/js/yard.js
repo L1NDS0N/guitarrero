@@ -66,7 +66,7 @@ function setupGL() {
 
 // O lugar da festa: a Feira tem folha própria (tools/feira.py), que só vem quando ela é escolhida. Sem placa de vídeo, ou sem a folha, a cena fica no quintal.
 export const PLACES = ['Quintal', 'Feira'];
-let place = 0, fair = null;
+let place = 0, fair = null, inside = false;
 export async function venue(n) {
   place = n;
   if (!gl) return;
@@ -76,7 +76,7 @@ export async function venue(n) {
     await img.decode();
     fair ??= texture(img);
   } catch (e) { console.warn('feira', e); }
-  cena.venue(place === 1 && fair ? 1 : 0);
+  cena.venue(place === 1 && fair && !inside ? 1 : 0);
   if (place !== 1 && fair) { gl.deleteTexture(fair); fair = null; }
   owed = Math.max(1, owed);
 }
@@ -226,6 +226,8 @@ const across = () => (W + 2 * side()) / (sw || 683), down = H / SH;
 export const crowd = {
   at: (x, y) => cena.who_at(Math.round((x + side()) / across()), Math.round(y / down)),
   glow: who => cena.glow(who),
+  ring(on) { cena.ring(on ? 1 : 0); inside = on; cena.venue(!on && place === 1 && fair ? 1 : 0); },      // a roda de conversa (#251): sempre no quintal, só com quem entrou
+  guest: (seat, face, bits, now) => cena.guest(seat, face, bits, now ? 1 : 0),      // face: o rosto, na ordem de nomes.json, ou -1; bits: 1 fala, 2 pensa
   poke: (who, near) => cena.poke(who, near),                  // near: 0 a câmera fica parada, 1 chega perto, 2 chega perto e põe no meio
   box(who) {                                                // [x, y, largura, altura]; null: não está na tela
     const [x, y, w, h] = new Float32Array(cena.memory.buffer, cena.box_at() + who * 16, 4);

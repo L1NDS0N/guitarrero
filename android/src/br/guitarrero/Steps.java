@@ -696,7 +696,7 @@ final class Steps {
         float y = tall ? mid1 : 298, by = tall ? y + 46 : 308;
         a.rect(tall ? 0 : x0 + RAIL, y, vw, 720, DARK); a.rect(tall ? 0 : x0 + RAIL, y, vw, 1.5f, 0xff6b4028);
         g.loose("Voltar", cx, by, 96, tall ? 48 : 44, false, false, g::stepBack);
-        // os três passos: os já feitos levam de volta
+        // os três passos: um toque leva a qualquer um deles
         float x = tall ? x0 + 2 : cx + 110, size = 15, all = 0, gap = tall ? 12 : 11, max = tall ? 336 : cw - 110 - 146 - 14;
         for (String n : NAMES) all += 27 + 5 + a.width(n, size);
         float k = Math.min(1, (max - gap * 2) / all);
@@ -705,13 +705,13 @@ final class Steps {
             float w = (32 + a.width(NAMES[i], size)) * k, cy = tall ? y + 24 : 330, r = 13 * k;
             boolean done = i < here, on = i == here;
             final int to = i == 0 ? SHEET : i + 1;
-            boolean f = done && g.zone(x, cy - 21, w, 42, () -> go(to));
-            if (done) g.buttons.get(g.buttons.size() - 1).text = NAMES[i];
+            boolean f = !on && g.song != null && g.zone(x, cy - 21, w, 42, () -> go(to));
+            if (!on && g.song != null) g.buttons.get(g.buttons.size() - 1).text = NAMES[i];
             if (f) a.round(x - 4, cy - 19, w + 8, 38, 8, Buttons.EMBER);
             a.circle(x + r, cy, r, done ? 0xff6da35c : on ? Buttons.EDGE : 0xff6b5c50); a.circle(x + r, cy, r - 2, done ? 0xff2e6b2c : on ? Buttons.SEAL : 0xff1a1420);
             if (done) { a.line(x + r - 5 * k, cy, x + r - 1.5f * k, cy + 4 * k, 2.4f, 0xffffffff); a.line(x + r - 1.5f * k, cy + 4 * k, x + r + 5.5f * k, cy - 4.5f * k, 2.4f, 0xffffffff); }
             else a.text("" + (i + 1), x + r, cy, 14 * k, on ? 0xffffffff : DULL, 0, false, false);
-            a.text(NAMES[i], x + 32 * k, cy, size * k, on || done ? Art.CREAM : DULL, -1, false, false);
+            a.text(NAMES[i], x + 32 * k, cy, size * k, on || done || g.song != null ? Art.CREAM : DULL, -1, false, false);
             x += w + gap;
         }
         float bw = tall ? 160 : 146, bx = cx + cw - bw, bh = tall ? 50 : 48;

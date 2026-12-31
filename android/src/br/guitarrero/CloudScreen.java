@@ -12,7 +12,7 @@ final class CloudScreen {
 
     private Game.Screen from;
     void open(Game.Screen from) { this.from = from; cloud.notice = ""; sure = ""; hide(); g.go(Game.Screen.CLOUD); }
-    void back() { if (!value.isEmpty()) hide(); else { sure = ""; g.go(from); } }
+    void back() { if (sure.equals("apagar")) sure = ""; else if (!value.isEmpty()) hide(); else { sure = ""; g.go(from); } }
     private void hide() { value = about = ""; until = 0; }
 
     static String ago(long ms) {
@@ -22,7 +22,16 @@ final class CloudScreen {
         for (String l : a.wrap(s, size, 520)) { a.text(l, x, y, size, ink, -1, false, false); y += size * 1.3f; }
         return y;
     }
+    /** Apagar não tem volta: pergunta de papel, com as respostas nos botões. */
+    private void ask(float vw) {
+        float w = Math.min(480, vw - 12), x = vw / 2 - w / 2 + 20, in = w - 40, half = (in - 8) / 2, y = g.card(w, 230, "Apagar a conta?");
+        g.asking();
+        g.redo.text("Some da internet o que estava guardado: nome, rosto, recordes e conquistas. Os seus outros aparelhos se desligam dela. O que está neste aparelho fica. Não dá para desfazer.", x, y + 70, in, 15.5f, Art.INK);
+        g.button("Deixar como está", x, y + 170, half, 44, false, false, this::back);
+        g.button("Apagar conta", x + half + 8, y + 170, half, 44, true, true, () -> { sure = ""; cloud.erase(); });
+    }
     void draw(float vw) {
+        if (sure.equals("apagar")) { if (cloud.on() && !cloud.asking) { ask(vw); return; } sure = ""; }
         float x = vw / 2 - 270, y = g.card(572, 336, "Meu progresso"), foot = y + 288;
         boolean wait = cloud.asking;
         if (until != 0 && until < System.currentTimeMillis()) hide();
@@ -52,7 +61,7 @@ final class CloudScreen {
                 g.button("Chave de recuperação", x + 274, y + 84, 266, 40, false, false, () -> cloud.rescue(r -> { about = "Copie e guarde num lugar seu: ela abre a conta se você perder este aparelho. Quem tiver esta chave entra na conta. Ela só aparece agora, e pedir outra cancela esta."; until = 0; value = r.getString("key"); }));
                 twice("sair", "Desligar este aparelho", "Desligar mesmo?", x, y + 130, cloud::leave);
                 if (n > 1 || cloud.rescued) twice("outros", "Desligar os outros", "Desligar mesmo?", x + 274, y + 130, cloud::alone);
-                twice("apagar", "Apagar conta", "Apagar mesmo?", x, y + 176, cloud::erase);
+                g.button("Apagar conta", x, y + 176, 266, 40, false, false, () -> { sure = "apagar"; g.first(); });
             }
             text(cloud.notice, x, y + 236, 15, Art.RED);
         }

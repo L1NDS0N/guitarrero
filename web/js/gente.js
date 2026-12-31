@@ -20,7 +20,7 @@ export class Gente {
     $('#jogadores').addEventListener('close', () => { clearInterval(this.#look); this.#alone = false; this.data.talk = null; this.#say(''); });
     $('#jogadores').addEventListener('cancel', e => { if (this.#view === 'conversa' || this.#view === 'perfil' && !this.#alone) { e.preventDefault(); $('#jogadores-voltar').click(); } });
     $('#jogadores-conta').onclick = () => { $('#jogadores').close(); $('#abrir-nuvem').click(); };
-    $('#jogadores-aparecer').onclick = () => this.#agree(true); $('#jogadores-esconder').onclick = () => this.#agree(false);
+    $('#jogadores-aparecer').onclick = () => this.agree(true); $('#jogadores-esconder').onclick = () => this.agree(false);
     $('#jogadores-mostra').onclick = () => ui.net.send({ t: 'me-set', show: !this.data.show }); $('#jogadores-chat').onclick = () => ui.net.send({ t: 'me-set', chat: !this.data.chat });
     $('#jogadores-escreve').onsubmit = e => { e.preventDefault(); this.#write(); };
     $('#chamado-sim').onclick = () => { const d = this.data.dare; ui.wake(); $('#chamado').close('sim'); if (d) ui.net.send({ t: 'dare-back', id: d.id, on: true }); };
@@ -48,7 +48,7 @@ export class Gente {
   }
   /** Aviso a quem já tem conta, ou acabou de criar: uma vez, no menu, sem nada por cima. */
   notice() { const { opt, cloud } = this.#ui; if (cloud()?.key && !opt.folk && document.body.dataset.tela === 'menu' && !document.querySelector('dialog[open]')) this.open(); }
-  #agree(show) { const { opt, store } = this.#ui; opt.folk = true; this.#want = { show }; store(); this.#sent = ''; this.same(); this.#say('Chamando o servidor... Se ele estava dormindo, leva até um minuto.'); this.draw(); }
+  agree(show) { const { opt, store } = this.#ui; opt.folk = true; this.#want = { show }; store(); this.#sent = ''; this.same(); if (this.open_) this.#say('Chamando o servidor... Se ele estava dormindo, leva até um minuto.'); this.draw(); }
   lost() {
     const w = this.data.talk?.wait[0];
     if (w) $('#jogadores-texto').value ||= w.text;
@@ -75,7 +75,7 @@ export class Gente {
       if (view === 'conversa') net.send({ t: 'chat', id });
     }
     this.draw();
-    if (view === 'perfil' || view === 'conversa') $('#jogadores-voltar').focus({ preventScroll: true });
+    $('#jogadores').scrollTop = 0; if (view === 'perfil' || view === 'conversa') $('#jogadores-voltar').focus({ preventScroll: true });
   }
   /** O perfil de alguém da sala ou do resultado. */
   see(id) { if (!this.open_) { $('#jogadores').showModal(); this.#alone = true; } this.go('perfil', id); }
@@ -86,6 +86,7 @@ export class Gente {
     const { net } = this.#ui, f = this.data, back = m.t === 'said' && m.err && f.talk?.wait.find(w => w.c === m.c), text = f.got(m, performance.now());
     if (back) $('#jogadores-texto').value ||= back.text;           // não saiu: volta para onde foi escrita
     if (m.t === 'me') {
+      this.#ui.known?.(m);
       if (m.id) {
         if (this.#want && this.#want.show !== m.show) net.send({ t: 'me-set', ...this.#want });       // já tinha perfil de outro aparelho: vale o que escolheu agora
         this.#want = null; this.#busy = false; this.at(document.body.dataset.tela);

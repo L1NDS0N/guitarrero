@@ -3,6 +3,7 @@
 #include "game.h"
 #include "gfx.h"
 #include "phrases.h"
+#include "tricks.h"
 
 #define WINDOW      110      // ms para cada lado
 #define MAX_NOTES   6000
@@ -52,6 +53,7 @@ typedef struct {
 
 extern Player pl[2];
 extern Game   g;
+extern Tricks tricks;                         // manobras do manche: só com uma pessoa
 extern const char *const pow_names[POW_COUNT];
 extern const Rgb lane_rgb[NLANES];
 
@@ -63,9 +65,11 @@ void play_step(Player *p, uint32_t held, uint32_t down);
 int  play_mult(const Player *p);
 int  play_leds(const Player *p);              // 0..10: caminho até a próxima dobra
 int  in_solo(int ms);
+void play_trick(Player *p);                   // manobra que valeu: enche um pouco a garrafa
 void say(Player *p, const char *s);
 
 void board_draw(Player *p);
+void lean_arrow(int z, int cx, int cy, int w, int d, int k);   // seta das manobras: w de meia largura, d para onde, k o brilho em 4.12
 void hud_reset(void);               // música nova
 void hud_draw(void);
 void hud_curtain(int z, int side, int w);     // banda de w pontos presa na beirada: 0 esquerda, 1 direita

@@ -26,7 +26,7 @@
 <body data-tela="abertura">
 <canvas id="quintal" aria-hidden="true"></canvas>
 <canvas id="jogo" aria-label="Esteira de notas do jogo"></canvas>
-<p class="vire" data-in="jogo aula arranjo cena" hidden>Vire o celular. Para jogar em pé, ligue “Tela em pé” nas Opções.</p>
+<p class="papel vire" data-in="jogo aula arranjo cena" hidden>Vire o celular. Para jogar em pé, ligue “Tela em pé” nas Opções.</p>
 <p id="abertura" data-in="abertura" role="status">Acendendo a fogueira...</p>
 
 <section id="intro" data-in="intro" aria-label="Apresentação" hidden></section>
@@ -110,7 +110,7 @@
   <h2 id="carga-nome"></h2>
   <progress id="carga" max="1" value="0" aria-label="Baixando a música"></progress>
   <p id="carga-erro" role="alert" hidden></p>
-  <div class="botoes"><button type="button" id="cancelar" class="voltar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem gestos</button></div>
+  <div class="botoes"><button type="button" id="cancelar" class="voltar" data-foco>Voltar</button><button type="button" id="sem-mao" hidden>Tocar sem gestos</button><button type="button" id="de-novo" class="principal" hidden>Tentar de novo</button></div>
 </section>
 
 <section id="editor" data-in="editor" aria-label="Editor de notas" hidden></section>
@@ -160,7 +160,7 @@
 </section>
 
 <section class="papel cartaz" id="torneio" data-in="torneio" hidden>
-  <h2 id="torneio-titulo">Torneios</h2>
+  <div class="topo"><button type="button" id="torneio-voltar" class="voltar" data-foco>Voltar</button><h2 id="torneio-titulo">Torneios</h2></div>
   <div id="torneio-abas" class="opcoes" role="group" aria-label="Qual torneio"><button type="button" id="torneio-semana">Da semana</button><button type="button" id="torneio-amigos">Entre amigos</button></div>
   <p id="torneio-fala"></p>
   <p id="torneio-mais"></p>
@@ -175,7 +175,7 @@
   <div id="torneio-fases" class="opcoes" role="group" aria-label="Fases"></div>
   <ol id="torneio-chave" aria-label="Partidas"></ol>
   <p id="torneio-aviso" role="status"></p>
-  <div class="botoes"><button type="button" id="torneio-jogar" class="principal" hidden>Tocar a minha partida</button><button type="button" id="torneio-abrir" class="principal" hidden>Abrir um torneio</button><button type="button" id="torneio-entrar" class="principal" hidden>Entrar no torneio</button><button type="button" id="torneio-comecar" class="principal" hidden>Começar</button><button type="button" id="torneio-denovo" class="principal" hidden>Jogar de novo</button><button type="button" id="torneio-regras" aria-haspopup="dialog">Regras</button><button type="button" id="torneio-ranking" aria-haspopup="dialog">Ranking</button><button type="button" id="torneio-sair" hidden>Sair</button><button type="button" id="torneio-voltar" class="voltar" data-foco>Voltar</button></div>
+  <div class="botoes"><button type="button" id="torneio-jogar" class="principal" hidden>Tocar a minha partida</button><button type="button" id="torneio-abrir" class="principal" hidden>Abrir um torneio</button><button type="button" id="torneio-entrar" class="principal" hidden>Entrar no torneio</button><button type="button" id="torneio-comecar" class="principal" hidden>Começar</button><button type="button" id="torneio-denovo" class="principal" hidden>Jogar de novo</button><button type="button" id="torneio-regras" aria-haspopup="dialog">Regras</button><button type="button" id="torneio-ranking" aria-haspopup="dialog">Ranking</button><button type="button" id="torneio-sair" hidden>Sair</button></div>
 </section>
 
 <section class="papel cartaz" id="sala" data-in="sala" hidden>
@@ -203,9 +203,11 @@
   <p id="plateia-musica"></p>
   <p id="plateia-estado" role="status"></p>
   <p id="plateia-aviso" role="status"></p>
+  <div class="botoes" id="plateia-torcida" role="group" aria-label="Reagir" hidden><button type="button" data-torcida="palma">Palmas</button><button type="button" data-torcida="assobio">Assobio</button><button type="button" data-torcida="fogo">Fogo</button></div>
   <div class="botoes"><button type="button" id="plateia-ver" class="principal" data-foco>Assistir</button><button type="button" id="plateia-sair">Sair</button></div>
 </section>
 <div id="palco" data-in="assistindo" role="group" aria-label="Quem você está vendo" hidden><button type="button" id="palco-0" data-foco></button><button type="button" id="palco-1"></button><button type="button" id="palco-sair">Sair</button></div>
+<div id="torcida" data-in="assistindo" role="group" aria-label="Reagir" hidden><button type="button" data-torcida="palma">Palmas</button><button type="button" data-torcida="assobio">Assobio</button><button type="button" data-torcida="fogo">Fogo</button></div>
 <button type="button" id="publico" hidden></button>
 <button type="button" id="frases" tabindex="-1" hidden>Frases</button>
 <div id="frases-lista" role="group" aria-label="Frases prontas" hidden></div>
@@ -279,10 +281,10 @@
 </dialog>
 
 <dialog id="salas" class="papel" aria-labelledby="salas-titulo">
-  <h2 id="salas-titulo">Salas esperando gente</h2>
+  <div class="topo"><button type="button" id="fechar-salas" class="voltar">Voltar</button><h2 id="salas-titulo" tabindex="-1" autofocus>Salas</h2></div>
   <ul id="salas-lista"></ul>
   <p id="salas-aviso" role="status"></p>
-  <div class="botoes"><button type="button" id="salas-criar" class="principal">Criar sala pública</button><button type="button" id="fechar-salas" class="voltar">Voltar</button></div>
+  <div class="botoes"><button type="button" id="salas-criar" class="principal">Criar sala pública</button></div>
 </dialog>
 
 <dialog id="galeria" class="papel" aria-labelledby="galeria-titulo">
@@ -292,7 +294,7 @@
 </dialog>
 
 <dialog id="jogadores" class="papel" aria-labelledby="jogadores-titulo">
-  <h2 id="jogadores-titulo">Jogadores</h2>
+  <div class="topo"><button type="button" id="jogadores-voltar" class="voltar">Voltar</button><h2 id="jogadores-titulo" tabindex="-1" autofocus>Jogadores</h2></div>
   <div id="jogadores-fora" hidden>
     <p>Veja quem está jogando pela internet, desafie por pontos, faça amigos e converse. Para isso o jogo precisa saber quem é você: é a mesma conta que guarda o seu progresso, sem senha e sem e-mail.</p>
     <button type="button" id="jogadores-conta" class="principal">Guardar meu progresso</button>
@@ -310,7 +312,6 @@
   <div id="jogadores-conversa" hidden><ol id="jogadores-falas" class="falas" role="log" aria-label="Conversa" tabindex="0"></ol>
     <form id="jogadores-escreve"><input id="jogadores-texto" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Mensagem"><button type="submit">Enviar</button></form><small id="jogadores-prazo"></small></div>
   <div id="jogadores-pe" hidden><button type="button" role="switch" id="jogadores-mostra" aria-label="Aparecer na lista"><span>Aparecer na lista<small>Desligado, ninguém vê você nem desafia</small></span><b></b></button><button type="button" role="switch" id="jogadores-chat" aria-label="Chat"><span>Chat<small>Conversa escrita com os amigos</small></span><b></b></button></div>
-  <button type="button" id="jogadores-voltar" class="voltar">Voltar</button>
 </dialog>
 <dialog id="papo" class="papel" aria-labelledby="papo-titulo">
   <button type="button" id="fechar-papo" class="icone fechar" aria-label="Fechar"><i aria-hidden="true"></i></button>

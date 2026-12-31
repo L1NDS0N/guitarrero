@@ -1,5 +1,7 @@
 package br.guitarrero;
 
+import java.util.Arrays;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -10,6 +12,25 @@ import org.json.JSONObject;
 final class Crowd {
     static final int SEATS = 6, RATE = 15, PACE = 200, CHUNK = 300;      // pessoas; mensagens por segundo de cada uma; ms entre entregas; eventos por entrega
     static final int MOST = 16000;
+    static final List<String> CHEERS = Arrays.asList("palma", "assobio", "fogo");      // reações da plateia
+    private static final String[] SAID = {"Palmas", "Assobio", "Fogo"};
+    static final int CALM = 1500, SUM = 500, SHOWN = 2200;               // ms entre duas da mesma pessoa; ms que a sala junta antes de mandar; ms na tela
+
+    /** Conta de reações que chegou: uma por tipo, e pelo menos uma. */
+    static boolean cheer(JSONObject m) {
+        JSONArray n = m.optJSONArray("n");
+        long sum = 0;
+        for (int i = 0; n != null && i < n.length(); i++) { long v = whole(n.opt(i), 0, 100); if (v < 0) return false; sum += v; }
+        return n != null && n.length() == CHEERS.size() && sum > 0;
+    }
+    /** O botão da reação i, com quantas vieram agora. */
+    static String said(int i, int n) { return SAID[i] + (n > 0 ? " ×" + n : ""); }
+    /** A que mais veio: "Palmas" ou "Palmas ×3". */
+    static String said(JSONArray n) {
+        int top = 0;
+        for (int i = 1; i < n.length(); i++) if (n.optInt(i) > n.optInt(top)) top = i;
+        return said(top, n.optInt(top) > 1 ? n.optInt(top) : 0);
+    }
     private static final int BAD = 5, KINDS = 14, AHEAD = 3000;          // lotes ruins até desistir; ms que um evento pode estar adiantado
 
     /** Inteiro de verdade entre a e b; Long.MIN_VALUE se não for. */

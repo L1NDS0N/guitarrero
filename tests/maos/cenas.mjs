@@ -12,6 +12,12 @@ export const scene = (rows, cols) => {
   });
   return o;
 };
+/** Guitarra no braço: uma mão deitada, com o antebraço para a esquerda de quem olha no espelho, e a outra em pé, com as pontas em cima dele. col: o quadro do beliscão da que toca; null, só o braço. */
+export const lap = col => {
+  const o = Buffer.alloc(W * H * 4, 255), put = (x, y, row, col, u, v) => { if (u >= 0 && u < 200 && v >= 0 && v < 300) { const i = ((row * 300 + (v | 0)) * SW + col * 200 + (u | 0)) * 4; sheet.copy(o, (y * W + W - 1 - x) * 4, i, i + 4); } };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { put(x, y, 3, 0, y / 1.2, (W - x) / 1.2); if (col !== null) put(x, y, 0, col, (x - 50) / 1.13, (y - 140) / 1.13); }
+  return o;
+};
 const spin = (p, turn, W, H) => {                                  // como o sensor a guardaria, para ficar em pé depois de girada
   if (!turn) return [p, W, H];
   const w = turn === 180 ? W : H, h = turn === 180 ? H : W, o = Buffer.alloc(p.length);

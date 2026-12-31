@@ -159,6 +159,14 @@ final class CrowdCheck {
             must(tape(c, 0, 3, rest).toString().equals("[0,13,510]"), "a outra pessoa");
             d.ask(Online.msg("watch", "room", code));       // entrou no meio: vem tudo desde o começo
             must(tape(d, 1, 9, new ArrayList<>()).length() == 9, "entrada no meio");
+            // reações: uma conta só para todos; a segunda da mesma pessoa, logo em seguida, não conta, e a que não existe também não
+            must(v.getBoolean("cheer"), "a sala diz que sabe das reações");
+            for (String k : new String[] {"palma", "fogo"}) c.send(Online.msg("cheer", "k", k));
+            for (String k : new String[] {"vaia", "palma"}) d.send(Online.msg("cheer", "k", k));
+            a.send(Online.msg("cheer", "k", "palma"));      // quem joga não reage
+            for (Online o : new Online[] {a, q, c, d}) { JSONObject m = Check.next(o, "cheer", 5000); must(m.getJSONArray("n").toString().equals("[2,0,0]") && Lan.sane(m, null, 0), "reações: " + m); }
+            for (String n : new String[] {"[0,0,0]", "[1,2]", "[1,-1,0]", "[1,\"2\",0]", "[101,0,0]"}) must(!Lan.sane(Online.msg("cheer", "n", new JSONArray(n)), null, 0), "reação falsa: " + n);
+            must(Crowd.said(new JSONArray("[1,3,2]")).equals("Assobio ×3") && Crowd.said(new JSONArray("[0,0,1]")).equals("Fogo"), "a reação que mais veio");
             for (JSONObject m : new JSONObject[] {Online.msg("state", "score", 999, "combo", 1, "mult", 1, "rock", 500, "swing", 0), Online.msg("cast", "power", "breu"), Online.msg("rtc", "k", "oi", "id", "x"), Online.msg("stands", "on", false), Online.msg("turma", "l", new JSONArray())}) c.send(m);
             a.send(Online.msg("state", "score", 100, "combo", 1, "mult", 1, "rock", 500, "swing", 0));
             must(Check.next(q, "state", 5000).getInt("score") == 100, "da plateia não sai nada");
@@ -209,6 +217,11 @@ final class CrowdCheck {
         p.shot("plateia-codigo");
         p.typed = "FOG"; Check.on(p, "Assistir com o código"); must(p.g.told().contains("quatro letras"), "código curto: " + p.g.told());
         p.typed = "fogo"; Check.on(p, "Assistir com o código"); must(p.g.told().startsWith("Procurando"), "procurar: " + p.g.told());
+        // a lista da internet: as que esperam gente, e as em jogo no fim, que abrem a plateia sem código
+        p.g.go(Game.Screen.LOBBY);
+        p.g.lobby.got(new JSONArray("[{\"open\":false,\"name\":\"Lia\",\"pic\":\"saci\",\"song\":\"frevo-do-saci\",\"mode\":\"dupla\",\"lanes\":4,\"players\":1,\"max\":2}]"), new JSONArray("[{\"id\":\"a1b2c3d4e5f6\",\"song\":\"coco-do-lobisomem\",\"mode\":\"duelo\",\"lanes\":4,\"n\":3,\"players\":[{\"name\":\"Ana\",\"pic\":\"cantora\"},{\"name\":\"Bia\"}]}]"));
+        p.step(16); p.shot("plateia-lista");
+        p.g.buttons.get(1).go.run(); must(p.g.screen == Game.Screen.ONLINE && p.g.told().equals("Entrando na plateia..."), "assistir pela lista: " + p.g.screen + " " + p.g.told());
         double at = System.nanoTime() / 1e6 - 6000;
         JSONObject seat = Online.msg("seat", "phase", "tocando", "at", at, "song", Check.cardOf("a", "b"), "mode", "dupla", "lanes", 5, "n", 1, "players", new JSONArray("[{\"name\":\"Zeca\",\"diff\":1,\"online\":true},{\"name\":\"Zeca\",\"diff\":3,\"online\":true}]"));
         p.g.net.inbox.add(seat);
@@ -288,6 +301,12 @@ final class CrowdCheck {
         must(a.snd.pos - c.snd.pos > 1700 && a.snd.pos - c.snd.pos < 2400, "atraso: " + (a.snd.pos - c.snd.pos));
         must(seen[0].hits > 3 && seen[0].misses == 0 && seen[1].misses > 0 && seen[1].hits == 0, "os dois: " + seen[0].hits + " " + seen[1].misses);
         c.shot("plateia-esteira"); a.shot("plateia-quem-joga");
+        c.tap(800 - 55, 108 + 20);                          // Palmas
+        for (long end = System.currentTimeMillis() + 5000; a.g.stands.cheers.length() == 0 && System.currentTimeMillis() < end; ) turn.getAsBoolean();
+        for (int i = 0; i < 3; i++) turn.getAsBoolean();
+        must(a.g.stands.cheers.toString().equals("[1,0,0]") && c.g.buttons.stream().anyMatch(x -> "Palmas ×1".equals(x.text)), "palmas: " + a.g.stands.cheers);
+        a.shot("plateia-palmas"); c.shot("plateia-reagir");
+        UprightCheck.turn(c, 440, 978); c.shot("plateia-em-pe"); UprightCheck.turn(c, 800, 360);
         c.tap(400 + 32, 318 + 18); c.shot("plateia-outra");
         must(c.g.board.mate.name.equals("Zeca"), "trocar de pessoa num toque: " + c.g.board.mate.name);
         for (long end = System.currentTimeMillis() + 60000; c.g.screen == Game.Screen.WATCH && System.currentTimeMillis() < end; ) turn.getAsBoolean();

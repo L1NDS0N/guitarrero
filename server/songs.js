@@ -57,7 +57,15 @@ export function card(c) {
   const sum = s => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
   if (!sum(c.file) || !sum(c.chart) || c.id !== `x${c.file.slice(0, 12)}${c.chart.slice(0, 12)}` || !int(c.ms, 15000, 730000) || !int(c.size, 1, MAX_SIZE)
     || !Array.isArray(c.notes) || c.notes.length !== 4 || !c.notes.every(n => int(n, 1, 9999)) || !line(c.title)) return null;
-  return { id: c.id, title: line(c.title), artist: line(c.artist), ms: c.ms, size: c.size, notes: [...c.notes], file: c.file, chart: c.chart };
+  return { id: c.id, title: line(c.title), artist: line(c.artist), ms: c.ms, size: c.size, notes: [...c.notes], ...int(c.voz, 1, 9999) && { voz: c.voz }, file: c.file, chart: c.chart };
+}
+/** Quantos trechos tem a melodia da voz, para cantar; 0: não há. c: a ficha da música. */
+export const sung = c => (c.file ? c.voz : charts.get(c.id)?.melody?.length) ?? 0;
+/** Teto de quem canta: cada trecho é uma nota de um dedo só (sheet, em web/js/sing.js). */
+export function sungLimit(n) {
+  let score = 0;
+  for (let i = 1; i <= n; i++) score += 55 * multAt(i);
+  return { score, notes: n, mult: multAt(n) };
 }
 /** Teto do placar de uma ficha. Sem as notas à mão, supõe todas cheias e longas: folgado, mas esse placar só vale na sala. */
 export function cardLimit(c, diff, lanes) {

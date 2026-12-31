@@ -58,7 +58,7 @@ export class Block {
     if (f.audio.size > MAX_SIZE) throw new Error(`O arquivo passa de ${MAX_SIZE / 1e6} MB, o limite para tocar junto.`);
     if (!this.sums.has(song.id)) this.sums.set(song.id, await sha(await f.audio.arrayBuffer()));
     const file = this.sums.get(song.id), chart = await stamp(f.chart);
-    const card = { id: `x${file.slice(0, 12)}${chart.slice(0, 12)}`, title: song.title, artist: song.artist, ms: song.length_ms, size: f.audio.size, notes: f.chart.notes.map(d => d.length), file, chart };
+    const card = { id: `x${file.slice(0, 12)}${chart.slice(0, 12)}`, title: song.title, artist: song.artist, ms: song.length_ms, size: f.audio.size, notes: f.chart.notes.map(d => d.length), ...f.chart.melody?.length && { voz: f.chart.melody.length }, file, chart };
     return { card, audio: f.audio, chart: f.chart };
   }
   /** Para quem só assiste: a música do Estúdio daqui que é a mesma, com as mesmas notas; undefined: não tem. */
@@ -66,7 +66,7 @@ export class Block {
     for (const s of this.own()) if (s.length_ms === c.ms || s.title === c.title) { const f = await this.#own(s).catch(() => null); if (f?.card.id === c.id) return s; }
   }
   #keep(card, audio, chart, off = 0) {
-    this.local.set(card.id, { song: { id: card.id, own: true, title: card.title, artist: card.artist, length_ms: card.ms + off, notes: card.notes }, audio, chart, off });
+    this.local.set(card.id, { song: { id: card.id, own: true, title: card.title, artist: card.artist, length_ms: card.ms + off, notes: card.notes, melody: chart.melody?.length }, audio, chart, off });
   }
   /** only: veio do seletor da sala; troca a música, em vez de somar ao bloco. */
   async put(id, only) {

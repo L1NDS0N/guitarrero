@@ -82,3 +82,11 @@ export function unpack(s) {
   const [n, at, score, combo, mult, rock] = s.split(',').map(Number);
   return mult >= 1 && rock <= 1000 ? { n, at, score, combo, mult, rock } : null;
 }
+
+/**
+ * Cantar na sala: quem ouve a voz toca LEAD ms atrás de quem canta, e ela chega na hora certa da música. É uma folga fixa, maior que o caminho de uma
+ * boa ligação: o microfone, medido por quem canta, a rede e o preparo do som. O que sobra dela a voz espera em rtc.js (hold).
+ */
+export const LEAD = 400;
+/** Quanto esta pessoa toca atrás: só quem não canta, e só com alguém cantando para todos. */
+export const behind = (hear, part, others) => (hear && part !== 'voz' && others.includes('voz') ? LEAD : 0);

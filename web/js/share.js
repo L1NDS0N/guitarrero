@@ -21,7 +21,8 @@ export function cleanChart(o, card) {
   const chords = up(o.chords, 3000, c => c?.[0]) && o.chords.every(c => c.length === 2 && typeof c[1] === 'string' && /^(N\.C\.|[A-G][\w#+()/.-]{0,11})$/.test(c[1])) ? o.chords : [];
   const spans = (l, max = 200) => Array.isArray(l) && l.length <= max && l.every(s => Array.isArray(s) && s.length === 2 && s.every(v => int(v, 0, card.ms + 5000)));
   const moves = Array.isArray(o.moves) && o.moves.length <= 4000 && o.moves.every(m => Array.isArray(m) && m.length === 4 && int(m[0], 0, card.ms + 5000) && int(m[1], m[0], card.ms + 5000) && int(m[2], 1, 3) && int(m[3], -24, 24)) ? { moves: o.moves } : {};
-  return { v: 1, id: card.id, beats: o.beats, bars: o.bars, solos: spans(o.solos) ? o.solos : [], ...spans(o.vocals) && { vocals: o.vocals }, ...spans(o.climax) && { climax: o.climax }, ...spans(o.voice, 3000) && { voice: o.voice }, ...Array.isArray(o.mouth) && o.mouth.length === 2 && int(o.mouth[0], -5000, 5000) && typeof o.mouth[1] === 'string' && /^\d{1,30000}$/.test(o.mouth[1]) && { mouth: o.mouth }, notes: o.notes, chords, ...moves };
+  const melody = card.voz && Array.isArray(o.melody) && o.melody.length === card.voz && up(o.melody, 9999, m => m?.[0]) && o.melody.every(m => m.length === 3 && int(m[1], 1, 60000) && Number.isFinite(m[2]) && m[2] >= 0 && m[2] < 128) ? { melody: o.melody } : {};
+  return { v: 1, id: card.id, beats: o.beats, bars: o.bars, solos: spans(o.solos) ? o.solos : [], ...spans(o.vocals) && { vocals: o.vocals }, ...spans(o.climax) && { climax: o.climax }, ...spans(o.voice, 3000) && { voice: o.voice }, ...Array.isArray(o.mouth) && o.mouth.length === 2 && int(o.mouth[0], -5000, 5000) && typeof o.mouth[1] === 'string' && /^\d{1,30000}$/.test(o.mouth[1]) && { mouth: o.mouth }, notes: o.notes, chords, ...moves, ...melody };
 }
 
 /**
@@ -49,7 +50,7 @@ export function shift(c, off, ms) {
   const t = v => v + off;
   if (c.notes.some(d => d.length && (t(d[0][0]) < 0 || t(d.at(-1)[0]) > ms))) return null;
   const beats = c.beats.map(t), skip = beats.filter(b => b < 0).length;
-  return { ...c, beats: beats.slice(skip), bars: c.bars.map(b => b - skip).filter(b => b >= 0), notes: c.notes.map(d => d.map(n => [t(n[0]), ...n.slice(1)])), solos: c.solos.map(s => s.map(v => Math.max(0, t(v)))), ...c.vocals && { vocals: c.vocals.map(s => s.map(v => Math.max(0, t(v)))) }, ...c.climax && { climax: c.climax.map(s => s.map(v => Math.max(0, t(v)))) }, ...c.voice && { voice: c.voice.map(s => s.map(v => Math.max(0, t(v)))) }, ...c.mouth && { mouth: [t(c.mouth[0]), c.mouth[1]] }, ...c.moves && { moves: c.moves.map(([a, b, how, by]) => [Math.max(0, t(a)), Math.max(0, t(b)), how, by]) }, chords: c.chords.map(([m, n]) => [Math.max(0, t(m)), n]) };
+  return { ...c, beats: beats.slice(skip), bars: c.bars.map(b => b - skip).filter(b => b >= 0), notes: c.notes.map(d => d.map(n => [t(n[0]), ...n.slice(1)])), solos: c.solos.map(s => s.map(v => Math.max(0, t(v)))), ...c.vocals && { vocals: c.vocals.map(s => s.map(v => Math.max(0, t(v)))) }, ...c.climax && { climax: c.climax.map(s => s.map(v => Math.max(0, t(v)))) }, ...c.voice && { voice: c.voice.map(s => s.map(v => Math.max(0, t(v)))) }, ...c.mouth && { mouth: [t(c.mouth[0]), c.mouth[1]] }, ...c.moves && { moves: c.moves.map(([a, b, how, by]) => [Math.max(0, t(a)), Math.max(0, t(b)), how, by]) }, ...c.melody && { melody: c.melody.map(([m, ...x]) => [Math.max(0, t(m)), ...x]) }, chords: c.chords.map(([m, n]) => [Math.max(0, t(m)), n]) };
 }
 
 export class Share {

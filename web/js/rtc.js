@@ -182,6 +182,15 @@ class Line {
     this.say('hear', { on: loud || performance.now() - this.heard < 300 });
     if (!(performance.now() - this.asked < 2000)) this.#stats();
   }
+  /** Quem canta na sala: spare é a folga, em ms, entre o microfone de lá e a hora certa da música daqui; o que a rede não gastar dela, a voz espera. null: conversa comum, o quanto antes. */
+  hold(spare) { this.spare = spare; if (this.receiver) this.#aim(); }
+  rest() { return typeof this.spare === 'number' ? Math.max(0, Math.round(this.spare - (this.trip ?? 0) / 2 - MAKE)) : null; }
+  #aim() {
+    const ms = this.rest(), r = this.receiver;
+    if (ms === (this.held ?? null)) return;
+    this.held = ms;
+    if ('jitterBufferTarget' in r) r.jitterBufferTarget = ms; else r.playoutDelayHint = ms === null ? null : ms / 1000;
+  }
   async #stats() {
     this.asked = performance.now();
     const pc = this.pc;
@@ -190,6 +199,8 @@ class Line {
     const pair = tr ? all.get(tr.selectedCandidatePairId) : [...all.values()].find(s => s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded');
     if (!pair || pc !== this.pc) return;
     const relay = [pair.localCandidateId, pair.remoteCandidateId].some(i => all.get(i)?.candidateType === 'relay');
+    this.trip = (pair.currentRoundTripTime ?? 0) * 1000;
+    if (this.receiver && Math.abs((this.held ?? 0) - (this.rest() ?? 0)) > 15) this.#aim();       // só quando muda de verdade: cada acerto estica ou aperta a voz
     this.say('link', { how: relay ? 'retransmitida' : 'direta', ms: Math.round((pair.currentRoundTripTime ?? 0) * 1000) });
   }
   say(t, o) {                       // avisa só o que mudou
@@ -201,6 +212,7 @@ class Line {
   }
 }
 
+const MAKE = 45;                    // ms: empacotar, desempacotar e tocar a voz
 const UP = l => l === 'direta' || l === 'retransmitida';
 
 /** A voz deste aparelho: um microfone só, e uma ligação (Line) para cada pessoa da sala. */
@@ -226,7 +238,7 @@ export class Talk {
   /** Com muita gente, cada um manda a voz a todos os outros: um pouco menos para cada. */
   get kbps() { return this.lines.length > 3 ? 20 : KBPS; }
   /** O que sai do microfone, já com o filtro. */
-  get voice() { return this.using ? this.box?.track : this.track; }
+  get voice() { return this.song ? this.song : this.using ? this.box?.track : this.track; }
 
   /**
    * Muda ajustes. A ligação abre sozinha com gente na sala; o microfone, só quando a pessoa pede (mode), nunca por conta própria.
@@ -380,6 +392,14 @@ export class Talk {
     for (const l of this.lines) l.sender?.replaceTrack(null).catch(() => {});
     this.#say('talk', { on: false });
   }
+  /** Cantando para a sala: a trilha do microfone de canto.js vai para todos, no lugar da conversa; null: acabou. */
+  async sing(track) {
+    if ((track ?? null) === (this.song ?? null)) return;
+    this.song = track ?? null;
+    await Promise.all(this.lines.map(l => l.track()));
+  }
+  /** De quem se ouve o canto: a folga de cada pessoa, pelo número dela (undefined na sala de duas). null: ninguém. */
+  hold(spares) { for (const l of this.lines) l.hold(spares?.get(l.n) ?? null); }
   press(down) { this.pressed = down && this.conf.mode === 'ptt'; this.speak(); }
 
   speak() {

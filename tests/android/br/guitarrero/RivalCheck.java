@@ -149,8 +149,9 @@ final class RivalCheck {
         a.g.net.send(Online.msg("set", "song", "coco-do-lobisomem", "mode", "dupla"));
         for (int i = 0; i < 60; i++) { for (Check.Phone p : all) p.step(12); Thread.sleep(12); }
         shot(a, "outra-sala");
-        a.tap(320 - 270 + 40, 6 + 25); must("1".equals(a.prefs.get("rival")), "o botão da sala troca a forma: " + a.prefs.get("rival"));
-        a.tap(320 - 270 + 40, 6 + 25); a.tap(320 - 270 + 40, 6 + 25); must("0".equals(a.prefs.get("rival")), "e dá a volta");
+        a.tap(320 - 270 + 40, 6 + 25); Check.on(a, "Lado a lado"); must("1".equals(a.prefs.get("rival")), "o botão da sala troca a forma: " + a.prefs.get("rival"));
+        Check.on(a, "Não ver"); must("2".equals(a.prefs.get("rival")), "e esconde: " + a.prefs.get("rival")); Check.on(a, "Compacta"); must("0".equals(a.prefs.get("rival")), "e volta");
+        Check.on(a, "Fechar"); a.step(16); must(a.g.screen == Game.Screen.ROOM && !Check.has(a, "Lado a lado"), "o X fecha só a janela");
         a.g.ready(); b.g.ready();
         long[] was = {System.nanoTime()};
         java.util.function.BooleanSupplier turn = () -> {

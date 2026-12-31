@@ -853,8 +853,16 @@ public final class Check {
             asked[0] = 0;
             a.id = "teste-sai"; a.audio = "tem.mp3";
             try { lib.audio(a, v -> false); must(false, "cancelar"); } catch (java.io.IOException e) { must(asked[0] == 1, "pediu de novo depois de cancelar"); }
+            for (float vw : new float[] {640, 800}) {            // na tela: o que houve, e um toque pede outra vez
+                Phone p = new Phone(vw, new HashMap<>(), null, true); p.step(16);
+                Library.Song far = p.g.lib.songs.get(0).copy(); far.id = "teste-longe"; far.audio = "nada.mp3"; far.bundled = null; far.root = null; far.sound = null;
+                int had = asked[1]; p.g.song = far; p.g.begin(); p.until(() -> has(p, "Tentar de novo"), 16, "sem botão de tentar"); p.shot("carga-erro-" + (int) vw);
+                must(asked[1] == had + 1 && p.g.screen == Game.Screen.LOADING, "um pedido por vez: " + (asked[1] - had));
+                on(p, "Tentar de novo"); p.until(() -> asked[1] == had + 2 && has(p, "Tentar de novo"), 16, "pedir outra vez");
+                on(p, "Voltar"); must(p.g.screen == Game.Screen.SONGS || p.g.screen == Game.Screen.MENU, "voltar da carga: " + p.g.screen); p.g.close();
+            }
         } finally { Library.REMOTE = was; s.stop(0); }
-        System.out.println("  ok   download: insiste com o servidor ocupado, desiste do que não existe e para ao cancelar");
+        System.out.println("  ok   download: insiste com o servidor ocupado, desiste do que não existe, para ao cancelar, e a tela oferece tentar de novo");
     }
 
     /** Leitura igual à da web; busca, cache e tela com um LRCLIB de mentira. */
@@ -1395,8 +1403,9 @@ public final class Check {
         b.until(() -> b.g.screen == Game.Screen.ROOM, 16, "entrar na sala achada");
         a.step(16); a.shot("wifi-sala");
         b.step(16); b.shot("wifi-sala-baixo");
-        b.tap(400 - 270 + 274 + 266 - 45, 6 + 71); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra guitarra"), 16, "trocar para a guitarra: " + b.g.room);
-        b.tap(400 - 270 + 274 + 266 - 45, 6 + 71); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra baixo"), 16, "e de volta ao baixo: " + b.g.room);
+        b.tap(400 - 270 + 274 + 266 - 45, 6 + 71); on(b, "Guitarra"); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra guitarra"), 16, "trocar para a guitarra: " + b.g.room);
+        on(b, "Baixo"); b.until(() -> PartsCheck.parts(b.g.room).equals("guitarra baixo"), 16, "e de volta ao baixo: " + b.g.room);
+        b.g.key(Game.Key.BACK); b.step(16); b.step(16); must(b.g.screen == Game.Screen.ROOM && !has(b, "Lado a lado"), "voltar fecha só a janela");
         ScoresCheck.met(a, b);
         b.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); b.step(16);
         b.tap(300, 310); must(b.g.screen == Game.Screen.ROOM, "anfitrião que não sabe ligar a voz: sem botão");
@@ -1430,7 +1439,9 @@ public final class Check {
         try {
             o.enter(Online.msg("join", "v", 3, "name", "Bia", "pic", "saci", "room", a.g.roomCode()), "Bia");
             next(o, "room", 5000);
-            for (String how : new String[] {"dedos", "mao"}) { a.tap(615, 6 + 154); a.until(() -> a.g.roomText().contains("\"hands\":\"" + how + "\""), 16, "no celular: " + how); a.step(16); }
+            a.tap(615, 6 + 154); a.step(16);                // o do celular abre os ajustes da sala
+            for (String how : new String[] {"dedos", "mao"}) { on(a, how.equals("mao") ? "Gestos na câmera" : "Polegares"); a.until(() -> a.g.roomText().contains("\"hands\":\"" + how + "\""), 16, "no celular: " + how); a.step(16); }
+            on(a, "Fechar"); a.step(16);              // com o dedo: a tecla de voltar diz que a pessoa está no controle
             a.until(() -> a.g.roomText().contains("\"way\":\"mao\""), 16, "a sala sabe que é com a mão"); a.step(16);
             must(a.page0 == null, "a câmera não liga antes do Pronto");
             a.tap(500, 6 + 302); a.step(16);
@@ -1477,7 +1488,9 @@ public final class Check {
         a.step(16);
         List<Online> l = new ArrayList<>();
         try {
-            for (int n = 3; n <= 8; n += n < 4 ? 1 : 2) { int want = n; a.tap(550, 6 + 154); a.until(() -> a.g.roomSize() == want, 16, "sala para " + n); a.step(16); }
+            a.tap(550, 6 + 154); a.step(16);                // "2 pessoas" abre os ajustes da sala
+            for (int n = 3; n <= 8; n += n < 4 ? 1 : 2) { int want = n; on(a, "" + n); a.until(() -> a.g.roomSize() == want, 16, "sala para " + n); a.step(16); }
+            on(a, "Fechar"); a.step(16);              // com o dedo: a tecla de voltar diz que a pessoa está no controle
             Online old = new Online("ws://127.0.0.1:" + a.g.lanPort());
             old.enter(Online.msg("join", "v", 2, "name", "Velho", "room", a.g.roomCode()), "Velho");
             must(next(old, "err", 5000).getString("code").equals("versao"), "versão antiga em sala grande"); old.leave(); old.close();

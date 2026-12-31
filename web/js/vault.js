@@ -1,5 +1,6 @@
 // Tela "Meu progresso": liga e desliga a conta sem senha (cloud.js). Igual a CloudScreen.java.
 import { why } from './cloud.js';
+import { ask } from './minhas.js';
 const $ = s => document.querySelector(s);
 
 export function vaultScreen(cloud, prepare) {
@@ -47,7 +48,10 @@ export function vaultScreen(cloud, prepare) {
   $('#nuvem-copiar').onclick = async () => { try { await navigator.clipboard.writeText($('#nuvem-valor').textContent); $('#nuvem-copiar').textContent = 'Copiado'; } catch { getSelection().selectAllChildren($('#nuvem-valor')); } };
   sure('#nuvem-sair', 'Desligar mesmo?', async () => { await cloud.leave(); });
   sure('#nuvem-outros', 'Desligar mesmo?', async () => { await cloud.alone(); return 'Só este aparelho continua na conta. A chave de recuperação antiga não vale mais.'; });
-  sure('#nuvem-apagar', 'Apagar mesmo?', async () => { await cloud.erase(); });
+  $('#nuvem-apagar').onclick = async () => {               // não tem volta: pergunta de papel, como a do Android
+    calm();
+    if (await ask({ title: 'Apagar a conta?', text: 'Some da internet o que estava guardado: nome, rosto, recordes e conquistas. Os seus outros aparelhos se desligam dela. O que está neste aparelho fica. Não dá para desfazer.', yes: 'Apagar conta', no: 'Deixar como está' })) { hide(); run(async () => { await cloud.erase(); }); }
+  };
   $('#abrir-nuvem').onclick = () => { $('#opcoes').close(); say(''); calm(); draw(); $('#nuvem').showModal(); };
   $('#fechar-nuvem').onclick = () => $('#nuvem').close();
   $('#nuvem').addEventListener('close', () => { hide(); say(''); });

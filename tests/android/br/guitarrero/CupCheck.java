@@ -176,7 +176,7 @@ final class CupCheck {
         must(g.screen == Game.Screen.CUP, "em pé, os torneios abrem pelo pé do menu: " + g.screen);
         say(p, days(2, -1, 5)); p.shot(to + "semana-dia");
         float bottom = 180 + CupScreen.UP_H / 2;
-        UprightCheck.tap(p, -40, bottom - 34); p.shot(to + "semana-regras"); back(p);
+        Check.on(p, "Regras"); p.step(16); must(Check.has(p, "Fechar") && !Check.has(p, "Este mês"), "as regras"); p.shot(to + "semana-regras"); back(p);
         String[] eight = {"0 1 0 4200 -1,2 3 -1 900 -1,4 -1 4 d,6 7 -1", "0 -1 -1 5000 -1,4 -1 -1", "-1 -1 -1"};
         say(p, week("final", 0, 8).put("rounds", rounds(false, eight)).put("limits", limits(3)).put("champion", JSONObject.NULL).put("turn", turn(1, 2)));
         UprightCheck.tap(p, -140, bottom - CupScreen.UP_H + 47 + 38 + 35 + 38 + 32 + 14); p.shot(to + "semana-domingo");
@@ -204,7 +204,7 @@ final class CupCheck {
         p.step(16); p.shot("torneio-menu" + size);
         PedalCheck.press(p, "Torneios"); must(g.screen == Game.Screen.CUP && g.net.watch != null && g.net.watch.getString("key").matches("[0-9a-f]{32}") && prefs.get("semana").equals(g.net.watch.getString("key")), "o canto do menu abre os torneios, com a chave do aparelho");
         say(p, days(2, -1, 5)); p.shot("semana-dia" + size);
-        p.tap(vw / 2 - 284 + 150, 6 + 294 + 20); p.shot("semana-regras" + size); back(p);
+        Check.on(p, "Regras"); p.step(16); must(Check.has(p, "Fechar") && !Check.has(p, "Este mês"), "as regras"); p.shot("semana-regras" + size); back(p);
         must(g.screen == Game.Screen.CUP, "das regras de volta ao torneio");
         say(p, days(0, 2, 18)); p.shot("semana-com-vaga" + size);
         // uma tentativa inteira: sem pausa, com dificuldade e notas do torneio

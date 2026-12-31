@@ -132,7 +132,9 @@ final class CloudCheck {
         open(q); must(q.g.cloud.notice.isEmpty(), "abrir limpa o aviso");
         reply[0] = null; code[0] = 200;
         q.tap(200, 12 + 146); answer(q); q.step(16);
-        q.tap(200, 12 + 196); must(q.g.cloud.on(), "um toque só não apaga"); q.shot("conta-certeza"); q.tap(200, 12 + 196); answer(q);
+        Check.on(q, "Apagar conta"); q.step(16); must(q.g.cloud.on(), "um toque só não apaga"); q.shot("conta-certeza"); Check.on(q, "Deixar como está"); q.step(16); must(q.g.cloud.on() && q.g.screen == Game.Screen.CLOUD, "desistir apagou");
+        Check.on(q, "Apagar conta"); q.step(16); q.g.key(Game.Key.BACK); q.step(16); q.step(16); must(q.g.cloud.on() && q.g.screen == Game.Screen.CLOUD && !Check.has(q, "Deixar como está"), "o voltar do aparelho desiste");
+        Check.on(q, "Apagar conta"); Check.on(q, "Apagar conta"); answer(q);
         must(!q.g.cloud.on() && !f.exists() && seen.get(seen.size() - 1).startsWith("/conta/apagar") && prefs.get(COCO).equals("9000 4"), "apagar a conta");
         q.step(16); q.shot("conta-apagada");
         q.g.close(); h.stop(0);

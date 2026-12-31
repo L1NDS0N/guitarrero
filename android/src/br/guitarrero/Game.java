@@ -1357,7 +1357,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.FACES) drawFaces();
         else if (screen == Screen.ROOM) drawRoom();
         else if (screen == Screen.VOICE) drawVoice();
-        else if (screen == Screen.SEAT) stands.draw(vw);
+        else if (screen == Screen.SEAT) stands.draw(vw, t);
         else if (screen == Screen.BLOCK) drawBlock();
         else if (screen == Screen.MEMES) memes.draw(vw);
         else if (screen == Screen.RANK) records.draw(vw);
@@ -2281,14 +2281,21 @@ final class Game implements Rules.Events {
         if (!code.matches("[A-Z]{4}")) { notice = "Escreva as quatro letras da sala para assistir."; return; }
         closeLan();
         notice = "Procurando a sala... Se o servidor estava dormindo, leva até um minuto.";
-        stands.enter(code, frameT);
+        stands.enter(Online.msg("watch", "room", code), frameT);
+    }
+    /** Assiste a uma sala em jogo da lista da internet. */
+    void look(String id) {
+        closeLan();
+        go(Screen.ONLINE);
+        notice = "Entrando na plateia...";
+        stands.enter(Online.msg("watch", "id", id), frameT);
     }
     private void watch(Lan.Seen s) {
         stopFind();
         useLan("ws://" + s.ip + ":" + s.port);
         notice = "Entrando na plateia...";
         go(Screen.ONLINE);
-        stands.enter(s.room, frameT);
+        stands.enter(Online.msg("watch", "room", s.room), frameT);
     }
     /** A música e a esteira prontas para a partida dos outros. */
     void stage(Library.Song s, Library.Chart c, int n) {
@@ -2401,7 +2408,7 @@ final class Game implements Rules.Events {
                 if (m.has("team") && rules != null) rules.rock = m.getInt("team");
                 break;
             case "meme": memes.hear(m, m.optString("name")); break;
-            case "rooms": lobby.list = m.getJSONArray("list"); break;
+            case "rooms": lobby.got(m.getJSONArray("list"), m.optJSONArray("live")); break;
             case "suggest": if (block.host()) { block.idea = m; if (screen == Screen.ROOM) notice = m.getString("name") + " sugere " + block.title(m.getJSONObject("song")) + ". Veja em Bloco."; } break;
             case "ice": if (lan) m.put("lan", true); talk.signal(m); break;
             case "rtc": talk.signal(lan ? Signal.place(m, hostIp) : m); break;

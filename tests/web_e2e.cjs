@@ -1897,7 +1897,7 @@ const cases = {
   },
   async 'plateia'() {                                         // alguém entra no meio com o código, vê os dois, e a partida refeita bate nota por nota
     const [a, b, c] = [await open('?auto'), await open('?auto'), await open('')];
-    await together(a, b, 'dupla', 'Coco do Lobisomem', () => shot(a, 'plateia-sala'));
+    await together(a, b, 'dupla', 'Coco do Lobisomem', async () => { await shot(a, 'plateia-sala'); await a.evaluate(() => guitarrero.net.send({ t: 'set', open: true })); });
     assert.strictEqual(await a.evaluate(() => { const k = document.querySelector('#publico'); return k.hidden; }), true, 'sem ninguém assistindo, nada aparece');
     await at(a, 6000);
     await c.setViewportSize({ width: 800, height: 360 });
@@ -1921,8 +1921,20 @@ const cases = {
     const late = await a.evaluate(() => guitarrero.net.now() - guitarrero.match.at) - await c.evaluate(() => seen.now);
     assert(late > 1700 && late < 2600, `atraso de ${late} ms`);
     await shot(c, 'plateia-esteira');
+    await c.click('#torcida [data-torcida=palma]');           // a reação chega a quem joga e volta para quem assiste
+    for (const p of [a, b]) await p.waitForFunction(() => document.querySelector('#publico').textContent === 'Palmas');
+    await c.waitForFunction(() => /Palmas ×1/.test(document.querySelector('#torcida').textContent)); await shot(c, 'plateia-reagir');
     await c.click('#palco-1'); assert.strictEqual(await c.getAttribute('#palco-1', 'aria-pressed'), 'true');
     await c.waitForTimeout(300); await shot(c, 'plateia-outra');
+    await c.setViewportSize({ width: 411, height: 850 }); await c.waitForTimeout(400); await shot(c, 'plateia-em-pe');       // em pé, reagir não cobre os pinos nem quem escolher
+    assert.deepStrictEqual(await c.evaluate(() => { const r = [...document.querySelectorAll('#palco button, #torcida button')].map(b => b.getBoundingClientRect()); return r.filter((x, i) => x.height < 47 || x.left < 0 || x.right > innerWidth || x.bottom > innerHeight || x.width && [...document.querySelectorAll('#palco button')].some(b => b.scrollWidth > b.clientWidth) || r.some((y, j) => j > i && x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom)).length; }), 0, 'botões por cima uns dos outros');
+    await c.setViewportSize({ width: 800, height: 360 });
+    // Pela lista: a partida em jogo aparece sem o código, e um toque leva à plateia
+    const d = await open('', { viewport: { width: 411, height: 850 }, hasTouch: true, isMobile: true });
+    await d.tap('#abrir-dupla'); await d.tap('#ver-salas'); await d.waitForSelector('#salas-lista [data-palco]');
+    assert.match(await d.textContent('#salas-lista'), /Zeca e Maria.*Coco do Lobisomem, dupla, 1 assistindo.*Em jogo: assistir/s); assert(!(await d.textContent('#salas')).includes(code), 'o código apareceu na lista');
+    assert.deepStrictEqual(await tidy(d, '#salas'), []); await shot(d, 'plateia-lista');
+    await d.tap('#salas-lista [data-palco]'); await d.waitForFunction(() => guitarrero.screen === 'plateia'); await d.tap('#plateia-sair'); await d.waitForFunction(() => guitarrero.screen === 'menu'); assert.deepStrictEqual(d.errors, []); await d.close();
     await c.evaluate(() => guitarrero.net.ws.close());        // cai e volta sozinha, sem perder nada
     await c.waitForTimeout(2500); assert.strictEqual(await c.evaluate(() => guitarrero.screen), 'assistindo');
     assert((await a.evaluate(() => Math.abs(guitarrero.match.slip))) < 60, 'a plateia mexeu no relógio de quem joga');

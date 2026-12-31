@@ -1064,7 +1064,7 @@ const onNet = {
   ...Object.fromEntries(['me', 'people', 'who', 'friends', 'friend', 'chat', 'said', 'reported', 'daring', 'dared', 'dare-end'].map(t => [t, m => gente?.got(m)])),
   ...Object.fromEntries(['yard', 'yard-said', 'yard-dots', 'yard-reported', 'yard-off'].map(t => [t, m => roda?.got(m)])),
   suggest: m => block.suggested(m),
-  rooms: m => drawLobby(m.list),
+  rooms: m => drawLobby(m.list, m.live),
   meme: m => memes.hear(m, m.name),
   ice: m => voice.signal(m), rtc: m => voice.signal(m),
   state: m => { mateState(m); if (match && play && m.team !== undefined) play.rock = m.team; },
@@ -1169,21 +1169,23 @@ function drawRoom() {
   $('#sala-pronto').disabled = room.players.length < 2 || opening;
 }
 
-/** Salas esperando gente: a pública abre com um toque; a privada pede as letras. */
-function drawLobby(list) {
+/** Salas esperando gente: a pública abre com um toque; a privada pede as letras. Embaixo, as públicas em jogo (live), para assistir; servidor antigo não as manda. */
+function drawLobby(list, live = []) {
   if (!$('#salas').open) return;
   const at = [...$('#salas-lista').querySelectorAll('button')].indexOf(document.activeElement);
-  $('#salas-lista').replaceChildren(...list.map(r => {
-    const li = node('li', ''), b = node('button', ''), who = node('span', r.name), song = cat.songs.find(s => s.id === r.song)?.title ?? 'Música da pessoa';
-    b.type = 'button'; b.dataset.dono = r.name;
-    if (r.open) b.dataset.sala = r.id;
-    who.append(node('small', `${song}, ${r.max > 2 ? `${r.players} de ${r.max}, ` : ''}${r.mode === 'dupla' ? r.max > 2 ? 'turma' : 'dupla' : 'duelo'}, ${r.lanes} trilhas`));
-    b.append(perfil.wear(node('span', ''), r.pic), who, node('b', r.open ? 'Pública: entrar' : 'Privada: com código'));
+  const line = (data, pic, name, song, more, act) => {
+    const li = node('li', ''), b = node('button', ''), who = node('span', name);
+    b.type = 'button'; Object.assign(b.dataset, data);
+    who.append(node('small', `${cat.songs.find(s => s.id === song)?.title ?? 'Música da pessoa'}, ${more}`));
+    b.append(perfil.wear(node('span', ''), pic), who, node('b', act));
     li.append(b);
     return li;
-  }));
+  };
+  $('#salas-lista').replaceChildren(
+    ...list.map(r => line({ dono: r.name, ...r.open && { sala: r.id } }, r.pic, r.name, r.song, `${r.max > 2 ? `${r.players} de ${r.max}, ` : ''}${r.mode === 'dupla' ? r.max > 2 ? 'turma' : 'dupla' : 'duelo'}, ${r.lanes} trilhas`, r.open ? 'Pública: entrar' : 'Privada: com código')),
+    ...live.map(r => line({ palco: r.id }, r.players[0].pic, r.players.map((_, i) => perfil.shown(r.players, i)).join(' e '), r.song, `${r.mode}${r.n ? `, ${r.n} assistindo` : ''}`, 'Em jogo: assistir')));
   $('#salas-lista').querySelectorAll('button')[at]?.focus();
-  $('#salas-aviso').textContent = list.length ? '' : 'Ninguém esperando agora. Crie uma sala pública e quem chegar entra com você.';
+  $('#salas-aviso').textContent = list.length || live.length ? '' : 'Ninguém esperando agora. Crie uma sala pública e quem chegar entra com você.';
 }
 
 function setupRecords() {
@@ -1276,13 +1278,14 @@ function setupNet(url) {
     look(); clearInterval(looking);
     looking = setInterval(() => { if (!document.hidden) { if (net.open) look(); else net.connect(); } }, 4000);
   };
-  $('#salas').addEventListener('close', () => { clearInterval(looking); if (room) return; openOnline(); if (aim) $('#codigo').focus(); aim = false; });
+  $('#salas').addEventListener('close', () => { clearInterval(looking); if (room || stands.code) return; openOnline(); if (aim) $('#codigo').focus(); aim = false; });
   $('#fechar-salas').onclick = () => $('#salas').close();
   $('#salas-criar').onclick = () => go({ t: 'create', open: true });
   $('#salas-lista').onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.sala) return go({ t: 'join', id: b.dataset.sala });
+    if (b.dataset.palco) { snd.wake(); stands.enter({ id: b.dataset.palco }); $('#salas').close(); return openOnline(); }      // a janela de entrar mostra o andamento
     aim = true; $('#salas').close(); warn(`A sala de ${b.dataset.dono} é privada: peça as quatro letras.`, true);
   };
   $('#fechar-online').onclick = () => $('#online').close();

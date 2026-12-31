@@ -8,6 +8,7 @@
 #include "scene.h"
 #include "audio.h"
 #include "save.h"
+#include "play.h"
 
 #define RED  RGB(170, 110, 90)
 #define DIM  RGB(120, 104, 84)
@@ -295,17 +296,21 @@ int career_select(int career, int *sel, Setup *su) {
 /* ---------------------------------------------------------------- Barraca do Seu Z√© */
 
 typedef struct { const char *name; int16_t price; } Item;
-static const Item goods[3][5] = {
+static const Item goods[4][5] = {
 	{{"Viol\xE3o de Madeira", 0}, {"Les Paul R\xFAstica", 300}, {"Viola Caipira", 600}, {"Guitarra de Osso", 1200}},
 	{{"Cada um com o seu", 0}, {"Couro de Cangaceiro", 150}, {"Palha Desfiada", 150}, {"Cartola de Coronel", 400}, {"Coroa de Fogo", 900}},
 	{{"Fogo de lenha", 0}, {"Azul-Espectral", 350}, {"Verde-Assombrado", 700}},
+	{{"Os da casa", 0}, {"Cordel", 250}, {"Chapa de Ferro", 500}, {"Neon", 900}},      // na ordem de tools/ps1_pins.py
 };
-static const uint8_t ngoods[3] = {4, 5, 3};
+static const uint8_t ngoods[4] = {4, 5, 3, 4};
 
 void shop(void) {
-	static const char *const cat[3] = {"Instrumento", "Chap\xE9us da banda", "Fogueira"};
+	static const char *const cat[4] = {"Instrumento", "Chap\xE9us da banda", "Fogueira", "Bot\xF5" "es da esteira"};
 	SceneState sc = {.mult = 3, .playing = 1, .zoom = 0};
-	uint8_t *eq = (uint8_t *) &save.equip, *show = (uint8_t *) &equip;
+	uint8_t *eq[4], *show[4], *mine[4], pins = save.pins;       // em uso, na vitrine e comprados
+	for (int i = 0; i < 3; i++) eq[i] = (uint8_t *) &save.equip + i, show[i] = (uint8_t *) &equip + i, mine[i] = &save.own[i];
+	eq[3] = &save.pins, show[3] = &pins, mine[3] = &save.own_pins;
+	save.own_pins |= 1;                        // cart„o de antes dos botıes
 	int row = 0, deny = 0, beat = 0;
 	char t[32];
 	Lines no = {0};
@@ -315,25 +320,27 @@ void shop(void) {
 		pad_update();
 		beat += frame_dt * 136;                    // a banda ensaia enquanto a pessoa escolhe
 		sc.beat = beat & 0xffffff;
-		if (pad_down & BTN_UP)    row = (row + 2) % 3;
-		if (pad_down & BTN_DOWN)  row = (row + 1) % 3;
-		if (pad_down & BTN_LEFT)  show[row] = (show[row] + ngoods[row] - 1) % ngoods[row];
-		if (pad_down & BTN_RIGHT) show[row] = (show[row] + 1) % ngoods[row];
+		if (pad_down & BTN_UP)    row = (row + 3) % 4;
+		if (pad_down & BTN_DOWN)  row = (row + 1) % 4;
+		if (pad_down & BTN_LEFT)  *show[row] = (*show[row] + ngoods[row] - 1) % ngoods[row];
+		if (pad_down & BTN_RIGHT) *show[row] = (*show[row] + 1) % ngoods[row];
+		if (row == 3 && pad_down & (BTN_LEFT | BTN_RIGHT)) hud_load(pins);
 		if (frames_since > 10 && (pad_down & (BTN_CROSS | BTN_START))) {
-			const Item *it = &goods[row][show[row]];
-			int own = save.own[row] >> show[row] & 1;
+			const Item *it = &goods[row][*show[row]];
+			int own = *mine[row] >> *show[row] & 1;
 			if (!own && (int) save.contos >= it->price) {
 				save.contos -= it->price;
-				save.own[row] |= 1 << show[row];
+				*mine[row] |= 1 << *show[row];
 				own = 1;
 				sfx_play(SFX_STARPOWER);
-				printf("[LOJA] comprou %d/%d por %d\n", row, show[row], it->price);
+				printf("[LOJA] comprou %d/%d por %d\n", row, *show[row], it->price);
 			}
-			if (own) { eq[row] = show[row]; save_store(); }
+			if (own) { *eq[row] = *show[row]; save_store(); }
 			else { deny = 170; lines_fit(&no, FONT_S, phrase(PH_BROKE), 258); sfx_miss(); }
 		}
 		if (pad_down & BTN_CIRC) {                 // o que n√£o foi comprado volta para a prateleira
 			equip = save.equip;
+			hud_load(save.pins);
 			return;
 		}
 		deny = clampi(deny - frame_dt, 0, 999);
@@ -341,17 +348,18 @@ void shop(void) {
 		scene_draw(&sc);
 		panel(Z_PANEL, 214, 14, 290, 196);
 		text(Z_UI, FONT_L | FONT_INK, 359, 25, TXT_CENTER, "Barraca do Seu Z\xE9", RGB(200, 70, 50));
-		for (int i = 0; i < 3; i++) {
-			int y = 48 + i * 41, own = save.own[i] >> show[i] & 1;
-			const Item *it = &goods[i][show[i]];
+		if (row == 3) hud_pins(Z_UI, 18, 150, frame_no);
+		for (int i = 0; i < 4; i++) {
+			int y = 46 + i * 31, own = *mine[i] >> *show[i] & 1;
+			const Item *it = &goods[i][*show[i]];
 			text(Z_UI, FONT_S | FONT_INK, 230, y, TXT_LEFT, cat[i], RED);
-			if (i == row) bar(y + 16, 224, 270);
+			if (i == row) bar(y + 15, 224, 270);
 			sprintf(t, "< %s >", it->name);
-			text_ex(Z_UI, i == row ? FONT_S : FONT_S | FONT_INK, 230, y + 16, TXT_LEFT, t, i == row ? RGB(128, 120, 100) : INKC, 256, 180);
-			if (eq[i] == show[i]) sprintf(t, "em uso");
+			text_ex(Z_UI, i == row ? FONT_S : FONT_S | FONT_INK, 230, y + 15, TXT_LEFT, t, i == row ? RGB(128, 120, 100) : INKC, 256, 180);
+			if (*eq[i] == *show[i]) sprintf(t, "em uso");
 			else if (own)         sprintf(t, "seu");
 			else                  sprintf(t, "%d", it->price);
-			text(Z_UI, i == row ? FONT_S : FONT_S | FONT_INK, 488, y + 16, TXT_RIGHT, t, i == row ? RGB(128, 120, 100) : INKC);
+			text(Z_UI, i == row ? FONT_S : FONT_S | FONT_INK, 488, y + 15, TXT_RIGHT, t, i == row ? RGB(128, 120, 100) : INKC);
 		}
 		if (deny) lines_draw(&no, Z_UI, FONT_INK, 359, no.n > 1 ? 163 : 170, TXT_CENTER, 14, RGB(200, 70, 50), 256);
 		else {

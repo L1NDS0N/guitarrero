@@ -72,6 +72,8 @@ void board_draw(Player *p);
 void lean_arrow(int z, int cx, int cy, int w, int d, int k);   // seta das manobras: w de meia largura, d para onde, k o brilho em 4.12
 void hud_reset(void);               // música nova
 void hud_draw(void);
+void hud_load(int pins);              // a HUD na VRAM, com os bot�es da Barraca; 0: os da casa
+void hud_pins(int z, int x, int y, int t);
 void hud_curtain(int z, int side, int w);     // banda de w pontos presa na beirada: 0 esquerda, 1 direita
 void entrance(void);                // a praça antes da música; qualquer botão pula
 extern Rgb hud_light;               // luz da batida neste quadro; preto = nenhuma

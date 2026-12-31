@@ -188,3 +188,18 @@ EXP void crop(const u8 *p, int kind, int w, int h, int stride, const u8 *u, cons
 			}
 		}
 }
+/** Desfoca o recorte antes da rede (#266), cada ponto com os vizinhos em 1-2-1, deitado e em pé: no escuro a câmera chuvisca, e sem isto a mão some. A beira fica como está. */
+EXP void soft(float *p, int size) {
+	static float was[3 * 256], old[3 * 256];
+	int n = size * 3;
+	for (int j = 0; j < size; j++) {
+		float *r = p + j * n;
+		for (int i = 0; i < n; i++) old[i] = r[i];
+		for (int i = 3; i < n - 3; i++) r[i] = (old[i - 3] + 2 * old[i] + old[i + 3]) * .25f;
+	}
+	for (int i = 0; i < n; i++) was[i] = p[i];
+	for (int j = 1; j < size - 1; j++) {
+		float *r = p + j * n;
+		for (int i = 0; i < n; i++) { float v = r[i]; r[i] = (was[i] + 2 * v + r[i + n]) * .25f; was[i] = v; }
+	}
+}

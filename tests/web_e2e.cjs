@@ -4262,11 +4262,17 @@ const cases = {
     (await import('./tilt_test.mjs')).check();
     const hand = q => q.addInitScript(() => {               // o celular na mão: roll em graus, jolt em m/s²
       window.hand = { roll: 0, jolt: 0, on: true };
+      let last = performance.now();                        // uma leitura a cada 16 ms, com a hora dela, como no aparelho: com a página engasgada elas chegam juntas, mas nenhuma se perde
       setInterval(() => {
-        if (!hand.on) return;
-        const r = hand.roll * Math.PI / 180, x = -9.81 * Math.sin(r) + hand.jolt * Math.sin(performance.now() / 35), y = 9.81 * Math.cos(r) * 0.77, z = 9.81 * Math.cos(r) * 0.64, a = screen.orientation.angle;
-        const [dx, dy] = a === 90 ? [y, -x] : a === 180 ? [-x, -y] : a === 270 ? [-y, x] : [x, y];
-        dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: dx, y: dy, z }, interval: 16 }));
+        const now = performance.now();
+        if (now - last > 1000) last = now - 16;
+        while (last + 16 <= now) {
+          last += 16;
+          if (!hand.on) continue;
+          const r = hand.roll * Math.PI / 180, x = -9.81 * Math.sin(r) + hand.jolt * Math.sin(last / 35), y = 9.81 * Math.cos(r) * 0.77, z = 9.81 * Math.cos(r) * 0.64, a = screen.orientation.angle;
+          const [dx, dy] = a === 90 ? [y, -x] : a === 180 ? [-x, -y] : a === 270 ? [-y, x] : [x, y], e = new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: dx, y: dy, z }, interval: 16 });
+          Object.defineProperty(e, 'timeStamp', { value: last }); dispatchEvent(e);
+        }
       }, 16);
     }), phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
     const p = await open('?auto', { ...phone, before: hand }), full = () => p.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 1000; g.sp = 2048;      /* cheia: máquina lenta não acaba a partida antes da hora */ });

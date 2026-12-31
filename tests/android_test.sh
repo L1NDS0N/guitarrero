@@ -197,6 +197,7 @@ console.log(JSON.stringify(out));
 JS
 node tests/olho_test.mjs
 node tests/eye_test.mjs "$T/olhar.json" "$T/olhar.imagens"
+node tests/arm_test.mjs "$T/braco.json"
 JSON="$J" node tests/olho_nativo_test.mjs
 node tests/android/mao_page.mjs "$B/assets/mao"
 node tests/edit_test.mjs "$T/edicao.json"

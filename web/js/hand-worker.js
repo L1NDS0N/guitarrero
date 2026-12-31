@@ -41,12 +41,13 @@ onmessage = async ({ data }) => {
     const go = search(t, seen, tried);
     if (!eye.box && !go) return postMessage({ t, hand: null });
     if (!eye.box) tried = t;
-    eye.load(await pixels(image));
+    const hunt = !eye.box, form = image.format ?? 'desenhada', pic = await pixels(image), pix = performance.now() - start;
+    eye.load(pic);
     let p = eye.see(from, to, flip(other), go);
     const x = p && (p[0][0] + p[5][0] + p[17][0]) / 3;
     if (p && (x < from - OVER || x > to + OVER)) p = eye.box = null;      // foi para o outro lado: agora é da outra
     if (p) seen = t;
-    postMessage({ t, hand: flip(p), ms: performance.now() - start });
+    postMessage({ t, hand: flip(p), ms: performance.now() - start, pix, hunt, form });
   } catch (e) { postMessage({ error: String(e?.message ?? e) }); }
   finally { data.image?.close(); }
 };

@@ -510,6 +510,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
         catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); }
     }
+    @Override public String device() { return Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + " (" + Build.VERSION.SDK_INT + "), " + Runtime.getRuntime().availableProcessors() + " núcleos, " + Build.SUPPORTED_ABIS[0]; }
     /* Sala na mesma Wi-Fi: o endereço do aparelho e o MulticastLock para o broadcast chegar */
     private android.net.wifi.WifiManager.MulticastLock multicast;
     @Override public Lan.Wifi wifi() { return this; }

@@ -14,7 +14,7 @@ const try_ = (rate, taught) => {
     const of = (f, w) => [0, 1].map(c => med(points.flatMap((p, k) => (p && study(k) && w(k, f) ? [reach(p, wide)[f][c]] : [])))), first = points.find(Boolean), arm = new Arm(4), hits = [];
     const known = { on: ALL.map(f => of(f, on)), off: ALL.map(f => of(f, (k, f) => !near(k, f))), tips: [[0.1, 0], [0.2, 0], [0.3, 0], [0.4, 0]], size: 0.3, hand: first[9], arm: null, wrist: null };
     if (known.on.flat().some(v => v === undefined)) continue;      // nesta metade um dos dedos não tocou
-    arm.known = taught ? known : { ...known, off: null }; arm.from = 0; arm.free.fill(true);
+    arm.known = taught ? known : { ...known, off: null }; arm.free.fill(true);
     let was = 0, due = phase / rate;
     points.forEach((p, k) => {
       if (study(k) || k / fps < due - 1e-6) return;
@@ -107,8 +107,31 @@ for (const fps of [4, 6, 8, 10, 15, 30]) for (const flip of [false, true]) {
   const mine = arm.known;
   arm.reset(); go(ALL, 14 * fps);
   assert.strictEqual(arm.known, mine, 'o que já valeu um toque fica, mesmo num trecho longo sem notas');
-  arm.known = { ...mine, used: false }; arm.reset(); go([], 14 * fps, { dy: 0.7 });
-  assert(!arm.known, 'o que nunca valeu um toque é esquecido, e a pessoa pousa os dedos de novo');
+  arm.known = { ...mine, used: false }; arm.reset(); go(ALL, 14 * fps);
+  assert(arm.known, 'na introdução, sem tocar, o jeito pousado não se perde');
+  arm.known = { ...mine, used: false, on: mine.on.map(([a, b]) => [a + 1, b]) }; arm.reset();
+  for (let i = 0; i < 20 && arm.known; i++) go(i % 2 ? ALL : [], 1);
+  assert(!arm.known, 'os dedos se mexem e nada vale: aprende de novo');
+}
+// O roteiro que Arm.java repete (ArmCheck): uma mão por notícia, como no leitor nativo, com e sem a aula
+if (process.argv[2]) {
+  const cut = p => p && p.map(q => q.map(v => Math.round(v * 1e4) / 1e4)), all = [];
+  let known = null;
+  for (let n = 0; n < 24; n++) {
+    const flip = !!(n & 1), fps = [4, 8, 15, 30][n >> 1 & 3], arm = new Arm(2 + n % 4), steps = [], was = known && n % 3 === 1 ? structuredClone({ ...known, off: known.on.map(([a, b]) => [a - 0.2, b + 0.02]) }) : n % 8 === 6 ? structuredClone({ ...known, used: false, on: known.on.map(([a, b]) => [a + 1, b]) }) : null;
+    arm.known = structuredClone(was);
+    let up = [];
+    for (let i = 0; i < 40 + fps * 5; i++) {
+      const t = i * 1000 / fps, k = i & 1, plays = k === (n >> 2 & 1), gone = i % 47 > 41;
+      if (i > 2 * fps && i % 5 < 2) up = ALL.filter(() => noise() > -0.0008);
+      const p = cut(gone ? null : plays ? hand(up, { flip, dx: Math.sin(i / 20) * 0.03 }) : across(flip)), b = (arm.see(t, k ? [undefined, p] : [p], wide)), x = arm.bands(wide);
+      steps.push([t, k, p, b.events.map(e => [e.t, e.held]), x && [x.spots, x.size], arm.known ? 1 : 0, arm.side.map(s => (s.plays ? 1 : 0))]);
+    }
+    if (arm.rested) known = structuredClone(arm.known);
+    all.push([arm.lanes, was, steps]);
+  }
+  assert(all.flatMap(a => a[2]).filter(s => s[3].length).length > 200 && known, 'roteiro sem toques');
+  fs.writeFileSync(process.argv[2], JSON.stringify({ wide, all }));
 }
 assert(![null, {}, { on: 1 }, { on: [[0, 0]], off: [], tips: [] }].some(sane), 'guardado estragado não vale');
 console.log(`guitarra no braço, com mãos sintéticas: ${told.join('; ')}. Aula e cores certas de 4 a 30 leituras por segundo, para canhoto e destro`);

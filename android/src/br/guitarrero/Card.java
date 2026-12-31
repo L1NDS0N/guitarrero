@@ -27,7 +27,9 @@ final class Card {
             JSONArray n = c.optJSONArray("notes"), m = new JSONArray();
             if (n == null || n.length() != 4) return null;
             for (int i = 0; i < 4; i++) { if (!(n.opt(i) instanceof Integer) || n.optInt(i) < 1 || n.optInt(i) > 9999) return null; m.put(n.optInt(i)); }
-            return new JSONObject().put("id", c.optString("id")).put("title", line(c.opt("title"))).put("artist", line(c.opt("artist"))).put("ms", c.optInt("ms")).put("size", c.optLong("size"))
+            JSONObject o = new JSONObject();
+            if (Lan.in(c, "voz", 1, 9999)) o.put("voz", c.optInt("voz"));      // trechos da melodia, para quem quiser cantar
+            return o.put("id", c.optString("id")).put("title", line(c.opt("title"))).put("artist", line(c.opt("artist"))).put("ms", c.optInt("ms")).put("size", c.optLong("size"))
                 .put("notes", m).put("file", c.optString("file")).put("chart", c.optString("chart"));
         } catch (JSONException e) { return null; }
     }

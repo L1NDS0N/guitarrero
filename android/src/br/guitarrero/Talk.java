@@ -12,7 +12,7 @@ final class Talk {
     static final String[][] FILTERS = {{"normal", "Normal", "A sua voz, sem efeito"}, {"lobisomem", "Lobisomem", "Bem grave, com rosnado"}, {"saci", "Saci", "Fininha, num sopro de redemoinho"},
         {"papagaio", "Papagaio", "Aguda e rachada"}, {"alma", "Alma penada", "Eco comprido e arrepio"}, {"et", "ET de Quixadá", "Metálica, de outro planeta"},
         {"boitata", "Boitatá", "Grave, ondulando como fogo"}, {"radio", "Rádio de pilha", "Abafada e chiada"}};
-    interface Wire { void run(String json); void close(); }
+    interface Wire { void run(String json); void close(); default void pcm(byte[] b) { } }
     /** Arquivos do bloco, para a página do envio; chamado em outra linha. */
     interface Files { double size(String f); byte[] read(String f, int i); boolean write(String f, int i, byte[] b); boolean finish(String f); boolean notes(String f, String json); }
     interface Out { void send(JSONObject m); }
@@ -79,11 +79,29 @@ final class Talk {
     /** Fecha tudo já, microfone inclusive. */
     synchronized void close() {
         Wire w = wire;
-        run("drop");
+        run("drop"); singing = false;
         wire = null;
         crew = new JSONArray(); who.clear(); relay = lan = false; news.clear(); served = ok = on = hear = stuck = false; mode = "off"; how = text = mic = trial = ""; meter = other = 0; shown = true;
         if (w != null) w.close();
     }
+
+    /* Cantar na sala: o microfone é o de SingScreen, e o som vai aos pedaços para a página, que o manda a todos no lugar da conversa. */
+    static final int PIPE = 60;                             // ms a mais que esse caminho leva
+    private final byte[] pcm = new byte[1764];              // 20 ms a 44,1 kHz, 16 bits
+    private int full;
+    private volatile boolean singing;
+    synchronized void sing(boolean on) { if (on == singing) return; singing = on; full = 0; run("sing", "on", on); }
+    /** Na linha do microfone. */
+    synchronized void voice(float[] s, int n, int rate) {
+        if (!singing || !ok || rate != 44100) return;
+        for (int i = 0; i < n; i++) {
+            int v = Math.round(Math.max(-1, Math.min(1, s[i])) * 32767);
+            pcm[full++] = (byte) v; pcm[full++] = (byte) (v >> 8);
+            if (full == pcm.length) { full = 0; Wire w = wire; if (w != null) w.pcm(pcm.clone()); }
+        }
+    }
+    /** De quem se ouve o canto: [número da pessoa, ou null na sala de duas; folga em ms]. Vazio: ninguém. */
+    void hold(JSONArray l) { run("hold", "l", l); }
 
     void share(boolean on) { set("share", on); }
     void run(String k, Object... kv) {

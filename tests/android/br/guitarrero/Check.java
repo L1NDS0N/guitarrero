@@ -223,11 +223,11 @@ public final class Check {
         static Eyes.Lens lens; final Eyes.Lens glass = lens; // a câmera do leitor nativo; sem ela, a página
         public Eyes.Lens lens() { return glass; }
         byte[] net; public byte[] palms(Hand.Load l) throws IOException { l.at(1, false); return net != null ? net : Files.readAllBytes(new File("web/assets/mao/mao.net").toPath()); }
-        final List<JSONObject> said = new ArrayList<>(); boolean web, shut;
+        final List<JSONObject> said = new ArrayList<>(); int pcm; boolean web, shut;
         public Talk.Wire wire(Talk t) {
             if (!web) return null;
             shut = false;
-            return new Talk.Wire() { public void run(String s) { said.add(new JSONObject(s)); } public void close() { shut = true; } };
+            return new Talk.Wire() { public void run(String s) { said.add(new JSONObject(s)); } public void pcm(byte[] b) { must(b.length == 1764, "20 ms de voz: " + b.length); pcm++; } public void close() { shut = true; } };
         }
         String version = "dev", page = "", refuse; byte[] installed;
         public String version() { return version; }
@@ -2006,6 +2006,7 @@ public final class Check {
                 case "relogio": clock(); break;
                 case "ritmo": PaceCheck.run(new File(new File(a[3]).getParentFile(), "ritmo.json")); PaceCheck.screens(); break;
                 case "lan": lan(); lanScreens(); crowd(); CrowdCheck.lan(); handRoom(); break;
+                case "cantar-sala": SingCheck.room(); break;
                 case "assistir": CrowdCheck.screens(); RivalCheck.screens(); break;      // um depois do outro: as salas dos dois se anunciam na mesma porta
                 case "anfitriao": {                         // só o anfitrião, até fecharem a entrada: tests/web_e2e.cjs liga a voz por ele
                     LanHost h = new LanHost(SONGS, 9, new ArrayList<>(), 20000, 5000, 200);

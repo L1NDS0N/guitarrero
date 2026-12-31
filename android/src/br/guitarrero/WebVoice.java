@@ -77,6 +77,11 @@ final class WebVoice implements Talk.Wire {
         String safe = json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");         // JSON aceita, JavaScript antigo não
         act.runOnUiThread(() -> { if (web != null) web.evaluateJavascript("run(" + safe + ")", null); });
     }
+    /** Um pedaço da voz de quem canta. */
+    @Override public void pcm(byte[] b) {
+        String s = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
+        act.runOnUiThread(() -> { if (web != null) web.evaluateJavascript("pcm('" + s + "')", null); });
+    }
     @Override public void close() {
         act.runOnUiThread(() -> {
             closed = true;

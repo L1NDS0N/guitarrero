@@ -1607,13 +1607,19 @@ const cases = {
     const a = await open('?auto');
     await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
     await a.waitForFunction(() => guitarrero.screen === 'sala');
-    const { said, lost, ws, run, got } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') });
+    const { said, lost, ws, run, got, p: page } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') });
     await got('direta', m => m.how === 'direta');
     assert((await got('endereço', m => m.t === 'addr')).shown);
     await run({ k: 'set', o: { mode: 'auto', level: -60, filter: 1 } });
     await a.waitForFunction(() => guitarrero.voice.talk.says.hear?.includes('true') && guitarrero.voice.mask === 'Lobisomem', null, { timeout: 8000 });      // o filtro também carrega ali
     await run({ k: 'hear', on: true }); await got('gravando', m => m.t === 'trial' && m.how === 'grava'); await run({ k: 'hear', on: false }); await got('parou', m => m.t === 'trial' && m.how === '');
     assert(!said.some(m => m.t === 'hear' && m.on));
+    // Cantando na sala (#76), a voz vem do microfone do jogo, aos pedaços de 20 ms, e chega do outro lado com a folga combinada; no fim, silêncio
+    await run({ k: 'set', o: { mode: 'off' } }); await run({ k: 'sing', on: true }); await a.evaluate(() => guitarrero.voice.hold(new Map([[undefined, 200]])));
+    const loud = () => a.evaluate(async () => { const c = (await import('/js/sound.js')).context(), n = c.createAnalyser(), b = new Float32Array(2048); let top = 0; c.createMediaStreamSource(guitarrero.voice.talk.audio.srcObject).connect(n); for (let i = 0; i < 60; i++) { n.getFloatTimeDomainData(b); top = Math.max(top, ...b.map(Math.abs)); await new Promise(r => setTimeout(r, 20)); } return top; });
+    await page.evaluate(() => { let k = 0; const t0 = performance.now(); window.feed = setInterval(() => { while (k * 20 < performance.now() - t0) { const b = new Int16Array(882).map((_, i) => 12000 * Math.sin(2 * Math.PI * 440 * (k * 882 + i) / 44100)); pcm(btoa(String.fromCharCode(...new Uint8Array(b.buffer)))); k++; } }, 10); });
+    await a.waitForTimeout(1200); const sung = await loud(); assert(sung > 0.15, `a voz de quem canta não chegou: ${sung}`); assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk.receiver.jitterBufferTarget > 100), true);
+    await run({ k: 'sing', on: false }); await page.evaluate(() => clearInterval(feed)); await a.evaluate(() => guitarrero.voice.hold(null)); await a.waitForTimeout(700); assert(await loud() < 0.02, 'a voz continuou depois da música'); assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk.receiver.jitterBufferTarget), null);
     await a.click('#abrir-voz'); await a.locator('#voz [data-modo=ptt]').click(); await a.waitForFunction(() => guitarrero.voice.talk.mic); await a.click('#fechar-voz');
     await a.keyboard.down('v'); await got('fala', m => m.t === 'hear' && m.on); await a.keyboard.up('v');
     await a.evaluate(() => guitarrero.voice.state('7,100,200,3,1,500'));

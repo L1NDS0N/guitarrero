@@ -170,15 +170,19 @@ final class Block implements Talk.Files {
         synchronized (sums) { sum = sums.get(s.id); }
         if (sum == null) { sum = sum(o.audio); synchronized (sums) { sums.put(s.id, sum); } }
         try {
-            String chart = stamp(new JSONObject(Library.text(new FileInputStream(o.chart))));
+            JSONObject all = new JSONObject(Library.text(new FileInputStream(o.chart)));
+            String chart = stamp(all);
             o.card = new JSONObject().put("id", Card.id(sum, chart)).put("title", s.title).put("artist", s.artist).put("ms", s.length).put("size", o.audio.length())
                 .put("notes", new JSONArray(java.util.Arrays.toString(s.notes))).put("file", sum).put("chart", chart);
+            JSONArray tune = all.optJSONArray("melody");
+            if (tune != null && tune.length() > 0) o.card.put("voz", tune.length());
         } catch (JSONException e) { throw new IOException("As notas desta música estão com defeito."); }
         o.song = song(o.card, o.audio, o.chart, 0);
         return o;
     }
     private static Library.Song song(JSONObject c, File audio, File chart, int off) {
         Library.Song s = new Library.Song();
+        if (c.has("voz")) try { JSONArray l = new JSONObject(Library.text(new FileInputStream(chart))).optJSONArray("melody"); s.melody = l == null ? 0 : l.length(); } catch (IOException | JSONException e) { s.melody = 0; }      // quem mandou pode ser de antes de haver melodia no envio
         s.id = c.optString("id"); s.title = c.optString("title"); s.artist = c.optString("artist"); s.category = "";
         s.root = chart.getParentFile(); s.chart = chart.getName(); s.audio = audio.getName(); s.sound = audio;
         s.length = c.optInt("ms") + off; s.lead = s.silence = Studio.LEAD;

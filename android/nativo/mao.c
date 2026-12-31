@@ -97,9 +97,9 @@ JAVA(unsigned char, crop)(Env *e, void *c, void *y, void *u, void *v, int w, int
 	(*e)->drop(e, turn, p, KEEP);
 	if (!a || !b || !d) return 0;
 #ifdef __aarch64__
-	if (width == 2) { crop16(a, w, h, stride, b, d, us, gap, q, size, round, PTR(out)); return 1; }
+	if (width == 2) { crop16(a, w, h, stride, b, d, us, gap, q, size, round, PTR(out)); soft16(PTR(out), size); soft16(PTR(out), size); return 1; }
 #endif
-	crop32(a, w, h, stride, b, d, us, gap, q, size, round, PTR(out));
+	crop32(a, w, h, stride, b, d, us, gap, q, size, round, PTR(out)); soft32(PTR(out), size); soft32(PTR(out), size);
 	return 1;
 }
 #ifdef __aarch64__

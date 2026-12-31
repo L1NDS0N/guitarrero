@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import crypto from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { gaps, PRESS, FREE } from '../web/js/hands.js';
-import { W, H, scene, frame } from './maos/cenas.mjs';
+import { W, H, scene, night, frame } from './maos/cenas.mjs';
 const root = new URL('../', import.meta.url), read = f => fs.readFileSync(new URL(f, root)), AT = 'web/assets/mao/';
 assert.strictEqual(read(`${AT}olho.sum`).toString().trim(), crypto.createHash('sha256').update(read('shared/mao/mao.c')).digest('hex'), 'mao.c mudou: rode tools/build_mao.sh');
 for (const [f, { size, sha }] of Object.entries(JSON.parse(read(`${AT}arquivos.json`)))) assert(read(AT + f).length === size && crypto.createHash('sha256').update(read(AT + f)).digest('hex') === sha, `${f} não bate com arquivos.json`);
@@ -43,6 +43,13 @@ for (const format of ['RGBA', 'I420', 'NV12']) for (const turn of [0, 90, 180, 2
     first ??= got.map(g => g.hand);
     if (!press) got.forEach((g, s) => g.hand.forEach((p, i) => assert(Math.hypot(p[0] - first[s][i][0], p[1] - first[s][i][1]) < 0.02, `${format} ${turn}: ponto ${i} fora`)));
   }
+}
+// Pouca luz, com chuvisco: sem o desfoque (soft, em mao.c) nenhuma das duas aparece (#266)
+for (const [what, press] of [[open, false], [shut, true]]) {
+  const image = frame(night(what), 'I420', 0);
+  let got;
+  for (let i = 0; i < 4; i++) got = await see(image, { lose: !i });
+  got.forEach(({ hand }, side) => assert(hand && (press ? gaps(hand, W / H)[0] < PRESS : gaps(hand, W / H)[0] > FREE), `no escuro, mão ${side}: ${hand ? gaps(hand, W / H)[0].toFixed(2) : 'sumiu'}`));
 }
 // Uma mão só: o outro lado não a rouba, nem inventa
 for (const only of [0, 1]) { const image = frame(scene([only ? null : 0, only ? 3 : null], [0, 0]), 'I420', 0); let got; for (let i = 0; i < 3; i++) got = await see(image, { lose: !i }); assert(got[only].hand && !got[1 - only].hand, `só a mão ${only}`); }

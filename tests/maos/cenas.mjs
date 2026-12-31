@@ -18,6 +18,12 @@ export const lap = col => {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { put(x, y, 3, 0, y / 1.2, (W - x) / 1.2); if (col !== null) put(x, y, 0, col, (x - 50) / 1.13, (y - 140) / 1.13); }
   return o;
 };
+/** A mesma cena com pouca luz: mais escura e com o chuvisco que a câmera faz. */
+export const night = p => {
+  const o = Buffer.from(p);
+  for (let i = 0, s = 7; i < o.length; i++) if (i % 4 < 3) { s = s * 48271 % 2147483647; o[i] = Math.max(0, Math.min(255, p[i] * 0.6 + (s / 2147483647 - 0.5) * 40 + 8)); }
+  return o;
+};
 const spin = (p, turn, W, H) => {                                  // como o sensor a guardaria, para ficar em pé depois de girada
   if (!turn) return [p, W, H];
   const w = turn === 180 ? W : H, h = turn === 180 ? H : W, o = Buffer.alloc(p.length);

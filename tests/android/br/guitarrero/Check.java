@@ -1307,7 +1307,7 @@ public final class Check {
         t.room(-1); t.room(1);
         must(p.said.isEmpty(), "falou com a página antes de ela abrir");
         t.said("{\"t\":\"pronto\",\"ok\":true}"); t.said("lixo"); t.poll();
-        must(t.ok && p.said.size() == 2 && p.said.get(1).getInt("you") == 1, "abertura: " + p.said);
+        must(t.ok && p.said.size() == 2 && p.said.get(1).getJSONArray("list").getJSONObject(0).getInt("you") == 1, "abertura: " + p.said);
         must(!t.state("1,2,3,4,1,5"), "placar sem ligação de pé");
         t.said("{\"t\":\"link\",\"how\":\"direta\",\"text\":\"Ligação direta, 20 ms.\"}"); t.said("{\"t\":\"send\",\"m\":{\"t\":\"ice\"}}"); t.said("{\"t\":\"state\",\"s\":\"5,100,200,3,1,500\"}"); t.said("{\"t\":\"state\",\"s\":\"lixo\"}");
         t.poll();

@@ -4480,7 +4480,7 @@ async function talker(url, hello, lan = false, old = false, disk = {}) {
   const calls = [], take = d => {
     const m = JSON.parse(d); heard.push(m);
     if (m.t === 'ice' || m.t === 'rtc') calls.push(run({ k: 'signal', m: m.t === 'ice' && lan ? { ...m, lan } : m }));
-    if (m.t === 'room') calls.push(run({ k: 'peer', you: m.players.length > 1 ? m.you : null }));
+    if (m.t === 'room') { const you = m.players.length > 1 ? m.you : null; calls.push(run(old ? { k: 'peer', you } : { k: 'peers', list: you === null ? [] : [{ you }] })); }
   };
   ws.on('message', take);
   quit = async () => { ws.off('message', take); ws.close(); await Promise.all(calls); };

@@ -263,4 +263,8 @@ tools/build_nativo.sh aqui "$T"
 bad=0; pids=(); most=$(($(nproc) * 2))
 for k in ${CASO:-treino campanha licoes ritmo torneios jogadores opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle mao olhar letras regras telas passos previa silabas cliques minhas pinos empe 2 3 4 5 6 oficina historia cenas botoes}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Djava.library.path="$T" -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
+if [ -z "${CASO:-}" ] && [ $bad = 0 ]; then      # os sons do menu (#189): entre todos os casos, passou-se por todas as telas que têm botão e som
+  silent=$(comm -23 <(sed -nE 's/^ *enum Screen \{ (.*) \}/\1/p' android/src/br/guitarrero/Game.java | tr -d ' ' | tr ',' '\n' | grep -vxE 'PLAY|TRAIN|DRILL|TUNER|WATCH|SCENE' | sort) <(cat "$OUT"/sons-*.txt | sort -u))
+  [ -z "$silent" ] && echo "  ok   sons do menu em todas as telas" || { echo "  FALHOU sons do menu, telas sem conferir: $(echo $silent)"; bad=1; }
+fi
 [ $bad = 0 ] && echo "ANDROID OK (fotos em $OUT)" || { grep -hv "Picked up" "$T"/*.err | head -20; exit 1; }

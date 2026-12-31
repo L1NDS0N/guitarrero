@@ -6,6 +6,7 @@ const SIDE = 220, RAY = 110, TILT = [157, 78], TOP = [157, 147], ORDER = [0, 1, 
 
 /** A caixa que se pinta, em pontos da folha (tools/pedais_art.py): w e h da folha inteira; x, y, W e H da parte pintada; r, o raio dos adesivos; cx e cy, o meio deles; round, o canto. */
 export const PIECES = { p: { w: 252, h: 432, x: 7, y: 11, W: 238, H: 410, r: 86.4, cx: 119, cy: 228, round: 11 }, c: { w: 420, h: 420, x: 17, y: 46, W: 386, H: 361, r: 118, cx: 193, cy: 214, round: 16 } };
+const LAMBE = 9, PRANCHA = 18, VHS = 19, LETTERS = [LAMBE, PRANCHA, VHS];      // os estilos com letras, pela ordem de oficina.json
 const CLOTH = [29.4, 92.4, 356.6, 335.6, 193, 214, 115.5];   // a tela do alto-falante: dois cantos, o meio e o raio do cone
 /** Quantos adesivos do motor: os lugares das figuras. */
 const SLOTS = 4;
@@ -45,6 +46,9 @@ export class Pintor {
     });
     e.scene(w, h, p.r * k, p.cx * k, p.cy * k, 1);
     list.forEach(([, , x, y, size, turn], i) => e.stick(at[i], x / 100, y / 100, size / 100, turn * Math.PI / 180));
+    // Cartaz, prancha e VHS têm letras: as do maior adesivo
+    const top = list.reduce((a, b) => (a && a[4] >= b[4] ? a : b), null), text = top ? top[0][style === PRANCHA ? 'latim' : 'grita'] : '';
+    if (LETTERS.includes(style) && text) new Uint8Array(e.memory.buffer).set([...text].map(ch => ch.charCodeAt(0)), e.words(text.length));
     e.paint(style, 0, 0);
     if (kind === 'c') e.grille(...CLOTH.map(v => v * k), style === NEON ? 1 : 0);
     return { w, h, px: this.#cut(e.out_at(), w * h * 4) };

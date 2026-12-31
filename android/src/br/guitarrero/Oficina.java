@@ -12,7 +12,8 @@ final class Oficina {
     static final int LANES = 6;
 
     /** Uma peça: "e." estilo, "s." selo, "a." adesivo. num: o número no motor (estilo) ou o lugar na lista dos bichos. */
-    static final class Piece { String id, key, name; int rar, wave, w, h, num; boolean style; }
+    static final class Piece { String id, key, name, cry = "", latin = "";      // cry e latin: o que dizem o cartaz e a prancha
+        int rar, wave, w, h, num; boolean style; }
     /** O que está em oficina.json. */
     static final class Table {
         final String[] rarity = new String[4];
@@ -35,7 +36,7 @@ final class Oficina {
                     JSONObject x = a.getJSONObject(i);
                     Piece p = new Piece();
                     p.style = k == 0; p.key = x.getString("id"); p.id = "esa".charAt(k) + "." + p.key; p.name = x.getString("name"); p.rar = x.getInt("rar"); p.num = i;
-                    p.wave = x.optInt("onda"); p.w = x.optInt("w"); p.h = x.optInt("h");
+                    p.wave = x.optInt("onda"); p.w = x.optInt("w"); p.h = x.optInt("h"); p.cry = x.optString("grita"); p.latin = x.optString("latim");
                     all.add(p);
                 }
             }

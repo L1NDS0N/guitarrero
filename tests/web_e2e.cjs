@@ -44,7 +44,7 @@ function data() {                                           // notas válidas e 
   for (const f of ['src/scene.c', 'src/pets.c', 'src/legends.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c', 'shared/cena/feira.c', 'shared/cena/feira_gen.h']) sum.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
   const ink = require('node:crypto').createHash('sha256');
-  for (const f of ['tinta.c', 'estilos.c']) ink.update(fs.readFileSync(path.join(ROOT, 'shared/oficina', f)));
+  for (const f of ['tinta.c', 'estilos.c', 'letras_gen.h']) ink.update(fs.readFileSync(path.join(ROOT, 'shared/oficina', f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/oficina/tinta.sum'), 'utf8').trim(), ink.digest('hex'), 'motor da Oficina velho: rode tools/build_oficina.sh');
   const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
   for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), ...ls('web/assets/gritos'), 'web/assets/taca.mp3', 'web/assets/azul.mp3', 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));

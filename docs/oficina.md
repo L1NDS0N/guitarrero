@@ -26,7 +26,7 @@ O **adesivo** é a terceira peça, um por bicho (`a.boi`), sorteada como as outr
 `cola.js` = `Cola.java` são as contas do dedo (arrastar; dois dedos giram e esticam; o canto também), por 300 gestos em `tests/oficina_test.mjs`. `enfeite.js` = `DecorScreen.java` é a tela, no botão Enfeitar da pedaleira. `piece` em `Pintor` pinta a caixa inteira, e a folha `ferragem.webp` (`python3 tools/pedais_art.py --ferragem`) vai por cima. Com o dedo andando pinta-se em tamanho menor, um pedido de cada vez, sempre o mais novo; parado, inteiro. As medidas da caixa estão em `PIECES` (`pintor.js`) = `Box` (`Pintor.java`), e são as de `pedais_art.py`: mudou uma, mude as três.
 
 ## Quem pinta
-O motor é C (`shared/oficina/tinta.c` e `estilos.c`); mudou, rode `tools/build_oficina.sh`. Dele saem `tinta.wasm`, com SIMD, e `simples.wasm`, que serve a navegador antigo e que `tools/wasm2java.py` vira `Tinta.java` no build do Android.
+O motor é C (`shared/oficina/tinta.c`, `estilos.c` e `letras_gen.h`); mudou, rode `tools/build_oficina.sh`. Dele saem `tinta.wasm`, com SIMD, e `simples.wasm`, que serve a navegador antigo e que `tools/wasm2java.py` vira `Tinta.java` no build do Android.
 
 1. `Pintor` (`pintor.js` = `Pintor.java`) põe o relevo do bicho no motor e tira o miolo do botão inclinado, o de cima e a onda do acerto. Android e web pintam os mesmos pontos, conferido
 2. `atelie.js` = `Atelie.java` busca relevos e aros e pinta fora da linha do desenho: na web, num trabalhador (`oficina-worker.js`); no Android, numa linha de menor prioridade, que solta os 52 MB do motor quando acaba
@@ -39,4 +39,5 @@ No Android, relevos e aros não vão no APK: `Host.piece` os baixa por `Nets.jav
 ## Desenhos feitos à mão
 - `python3 tools/oficina_relevos.py [bicho]`: o relevo de cada bicho, a partir dos moldes de `tools/bichos.py`. Bicho novo entra também em `bichos`, no `oficina.json`, com a largura e a altura que ele mostra
 - `python3 tools/oficina_art.py`: os aros, sem figura, em latão e em chapa (neon e vitral)
+- `python3 tools/oficina_letras.py`: as letras do Cartaz, da Prancha e do VHS (`letras_gen.h`), só nos pedais e amplificadores. O que se escreve está em `bichos`, no `oficina.json`: `grita`, no cartaz, e `latim`, na prancha; vale o do maior adesivo. Letra nova ali pede a ferramenta e, depois, `tools/build_oficina.sh`. As fontes são Noto, da licença SIL OFL 1.1
 - Estilo novo: uma função em `estilos.c`, a linha em `estilos` e o jeito da onda (`onda`)

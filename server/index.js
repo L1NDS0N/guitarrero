@@ -8,6 +8,7 @@ import { openDb } from './db.js';
 import { Ice } from './ice.js';
 import { People } from './people.js';
 import { Papo } from './papo.js';
+import { Quintal } from './quintal.js';
 import { Finder } from './memes.js';
 import { RATE as SEAT_RATE } from './crowd.js';
 import { Rooms } from './rooms.js';
@@ -20,10 +21,11 @@ export const cleanName = s => typeof s === 'string' ? s.normalize('NFC').replace
 const cleanPic = s => typeof s === 'string' && /^[a-z]{2,16}$/.test(s) ? s : undefined;      // chave de um rosto do jogo; quem recebe troca a desconhecida pelo primeiro
 const cleanWear = l => { const k = Array.isArray(l) ? [...new Set(l.filter(cleanPic))].slice(0, 5) : []; return k.length ? k : undefined; };       // chaves dos adornos do rosto, um por lugar
 
-export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, memes = new Finder(), cup, week, people: gente, ...room } = {}) {
+export async function start({ port = process.env.PORT || 8787, db, beat = 20000, ice = new Ice(), limits, memes = new Finder(), cup, week, people: gente, quintal: lounge, ...room } = {}) {
   db ??= await openDb();
   const rooms = new Rooms({ ...room, saveScore: s => db.save(s), saveDare: (who, won) => people.score(who, won), apart: (a, b) => people.apart(a, b) }), ips = new Map(), accounts = new Accounts(db.raw, limits), cups = new Cups({ rooms, ...cup }), weeks = new Week({ db, ...week }), people = new People({ db: db.raw, accounts, rooms, ...gente });
-  const papo = new Papo({ people });
+  const papo = new Papo({ people }), quintal = new Quintal({ people, ...lounge });
+  Object.assign(people, { left: c => quintal.drop(c), fresh: () => quintal.fresh(), near: (p, q) => quintal.has(p) && quintal.has(q) });
   people.heard = conn => papo.copy(conn);
   accounts.gone = id => people.gone(id).catch(e => console.error('gente:', e?.code ?? e?.name));       // a conta já saiu; o que sobrar, a limpeza leva
   await people.tidy().catch(e => console.error('gente:', e.message));
@@ -112,7 +114,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
       }
       case 'week-end': return weeks.end(conn, m);
       default:
-        { const own = papo.handle(conn, m); if (own !== false) return own; }
+        for (const place of [papo, quintal]) { const own = place.handle(conn, m); if (own !== false) return own; }
         if (await people.handle(conn, m, cleanName(m.name), cleanPic(m.pic)) === false) rooms.handle(conn, m);
     }
   }
@@ -120,7 +122,7 @@ export async function start({ port = process.env.PORT || 8787, db, beat = 20000,
   const timer = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, beat);
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, ok); });
   return {
-    port: server.address().port, rooms, cups, weeks, people, accounts,
+    port: server.address().port, rooms, cups, weeks, people, quintal, accounts,
     async close() { clearInterval(timer); accounts.close(); people.close(); rooms.close(); cups.close(); weeks.close(); for (const ws of wss.clients) ws.terminate(); wss.close(); await new Promise(ok => server.close(ok)); db.close(); },
   };
 }

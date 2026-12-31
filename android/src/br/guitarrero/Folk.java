@@ -40,6 +40,7 @@ final class Folk {
     }
     /** Toque que não era de nenhum botão. */
     void tap(float x, float y) {
+        if (g.roda != null && g.screen == Game.Screen.YARD && g.roda.busy()) { if (g.roda.on()) g.roda.tap(x, y); return; }
         if (!on()) return;
         int who = g.screen == Game.Screen.MENU && g.covered(x, y) ? -1 : at(x, y);
         boolean same = who >= 0 && who == lit;
@@ -59,7 +60,8 @@ final class Folk {
     }
     /** Controle na tela Quintal; falso: não era para cá. */
     boolean key(Game.Key k) {
-        if (g.screen != Game.Screen.YARD || k == Game.Key.BACK) return false;
+        if (g.screen != Game.Screen.YARD || k == Game.Key.BACK || g.roda != null && g.roda.busy()) return false;
+        if (k == Game.Key.START && g.roda != null) { g.roda.join(); return true; }
         if (k == Game.Key.LEFT || k == Game.Key.UP) next(-1);
         else if (k == Game.Key.RIGHT || k == Game.Key.DOWN) next(1);
         else poke();
@@ -72,12 +74,13 @@ final class Folk {
     /** A tela Quintal: só o cenário, a volta e o que fazer. */
     void draw(float vw) {
         g.loose(texts.optString("back"), 14, 9, 100, 40, false, false, g::toMenu);
-        a.text(texts.optString(g.padInUse() ? "pad" : "touch"), vw / 2, 342, 15, Art.CREAM, 0, false, true);
+        a.text(texts.optString(g.padInUse() ? g.roda != null ? "padchat" : "pad" : "touch"), vw / 2, 342, 15, Art.CREAM, 0, false, true);
     }
     /** O nome, por cima de tudo, acompanha a pessoa. */
     void tag(long t, float vw) {
         now = t;
         if (lit < 0) return;
+        if (g.roda != null && g.roda.busy()) { light(-1, 0); return; }
         float[] b = box(lit);
         if (!on() || b == null || t > until) { light(-1, 0); return; }
         float w = a.width(names[lit], 17) + 20, x = Math.max(6, Math.min(vw - w - 6, b[0] + b[2] / 2 - w / 2)), y = Math.max(54, b[1] - 30);      // abaixo dos botões do canto

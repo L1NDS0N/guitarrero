@@ -35,6 +35,19 @@ static void dye(void), campfire(void);     // a cor que as luas dão à fogueira
 #define bonfire(x)  BONFIRE_##x
 #define BONFIRE_void bonfire_body(void)
 #define BONFIRE_    campfire()
+// A roda de conversa (issue 251): quem está em cada lugar é uma pessoa, e não a turma. A_int é a função, e as chamadas passam por show_actor
+static int circle;
+static void show_actor(const void *a, int who);
+#define actor(a, b) ACT(a, A_##b)
+#define ACT(...)    ACT_2(__VA_ARGS__)
+#define ACT_2(a, n, b) ACT_##n(a, b)
+#define ACT_1(a, b) actor_body(a, b)
+#define ACT_0(a, b) show_actor(a, b)
+#define A_int 1, int
+#define A_i   0, i
+#define A_3   0, 3
+#define legends_draw(s, e) if (!circle) (legends_draw)(s, e)
+#define pets_draw(s) if (!circle) (pets_draw)(s)
 // O compasso da mão da zabumba e do fole (numeros.c). ROLL_int é a função; ROLL_ph, a chamada
 static int roll(int ph), squeeze(int ph);
 #define zabumba(a, b, c, d, e, f) zabumba(a, b, c, ROLL_##d, e, f)
@@ -48,6 +61,9 @@ static int roll(int ph), squeeze(int ph);
 #undef rect_f
 #undef zabumba
 #undef sanfona
+#undef actor
+#undef legends_draw
+#undef pets_draw
 #undef sky
 #undef ground
 #undef yard
@@ -194,8 +210,9 @@ static void swap_step(void) {
 	if (act.kind >= 0 && BUSY(act.kind) && act.t < act_len[act.kind] - 110) act.t = act_len[act.kind] - clampi(act.t, 0, 110);
 	while (act.kind < 0 && BUSY(act.next)) { act.next = (act.next + 1) % NACT; act.pair += !act.next; }
 }
-static void stand(void) { if (same(was, alone) && same(now, alone)) mic_body(); }
+static void stand(void) { if (circle) return; if (same(was, alone) && same(now, alone)) mic_body(); }
 static void lone_mic(void) {                   // na troca o pedestal fica onde está, na altura de quem chega
+	if (circle) return;
 	if (same(was, alone) && same(now, alone)) return;
 	DVECTOR o;
 	int who = singer();
@@ -329,10 +346,12 @@ static int hit_len(int who) {
 	return who < 0 ? 0 : who < 6 ? tic_len[gest[who]] : who < NBAND ? act_len[RODOPIO] : 160;
 }
 // Cada um do seu jeito, com os gestos que a banda já tem; enquanto dura, a pessoa toca de verdade
+static void lodge(int i);
 static void show_pose(int i);
 static void cue(int who) {
 	if (who < 0) return;
 	cur = who; from = np; calm = S;
+	if (circle) { ember_tint = tint; ember_fall = fall; lodge(who); return; }
 	show_pose(who);
 	swap(who);
 	ember_tint = tint; ember_fall = fall;
@@ -357,6 +376,7 @@ static void leave(const MATRIX *m) {
 	if (m != &cam) {
 		if (cur < NBAND) A.side = A.x < 0 ? -1100 : 1100;    // a fogueira fica do lado de dentro
 		if (whose(cur) >= 0 && !S->dead && A.k < 3100) A.k = 3100;       // a luz do duo não some com o fogo baixo
+		if (circle) A.k += 900;                               // na conversa, todo mundo se vê
 		if (outdoors && !S->dead) A.k += 420;                 // e a dos lampiões da Feira
 		return;
 	}
@@ -370,6 +390,8 @@ static void leave(const MATRIX *m) {
 	cur = -1;
 }
 #include "numeros.c"
+#include "roda.c"
+static void show_actor(const void *a, int who) { if (circle) seated(who); else actor_body(a, who); }
 void saci(int x, int y, int z, int yaw, int wave) { cur = SACI; from = np; saci_body(x, y, z, yaw, wave); }
 
 static int body(int p) { return pr[p].kind && !(pr[p].flags & (F_ADD | F_HALF)); }      // cordas e clarões não contam
@@ -482,6 +504,7 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	gfx_begin();
 	swap_step();
 	duo_step(menu);
+	ring_step();
 	show_step(&s);
 	scene_draw(&s);
 	lone_mic();

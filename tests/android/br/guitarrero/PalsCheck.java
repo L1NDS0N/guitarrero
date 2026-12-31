@@ -56,7 +56,7 @@ final class PalsCheck {
 
     /* ---------------------------------------------- telas, com as mensagens entrando à mão */
 
-    private static void account(String who, String pic) throws Exception {
+    static void account(String who, String pic) throws Exception {
         File f = new File(Check.out, "jogadores-" + who.hashCode() + "-conta.json");
         Files.write(f.toPath(), Online.msg("", "key", (who.replaceAll("[^A-Za-z]", "") + "0123456789012345678901234567890123456789abcd").substring(0, 43), "dev", "abcdef", "rev", 1, "at", System.currentTimeMillis(), "pack", Pack.empty(), "last", new JSONObject()).toString().getBytes("UTF-8"));
         Check.vault = f;

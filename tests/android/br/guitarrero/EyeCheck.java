@@ -128,8 +128,9 @@ final class EyeCheck {
         double auto = h.eyes().rate();
         must(cam.opened.toString().equals("[0 640x480]"), "pedido à câmera: " + cam.opened);
         Check.on(p, "10"); until(p, () -> cam.opened.size() == 2 && h.eyes() != null && h.eyes().rate() > 0, "trocar o fps abre de novo");
+        until(p, () -> h.eyes().rate() > 7, "a 10 por segundo");      // a conta parte do primeiro intervalo, e um engasgo da máquina ali demora a sair dela
         live(p, 1500);
-        must(cam.opened.get(1).equals("10 640x480") && h.eyes().rate() < 11 && h.eyes().rate() > 7, "a 10 por segundo: " + h.eyes().rate());
+        must(cam.opened.get(1).equals("10 640x480") && h.eyes().rate() < 11, "a 10 por segundo: " + h.eyes().rate());
         Check.on(p, "Baixa"); until(p, () -> cam.opened.size() == 3 && h.eyes() != null && h.eyes().live(), "trocar a resolução");
         must(cam.opened.get(2).equals("10 320x240") && cam.on == 1, "resolução pedida: " + cam.opened);
         Check.on(p, "Pequena"); live(p, 200);

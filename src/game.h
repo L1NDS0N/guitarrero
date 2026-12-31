@@ -87,6 +87,7 @@ enum { END_FINISHED, END_FAILED, END_QUIT, END_RESTART };
 #define BTN_SEL   (1 << 16)
 extern uint32_t pads_held[2], pads_down[2];
 extern uint32_t pad_held, pad_down;   // os dois controles somados: menus e jogo solo
+extern int stick[2], stick_on;         // manches do controle 1, só de lado (-128 a 127), e se ele os tem
 void pad_update(void);
 
 extern int av_offset_ms;       // ajuste de atraso da TV

@@ -10,9 +10,10 @@ const char *const diff_names[NDIFF] = {"F\xE1" "cil", "M\xE9" "dio", "Dif\xED" "
 const char *const speed_name[3] = {"1.0x", "1.25x", "1.5x"};
 int speed_sel;
 Game g;
+Tricks tricks;
 
 static int pause_screen(SceneState *sc) {
-	int row = 0;
+	int row = 0, rows = 4 + stick_on, low = stick_on ? 15 : 0;
 	char t[48];
 	Lines why;
 	lines_fit(&why, FONT_L, phrase(PH_PAUSE), 400);
@@ -24,29 +25,31 @@ static int pause_screen(SceneState *sc) {
 		if (pad_down & (BTN_START | BTN_CROSS)) { song_resume(); return -1; }
 		if (pad_down & BTN_TRI) return END_RESTART;
 		if (pad_down & BTN_SEL) return END_QUIT;
-		if (pad_down & BTN_UP)   row = (row + 3) % 4;
-		if (pad_down & BTN_DOWN) row = (row + 1) % 4;
+		if (pad_down & BTN_UP)   row = (row + rows - 1) % rows;
+		if (pad_down & BTN_DOWN) row = (row + 1) % rows;
 		if (d && row == 0) speed_sel = (speed_sel + 3 + d) % 3;
 		if (d && row == 1) av_offset_ms = clampi(av_offset_ms + d * 5, -200, 300);
 		if (d && row == 2) printf("[LETRA] ligada=%d\n", !(save.no_lyrics ^= 1));
 		if (d && row == 3) printf("[SEMOUVIR] ligado=%d\n", save.silent ^= 1);
+		if (d && row == 4) printf("[MANOBRAS] ligadas=%d\n", !(save.no_tricks ^= 1));
 		gfx_begin();
 		scene_draw(sc);
-		panel(Z_PANEL, 36, 34, 440, 168);
-		lines_draw(&why, Z_UI, FONT_INK, 256, why.n > 1 ? 43 : 54, TXT_CENTER, 22, RGB(200, 70, 50), 256);
-		for (int i = 0; i < 4; i++) {
-			static const char *const lab[4] = {"Velocidade da esteira", "Atraso da TV", "Letras na tela", "Jogar sem ouvir"};
-			int y = 90 + i * 16, on = i == row;
+		panel(Z_PANEL, 36, 34 - low / 2, 440, 168 + low);
+		lines_draw(&why, Z_UI, FONT_INK, 256, (why.n > 1 ? 43 : 54) - low / 2, TXT_CENTER, 22, RGB(200, 70, 50), 256);
+		for (int i = 0; i < rows; i++) {
+			static const char *const lab[5] = {"Velocidade da esteira", "Atraso da TV", "Letras na tela", "Jogar sem ouvir", "Manobras do manche"};
+			int y = 90 - low / 2 + i * 16, on = i == row;
 			if (on) rect_f(Z_PANEL - 1, 90, y - 1, 332, 15, RGB(178, 52, 28), 0);
 			if (i == 0) sprintf(t, "< %s >", speed_name[speed_sel]);
 			if (i == 1) sprintf(t, "< %d ms >", av_offset_ms);
 			if (i == 2) sprintf(t, "< %s >", save.no_lyrics ? "DESLIGADA" : "LIGADA");
 			if (i == 3) sprintf(t, "< %s >", save.silent ? "LIGADO" : "DESLIGADO");
+			if (i == 4) sprintf(t, "< %s >", save.no_tricks ? "DESLIGADAS" : "LIGADAS");
 			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 98, y, TXT_LEFT, lab[i], on ? RGB(128, 120, 100) : INKC);
 			text(Z_UI, on ? FONT_S : FONT_S | FONT_INK, 414, y, TXT_RIGHT, t, on ? RGB(128, 120, 100) : INKC);
 		}
-		text(Z_UI, FONT_S | FONT_INK, 256, 155, TXT_CENTER, "Start: voltar pra fogueira", INKC);
-		text(Z_UI, FONT_S | FONT_INK, 256, 170, TXT_CENTER, "Tri\xE2ngulo: recome\xE7" "ar    Select: sair", INKC);
+		text(Z_UI, FONT_S | FONT_INK, 256, 155 + low - low / 2, TXT_CENTER, "Start: voltar pra fogueira", INKC);
+		text(Z_UI, FONT_S | FONT_INK, 256, 170 + low - low / 2, TXT_CENTER, "Tri\xE2ngulo: recome\xE7" "ar    Select: sair", INKC);
 		gfx_end();
 		sfx_update();
 	}
@@ -73,6 +76,34 @@ static void solo_step(void) {
 	}
 	g.solo_i++;
 	g.solo_hit = g.solo_tot = 0;
+}
+
+// Manobras do manche: só com uma pessoa. A dois, o aviso não cabe entre as esteiras.
+static void trick_step(void) {
+	static const char *const how[5] = {0, "Empurre o manche para o lado da seta!", "Manche para l\xE1 e para c\xE1, no ritmo!", "Aperte e empurre o manche!", "Os dois manches para fora!"};
+	static int told;
+	Tricks *t = &tricks;
+	Player *p = &pl[0];
+	if (g.now <= 0) told = 0;
+	t->on = !g.split && stick_on && !save.no_tricks;
+	if (t->i >= t->n) return;
+	const Trick *m = &t->list[t->i];
+	const Note *n = &p->notes[m->note];
+	int x[2] = {stick[0], stick[1]}, held = 0;
+	for (int l = 0; l < NLANES; l++) held |= p->hold[l] == m->note;
+#ifdef AUTOPLAY
+	int k = g.now - (int) n->ms, s = m->kind == T_PUMP ? k * 16 / m->beat & 1 ? -100 : 100 : m->dir * 100;
+	x[0] = m->kind == T_WIDE ? -100 : s; x[1] = m->kind == T_WIDE ? 100 : 0;
+	if (k < (m->kind == T_FLICK ? -60 : 60)) x[0] = x[1] = 0;
+	stick[0] = x[0]; stick[1] = x[1];
+	t->on = !g.split;
+#endif
+	if (t->on && !(told >> m->kind & 1) && g.now > (int) n->ms - T_SHOW - 900 && p->msg_t <= 0) { told |= 1 << m->kind; say(p, how[m->kind]); }
+	int kind = m->kind;
+	if (tricks_step(t, p->notes, g.now, p->state[m->note], held, x)) {
+		play_trick(p);
+		printf("[MANOBRA] tipo=%d t=%d certas=%d\n", kind, g.now, t->won);
+	}
 }
 
 static void report(const Player *p, Result *r) {
@@ -157,6 +188,10 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 	g.beat_i = g.lyr_i = g.now = g.solo_i = g.solo_hit = g.solo_tot = g.solo_msg = 0;
 	play_init(&pl[0], 0, chart, g.su.diff[0], g.su.bass);
 	play_init(&pl[1], 1, chart, g.su.diff[1], g.su.mode == M_COOP);
+	tricks_pick(&tricks, pl[0].notes, g.split ? 0 : pl[0].nnotes, g.beats, g.nbeats, pl[0].lanes, pl[0].diff);
+	if (stick_on && !g.split)                  // para o teste que mexe o manche
+		for (int i = 0; i < tricks.n; i++)
+			printf("[MANCHE] ms=%d tipo=%d lado=%d ida=%d\n", (int) pl[0].notes[tricks.list[i].note].ms, tricks.list[i].kind, tricks.list[i].dir, (int) tricks.list[i].beat / 16);
 	if (g.su.cpu2) {                           // chefes tocam melhor nas dificuldades altas
 		static const int16_t skill[NDIFF] = {3350, 3520, 3680, 3800, 3800};
 		pl[1].cpu = g.su.mode == M_COOP ? 3900 : skill[g.su.diff[1]];
@@ -202,6 +237,7 @@ static int play_round(const uint8_t *chart, Outcome *out, int again) {
 		if (g.split) play_step(&pl[1], pads_held[1], pads_down[1]);
 		while (g.beat_i + 1 < g.nbeats && (int) (g.beats[g.beat_i + 1] & 0x7fffffff) <= g.now)
 			g.beat_i++;
+		trick_step();
 		solo_step();
 		lyric_step();
 		g.solo_msg = clampi(g.solo_msg - frame_dt, 0, 999);

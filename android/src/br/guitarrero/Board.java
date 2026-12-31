@@ -513,14 +513,29 @@ final class Board {
         Lyrics.Line cur = at(l, now);
         if (cur == null) return;
         boolean on = now >= cur.start;
-        int i = l.indexOf(cur) + (on ? 1 : 0);
-        if (on) sing(cur.text, tall() ? 196 : 43 + low, low > 0 ? 23 : 19, 0xfffff3cf);
-        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? 217 : 60 + low, 15, 0xffb9aca0);
+        int at = l.indexOf(cur), i = at + (on ? 1 : 0);
+        int[][][] hot = lit;
+        if (on) sing(cur.text, tall() ? 196 : 43 + low, low > 0 ? 23 : 19, 0xfffff3cf, l == lines && at < hot.length ? hot[at] : null, now);
+        if (i < l.size() && l.get(i).start - now < 6000) sing(l.get(i).text, tall() ? 217 : 60 + low, 15, 0xffb9aca0, null, now);
     }
     float low;                                              // cantando, os versos descem para junto das faixas (SingScreen)
     private float sayX, sayW;                               // meio e largura da letra
-    private void sing(String s, float y, float size, int color) {
-        float w = a.width(s, size);
-        a.text(s, sayX, y, w > sayW ? size * sayW / w : size, color, 0, false, true);
+    private java.util.List<Lyrics.Line> lines;
+    private volatile int[][][] lit = {};                    // de cada verso de lines, a hora das sílabas (Silaba)
+    /** Os versos e a melodia da voz, que diz quando acender cada sílaba. */
+    void words(java.util.List<Lyrics.Line> l, int[][] melody) {
+        if (l == lines && l == lyrics) return;
+        int[][][] all = Silaba.light(l, melody);
+        lines = null; lit = all; lines = l; lyrics = l;
     }
+    /** row: as sílabas do verso. As já cantadas ficam douradas, e a de agora, em brasa. */
+    private void sing(String s, float y, float size, int color, int[][] row, double now) {
+        float w = a.width(s, size);
+        if (w > sayW) { size *= sayW / w; w = a.width(s, size); }
+        a.text(s, sayX, y, size, color, 0, false, true);
+        int from = row == null ? 0 : Silaba.lit(row, now, false), to = row == null ? 0 : Silaba.lit(row, now, true);
+        if (from > 0) a.text(s.substring(0, from), sayX - w / 2, y, size, SUNG, -1, false, false);
+        if (to > from) a.text(s.substring(from, to), sayX - w / 2 + a.width(s.substring(0, from), size), y, size, HOT, -1, false, false);
+    }
+    private static final int SUNG = 0xffffc24d, HOT = 0xffff7a1a;
 }

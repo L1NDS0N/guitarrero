@@ -4211,6 +4211,9 @@ const cases = {
     // Cantoria: com o microfone negado e a letra desligada, a letra e as faixas passam, sem placar nem recorde
     const kept = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.guitarrero).best));
     await step(p, 'instrumento'); await p.tap('#com-voz'); await p.tap('#cantar-livre'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); await at(p, 9000); await both('livre');
+    // A sílaba de agora em brasa (#10), e as já cantadas, douradas: ela anda para a direita dentro do verso
+    const glow = () => p.evaluate(() => { const c = document.querySelector('#jogo'), y = Math.round(c.height * 0.46), w = c.width, d = c.getContext('2d').getImageData(0, y, w, Math.round(c.height * 0.09)).data, xs = []; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 122 && d[i + 2] === 26) xs.push(i / 4 % w); return { n: xs.length, x: xs.reduce((a, b) => a + b, 0) / xs.length / w, line: guitarrero.lyric }; });
+    await at(p, 10300); const early = await glow(); await at(p, 12800); const late = await glow(); assert(early.n > 20 && late.n > 20 && early.line === late.line && late.x > early.x + 0.05, `sílaba acesa: ${JSON.stringify([early, late])}`);
     const free = await p.evaluate(() => [guitarrero.play.hits, guitarrero.play.misses, guitarrero.play.score, guitarrero.play.free]); assert.deepStrictEqual(free, [0, 0, 0, true]); assert.strictEqual(await live(), 0);
     await p.tap('#botao-pausa'); assert.match(await p.textContent('#pausa-parte'), /Cantoria/); await p.tap('#voltar');
     await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 90000 }); await p.waitForTimeout(900); await both('livre-fim');

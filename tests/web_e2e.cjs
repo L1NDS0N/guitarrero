@@ -1187,8 +1187,14 @@ const cases = {
     await option(p, '#inicio', 'Luas');              // aqui a combinação é só de setas: com as luas, uma delas viraria dupla
     await begin(p, 'Baião do Quintal', 'Expert', 5);
     const dev = await p.context().newCDPSession(p), send = (type, pts) => dev.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
-    const got = [];
-    for (let i = 0; i < 8; i++) {                           // nas duas últimas, só toca: não pode valer
+    // O toque sai daqui e, com a máquina ocupada, pode chegar tarde: a página anota a hora da música em que cada um chegou. O que chegou a tempo tem de valer; o atrasado repete na nota seguinte
+    await p.evaluate(() => { window.felt = []; for (const k of ['touchstart', 'touchend']) addEventListener(k, () => felt.push(guitarrero.now()), true); });
+    const got = [], none = []; let late = 0;
+    const kinds = () => new Set(got.map(g => g[0]));
+    while (got.length < 6 || kinds().size < 3 || none.length < 2) {              // nas duas últimas, só toca: não pode valer
+      const drag = got.length < 6 || kinds().size < 3, i = got.length + none.length + late;
+      assert(late < 14, `${late} toques atrasados`);
+      await p.evaluate(() => { felt.length = 0; });
       const [ms, pts, pull] = await p.evaluate(() => {
         const n = guitarrero.play.notes.find(n => n.ms > guitarrero.now() + 400), k = Math.min(innerWidth / 640, innerHeight / 360);
         return [n.ms, [0, 1, 2, 3, 4].filter(l => n.mask >> l & 1).map(l => [innerWidth / 2 + (l - 2) * 60 * k, 325]), n.pull];
@@ -1196,14 +1202,16 @@ const cases = {
       await p.waitForFunction(t => guitarrero.now() >= t - 40, ms, { polling: 5 });
       await send('touchStart', pts);
       if (!i) await shot(p, 'arrastar');
-      for (const d of i < 6 ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? d : pull[s] === 3 ? -d : 0) * (s ? -1 : 1), y + (pull[s] === 4 ? d : pull[s] === 2 ? -d : 0)]));
+      for (const d of drag ? [15, 40] : [4, 9]) await send('touchMove', pts.map(([x, y], s) => [x + (pull[s] === 1 ? d : pull[s] === 3 ? -d : 0) * (s ? -1 : 1), y + (pull[s] === 4 ? d : pull[s] === 2 ? -d : 0)]));
       await send('touchEnd', []);
       await p.waitForFunction(t => guitarrero.play.notes.find(n => n.ms === t).st % 3, ms);
-      got.push(await p.evaluate(t => { const n = guitarrero.play.notes.find(n => n.ms === t); return [n.worth, n.st]; }, ms));
+      const [worth, st, [down, up]] = await p.evaluate(t => { const n = guitarrero.play.notes.find(n => n.ms === t); return [n.worth, n.st, felt]; }, ms);
+      if (Math.abs(down - ms) > 90 || up - down > 200) { late++; continue; }
+      (drag ? got : none).push([worth, st]);
     }
-    assert.deepStrictEqual(new Set(got.map(g => g[0])), new Set([3, 4, 5]));
-    assert.deepStrictEqual(got.splice(6).map(g => g[1]), [2, 2]);
-    assert(got.filter(g => g[1] === 1).length >= 5, JSON.stringify(got));       // uma pode escapar numa máquina ocupada
+    assert.deepStrictEqual(kinds(), new Set([3, 4, 5]));
+    assert.deepStrictEqual(none.map(g => g[1]), [2, 2]);
+    assert(got.every(g => g[1] === 1), JSON.stringify(got));
     return [p, `${got.length} combinações de 3 a 5 notas com dois dedos`];
   },
   async 'luas no toque'() {                                 // o dedo aperta e dá a volta no botão; quem só aperta perde a nota

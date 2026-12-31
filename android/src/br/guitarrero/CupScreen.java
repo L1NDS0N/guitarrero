@@ -142,7 +142,7 @@ final class CupScreen {
         if (ranks) { board(vw); return; }
         if (rules) { text(vw); return; }
         String[] w = friends ? Cup.words(cup, now()) : Cup.week(week, now(), CupScreen::hour);
-        float x = (vw - W) / 2 + 16, y = g.card(W, H, w[0]), at = y + 47;
+        float x = (vw - W) / 2 + 16, y = g.card(W, H, w[0], W - Game.ROOM), at = y + 47;
         if (cup == null) {
             float tw = up ? IN / 2 - 3 : 150;
             g.group(new String[] {"Da semana", "Entre amigos"}, friends ? 1 : 0, x, at, 2 * tw + 6, 32, k -> tab(k == 1));
@@ -157,6 +157,7 @@ final class CupScreen {
         at -= 3;
         float by = y + H - 54, end = y + H - 60;
         if (!notice.isEmpty()) end -= 14;
+        if (!friends || cup == null) g.backTop(W, y, this::back);
         if (friends) party(x, vw, at, end, by); else weekly(x, vw, at, end, by);
         if (!notice.isEmpty()) a.text(a.fit(notice, 13.5f, IN), vw / 2, y + H - 65, 13.5f, 0xff7a1f12, 0, false, false);
     }
@@ -179,11 +180,10 @@ final class CupScreen {
             if (state().equals("fim") && last != null && last.optLong("end") == week.optLong("end")) at = podium(vw, x, at, last.optJSONArray("top"));
             matches(x, at, end - at);
         }
-        g.button("Voltar", x, by, 100, 40, false, false, this::back);
         if (week == null) return;
-        g.button("Regras", x + 106, by, 100, 40, false, false, () -> rules = true);
-        g.button("Ranking", x + 212, by, mine && !up ? 100 : IN - 212, 40, false, false, () -> ask(false));
-        if (mine) g.button("Tocar a minha partida", up ? x : x + 318, up ? by - 50 : by - 2, up ? IN : IN - 318, 44, true, true, () -> go(0));
+        g.button("Regras", x, by, 120, 40, false, false, () -> rules = true);
+        g.button("Ranking", x + 128, by, mine && !up ? 120 : IN - 128, 40, false, false, () -> ask(false));
+        if (mine) g.button("Tocar a minha partida", up ? x : x + 256, up ? by - 50 : by - 2, up ? IN : IN - 256, 44, true, true, () -> go(0));
     }
     /** Um torneio do dia: quem está na frente, como a pessoa está e o botão de tocar. */
     private void day(JSONObject d, int k, float x, float y, float w, float h) {
@@ -243,7 +243,6 @@ final class CupScreen {
                 g.button("Abrir na Wi-Fi", x, y + h + 28, bw, h, false, false, () -> g.lanOpen(true));
                 g.button("Procurar na Wi-Fi", x + bw + 8, y + h + 28, bw, h, false, false, () -> g.lanFind(true));
             }
-            g.button("Voltar", x, by, 130, 40, false, false, this::back);
             return;
         }
         boolean open = state().equals("aberto"), fin = state().equals("fim"), playing = !open && !fin && inside() && Cup.place(who(you())) == 0;

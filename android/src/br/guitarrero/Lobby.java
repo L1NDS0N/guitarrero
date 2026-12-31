@@ -20,7 +20,7 @@ final class Lobby {
         long now = System.currentTimeMillis();
         if (now - asked > 4000) { asked = now; g.wan().ask(Online.msg("rooms")); }
         boolean tall = g.upright();                         // em pé, a folha é estreita: o tipo da sala vai na linha do nome, e os botões, em duas linhas
-        float w = tall ? 400 : 540, step = tall ? 66 : 52, x = vw / 2 - w / 2, y = g.card(tall ? 432 : w + 50, tall ? UP_H : 340, "Salas esperando gente"), end = tall ? y + 326 : y + 268;
+        float w = tall ? 400 : 540, step = tall ? 66 : 52, x = vw / 2 - w / 2, y = g.card(tall ? 432 : w + 50, tall ? UP_H : 340, "Salas esperando gente", (tall ? 432 : w + 50) - Game.ROOM), end = tall ? y + 326 : y + 268;
         int n = list == null ? 0 : list.length(), pages = Math.max(1, (n + ROWS - 1) / ROWS);
         page = Math.min(page, pages - 1);
         if (n == 0) {
@@ -42,8 +42,8 @@ final class Lobby {
         }
         a.text(a.fit(g.notice(), 13.5f, w), vw / 2, end, 13.5f, 0xff7a1f12, 0, false, false);
         float by = tall ? end + 62 : end + 16, half = tall ? w / 2 - 4 : 110;
-        g.button("Voltar", x, by, half, 38, false, false, () -> g.go(Game.Screen.ONLINE));
-        if (pages > 1) g.button((page + 1) + " de " + pages + " ›", x + half + 8, by, half, 38, false, false, () -> page = (page + 1) % pages);
+        g.backTop(tall ? 432 : w + 50, y, () -> g.go(Game.Screen.ONLINE));
+        if (pages > 1) g.button((page + 1) + " de " + pages + " ›", x, by, tall ? w : half, 38, false, false, () -> page = (page + 1) % pages);
         g.button("Criar sala pública", tall ? x : x + w - 230, tall ? end + 16 : by, tall ? w : 230, tall ? 40 : 38, true, true, () -> g.meet(null));
     }
 }

@@ -17,7 +17,7 @@ export class Voice {
       link: () => { this.how = m.how; $('#voz-ligacao').textContent = m.text; },
       addr: () => { this.shown = m.shown; this.line(); }, other: () => { this.other = m.f; this.line(); hear(!!this.hearing); }, trial: () => this.trying(m.how),
       mic: () => { $('#voz-aviso').textContent = m.text; }, meter: () => { $('#voz-nivel i').style.transform = `scaleX(${Math.max(0, Math.min(1, (m.db + 70) / 55))})`; },
-      talk: () => $('#falar').classList.toggle('fala', m.on), log: () => console.warn(m),
+      talk: () => $('#falar').classList.toggle('falando', m.on), log: () => console.warn(m),
     })[t]?.() }) : null;
     $('#abrir-voz').hidden = !this.talk;
     if (!this.talk) return;

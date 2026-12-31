@@ -48,9 +48,19 @@ static void show_actor(const void *a, int who);
 #define A_3   0, 3
 #define legends_draw(s, e) if (!circle) (legends_draw)(s, e)
 #define pets_draw(s) if (!circle) (pets_draw)(s)
+// O compasso da mão da zabumba e do fole (numeros.c). ROLL_int é a função; ROLL_ph, a chamada
+static int roll(int ph), squeeze(int ph);
+#define zabumba(a, b, c, d, e, f) zabumba(a, b, c, ROLL_##d, e, f)
+#define ROLL_int int
+#define ROLL_ph  roll(ph)
+#define sanfona(a, b, c, d, e, f) sanfona(a, b, c, SQUEEZE_##d, e, f)
+#define SQUEEZE_int int
+#define SQUEEZE_ph  squeeze(ph)
 #define rect_f if (!outdoors) (rect_f)     // as pedras em volta da lenha
 #include "../../src/scene.c"
 #undef rect_f
+#undef zabumba
+#undef sanfona
 #undef actor
 #undef legends_draw
 #undef pets_draw
@@ -337,10 +347,12 @@ static int hit_len(int who) {
 }
 // Cada um do seu jeito, com os gestos que a banda já tem; enquanto dura, a pessoa toca de verdade
 static void lodge(int i);
+static void show_pose(int i);
 static void cue(int who) {
 	if (who < 0) return;
 	cur = who; from = np; calm = S;
 	if (circle) { ember_tint = tint; ember_fall = fall; lodge(who); return; }
+	show_pose(who);
 	swap(who);
 	ember_tint = tint; ember_fall = fall;
 	if (whose(who) >= 0) live(whose(who));
@@ -377,6 +389,7 @@ static void leave(const MATRIX *m) {
 	}
 	cur = -1;
 }
+#include "numeros.c"
 #include "roda.c"
 static void show_actor(const void *a, int who) { if (circle) seated(who); else actor_body(a, who); }
 void saci(int x, int y, int z, int yaw, int wave) { cur = SACI; from = np; saci_body(x, y, z, yaw, wave); }
@@ -474,6 +487,7 @@ void poke(int who, int near) {
 void width(int w) { view_w = w < 683 ? 683 : w > 1000 ? 1000 : w; }          // antes de init; sem isso, 16:9
 void init(void) {
 	gfx_upload_pak(pak); scene_reset(0);
+	show_reset();
 	was = now = want_at = alone; way = STROLL; bolt[0].t = bolt[1].t = -1;
 	for (int n = 0; n < SPR_COUNT; n++) of[n] = -1;
 	for (int k = 0; k < SACI - NBAND; k++) for (int n = 0; n < kin[k].n; n++) of[kin[k].spr + n] = NBAND + k;
@@ -491,6 +505,7 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	swap_step();
 	duo_step(menu);
 	ring_step();
+	show_step(&s);
 	scene_draw(&s);
 	lone_mic();
 	duo_draw();

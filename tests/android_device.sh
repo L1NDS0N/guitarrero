@@ -96,7 +96,7 @@ velho=0; [ -n "$web" ] && [ "$web" -lt 91 ] && velho=1
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 painel() { adb shell cmd statusbar "$1" >/dev/null; sleep 2; }
 aperta() { # toca no meio do que tem este texto ou nome na tela
-  local n; for _ in 1 2 3; do adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1; n=$(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aiE "(text|resource-id)=\"[^\"]*($1)" | tail -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ -n "$n" ] && break; sleep 1; done
+  local n; for _ in 1 2 3; do adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1; n=$(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aiE "(text|resource-id|content-desc)=\"[^\"]*($1)" | tail -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p'); [ -n "$n" ] && break; sleep 1; done
   [ -n "$n" ] || { echo "       não achei '$1' na tela: $(adb exec-out cat /sdcard/tela.xml 2>/dev/null | tr '>' '\n' | grep -aoE ' text="[^"]+"' | head -12 | tr '\n' ' ')"; return 1; }
   adb shell input tap $(echo "$n" | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
 }
@@ -235,6 +235,14 @@ tabua 0; sleep 2; for k in DPAD_UP DPAD_UP DPAD_UP DPAD_LEFT ENTER; do adb shell
 adb shell input text gruta; espera '^PROCURAR 5 letras: [1-9]' 10 && ok "procurar: acha enquanto se escreve" || { no "procurar não achou"; log | grep PROCURAR | tail -3; }
 foto procurar; adb shell input keyevent DPAD_DOWN; sleep 1; adb shell input keyevent ENTER; sleep 2; foto procurar-perfil
 caiu 'procurar'
+# A janela de escrever (#192): o papel é do jogo e o campo, do Android. Pronto entrega, Voltar desiste, e o jogo continua embaixo
+escreve() { adb logcat -c; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --ei escrever "$1" >/dev/null; sleep 9; }
+escreve 4; adb shell input text saci; sleep 1; foto escrever
+aperta 'Pronto'; espera '^ESCREVEU saci' 10 && ok "escrever: Pronto entrega o texto" || { no "a janela de escrever não entregou o texto"; log | tail -5; }
+escreve 20; adb shell input text nada; sleep 1; aperta 'Voltar'; sleep 1; adb shell pidof $P >/dev/null || no "Voltar na janela de escrever fechou o jogo"
+log | grep -iq '^ESCREVEU nada' && { no "Voltar entregou o texto"; log | grep ESCREVEU; } || ok "escrever: Voltar desiste"       # pelo texto: o registro nem sempre se limpa, e o do passo de antes fica
+escreve -1; adb shell input text verso; sleep 1; foto escrever-comprido
+caiu 'escrever'
 # Tela "Configurar controle", só para a foto. Opções é a sétima tábua (Game.optionsLine)
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity >/dev/null; sleep 6
 read -r assunto ajuste < <(awk -v w="$W" -v h="$H" 'BEGIN { s = w / 640 < h / 360 ? w / 640 : h / 360; v = w / s; v = v > 800 ? 800 : v; k = (v - 640) / 160; print 53 + 12 * k - v / 2, 346 + 94 * k - v / 2 }')      # as medidas de OptionsScreen

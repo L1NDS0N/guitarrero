@@ -28,6 +28,11 @@ button:is([aria-pressed="true"], [aria-selected="true"]), button:active { backgr
 .principal:active { box-shadow: inset 0 0 0 3px var(--lacre-fundo), inset 0 0 0 4px var(--filete); }
 button:disabled { color: var(--cinza-letra); background: var(--cinza); border-color: var(--cinza-letra); box-shadow: none; cursor: default; }
 .voltar::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-right: .45em; border: solid currentColor; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg) translate(1px, -1px); }
+/* O alto das folhas de lista: Voltar sempre no mesmo canto, à vista mesmo com a folha rolada */
+.topo { position: sticky; top: calc(var(--alto, 16px) * -1); z-index: 2; margin: calc(var(--alto, 16px) * -1) -22px 0; padding: 8px 22px 6px; display: flex; align-items: center; gap: 10px; background: var(--papel-cor) var(--papel) 0 0 / 140px 224px; }
+.topo .voltar { flex: none; min-height: 48px; } .topo h2 { flex: 1; min-width: 0; text-align: center; overflow-wrap: anywhere; } .topo h2:focus { outline: none; }
+@media (min-width: 560px) { .topo:has(.voltar:not([hidden])) h2 { padding-right: 100px; } }
+.cartaz { --alto: 18px; }
 .icone { width: 48px; min-height: 48px; padding: 0; border-radius: 50%; line-height: 1; }
 /* O X das janelas: no alto à direita, e ali fica quando elas rolam. */
 .fechar { position: sticky; top: 0; height: 48px; align-self: start; z-index: 2; float: right; justify-self: end; margin: -8px -10px -48px 10px; }
@@ -185,9 +190,9 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #filtro { position: fixed; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 48 + 60px + env(safe-area-inset-right)); display: grid; justify-items: center; min-width: 48px; min-height: 48px; padding: 2px 6px; font-size: .75rem; line-height: 1.1; opacity: .85; touch-action: none; }
 #filtro .rosto { width: 40px; }
 #voz p { margin: 0; min-height: 1.35em; }
-#sala-gente .fala::after { content: "falando"; color: #2f6a1c; font-weight: 700; }
+#sala-gente .falando::after { content: "falando"; color: #2f6a1c; font-weight: 700; }
 #falar { position: fixed; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 48 + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }
-#falar.fala { background: #3c7828; color: #ffe6b0; opacity: 1; }
+#falar.falando { background: #3c7828; color: #ffe6b0; opacity: 1; }
 #voz-lista > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }
 #voz-lista small { display: block; font-size: .85em; opacity: .8; }
 #voz-lista b { flex: none; font-weight: inherit; }
@@ -446,8 +451,9 @@ dialog h2 { font-size: 1.7rem; }
 #receber-qual { font-size: 1.5rem; color: #a32a16; overflow-wrap: anywhere; }
 #sala-anda { width: 100%; height: 10px; accent-color: #a32a16; }
 #rom ul { list-style: none; padding: 0; display: grid; gap: 8px; }
-#rom li a { display: inline-block; background: var(--lacre); color: var(--cal); padding: 10px 16px; margin-right: 12px; border: 2px solid var(--tinta); border-radius: 6px; }
-#rom li a:hover { background: #cb351f; }
+#rom li a { display: inline-block; background: #f6e2b0; color: var(--tinta); padding: 10px 16px; margin-right: 12px; border: 2px solid var(--tinta); border-radius: 6px; }
+#rom li:first-child a { background: var(--lacre); color: var(--cal); }      /* o recomendado é o principal; os outros, secundários */
+#rom li:first-child a:hover { background: #cb351f; }
 summary { cursor: pointer; padding: 8px 0; font-size: 1.15rem; border-top: 1px solid rgba(42, 21, 16, .35); }
 #rom ol { margin: 0 0 10px; padding-left: 24px; }
 
@@ -924,7 +930,7 @@ body[data-entrada] :is(#meme, #meme-toca, #meme-lista) { visibility: hidden; }
 #menu > footer::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw -50vh calc(var(--u) * -10); background: rgba(13, 10, 22, .72); border-top: 1.5px solid #6b4028; pointer-events: none; }
 #menu > footer .voltar { height: max(48px, var(--u) * 44); padding: 0 calc(var(--u) * 18); } #tocar { margin-left: auto; height: max(48px, var(--u) * 50) !important; min-width: calc(var(--u) * 146); font-size: calc(var(--u) * 25); }
 #passos { display: flex; gap: calc(var(--u) * 12); }
-#passos button { display: flex; align-items: center; gap: calc(var(--u) * 6); min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; color: #a79a8a; } #passos button:is(.feito, [aria-current]) { color: var(--cal); }
+#passos button { display: flex; align-items: center; gap: calc(var(--u) * 6); min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; color: #a79a8a; } #passos button:not(:disabled), #passos [aria-current] { color: var(--cal); }
 #passos i { display: grid; place-items: center; width: calc(var(--u) * 27); aspect-ratio: 1; border-radius: 50%; border: 2px solid #6b5c50; background: #1a1420; font-style: normal; font-size: calc(var(--u) * 14); } #passos .feito i { background: #2e6b2c; border-color: #6da35c; color: #fff; } #passos [aria-current] i { background: var(--lacre); border-color: var(--filete); color: #fff; }
 
 /* A janela de ajustes, de papel, à direita */

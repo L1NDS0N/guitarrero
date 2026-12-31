@@ -185,6 +185,7 @@ final class PalsCheck {
         // some da lista ao sair do aplicativo, e volta sozinho
         g.pause(); must(!g.net.open(), "fora da tela, desliga"); p.step(16); must(f.data.id == null && g.net.me != null, "e se apresenta de novo");
         say(p, Online.msg("me", "id", JSONObject.NULL)); must(f.data.id == null, "conta não reconhecida");
+        deal(p, size);
         g.close();
     }
 
@@ -230,7 +231,22 @@ final class PalsCheck {
         say(p, room); must(g.screen == Game.Screen.END, "resultado"); shot(p, "jogadores-resultado" + size);
         g.papos.open(); p.step(16); must(g.screen == Game.Screen.PAPO, "conversa"); shot(p, "conversa" + size); back(p);
         g.go(Game.Screen.ROOM); say(p, room); say(p, Online.msg("papo", "me", false, "n", 20, "name", "Maria Bonita", "pic", "cantora", "text", "Bora de novo?", "at", 1)); say(p, Online.msg("stands", "n", 0, "open", true, "on", true, "next", 0, "view", false)); shot(p, "jogadores-sala" + size); apart(p, "sala" + size);
+        deal(p, size);
         g.close();
+    }
+    /** Os ajustes da sala (#192): cada valor abre a janela com as opções à vista, e um toque escolhe; quem não abriu a sala só vê os seus. */
+    private static void deal(Check.Phone p, String size) throws Exception {
+        Game g = p.g;
+        JSONArray two = new JSONArray().put(who("eu", "Zé", "vo").put("ready", false).put("online", true).put("diff", 1).put("way", "toque").put("part", "baixo")).put(who("p0", "Maria", "cantora").put("ready", false).put("online", true).put("diff", 1).put("way", "toque").put("part", "guitarra"));
+        JSONObject room = Online.msg("room", "room", "SACI", "key", "k", "you", 0, "players", two, "mode", "dupla", "song", "coco-do-lobisomem", "lanes", 4, "three", true, "same", false, "size", 2, "sizes", new JSONArray("[2,3,4,6,8]"), "open", false, "arrows", "cada", "hands", "dedos", "phase", "sala");
+        say(p, room); must(g.screen == Game.Screen.ROOM, "sala: " + g.screen);
+        for (String open : new String[] {"Setas: cada um", "Polegares", "2 pessoas"}) {
+            Check.on(p, open); p.step(16); must(Check.has(p, "Com setas") && Check.has(p, "Gestos na câmera") && Check.has(p, "8") && Check.has(p, "Lado a lado"), open + " não mostra as opções");
+            if (open.startsWith("Setas")) { shot(p, "sala-ajustes" + size); apart(p, "ajustes da sala" + size); }
+            must(Check.has(p, "Fechar"), "sem o X"); back(p); p.step(16); must(g.screen == Game.Screen.ROOM && !Check.has(p, "Com setas"), "voltar fecha só a janela");
+        }
+        Check.on(p, "Setas: cada um"); Check.on(p, "Lado a lado"); p.step(16); must("1".equals(p.prefs.get("rival")), "um toque escolhe: " + p.prefs.get("rival"));
+        say(p, room.put("you", 1)); p.step(16); must(!Check.has(p, "Com setas") && !Check.has(p, "8") && Check.has(p, "Lado a lado"), "quem entrou mexe só no que é seu"); back(p);
     }
     /** Nenhum botão por cima de outro. */
     private static void apart(Check.Phone p, String name) {

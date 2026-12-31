@@ -73,12 +73,11 @@ for (let lanes = 2; lanes <= 6; lanes++) {
   hands.push([lanes, steps]);
 }
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ fps: FPS, sizes: SIZES, rooms: ROOMS, names: NAMES, titles: TITLES, help: HELP, kept, spots, gates, rests: [[0, 100, 50, rest(0, 100, 50)], [15, 100, 50, rest(15, 100, 50)]], hunts, airs, lags, hands }));
-if (process.argv[3]) {                                       // sem mão; as duas abertas; belisca uma, a outra e as duas; só uma
-  const { scene, frame } = await import('./maos/cenas.mjs'), out = [];
-  for (const [w, h] of [[640, 480]]) for (const [rows, cols] of [[[null, null], [0, 0]], [[0, 3], [0, 0]], [[0, 3], [7, 0]], [[0, 3], [0, 7]], [[0, 3], [7, 7]], [[0, null], [0, 0]]]) {
-    const s = frame(scene(rows, cols), 'NV12', 270, w, h), [y, u] = s.planes;
-    out.push(Buffer.from(Int32Array.of(0, s.bytes.length, s.w, s.h, s.turn, y[1], u[1], 2, u[0], u[0] + 1).buffer), Buffer.from(s.bytes));
-  }
+if (process.argv[3]) {                                       // sem mão; as duas abertas; belisca uma, a outra e as duas; só uma; e as da guitarra no braço
+  const { scene, lap, frame } = await import('./maos/cenas.mjs'), out = [];
+  const put = pic => { const s = frame(pic, 'NV12', 270), [y, u] = s.planes; out.push(Buffer.from(Int32Array.of(0, s.bytes.length, s.w, s.h, s.turn, y[1], u[1], 2, u[0], u[0] + 1).buffer), Buffer.from(s.bytes)); };
+  for (const [rows, cols] of [[[null, null], [0, 0]], [[0, 3], [0, 0]], [[0, 3], [7, 0]], [[0, 3], [0, 7]], [[0, 3], [7, 7]], [[0, null], [0, 0]]]) put(scene(rows, cols));
+  for (const col of [null, 0, 7]) put(lap(col));               // no braço: só ele, os dedos pousados e o indicador longe
   fs.writeFileSync(process.argv[3], Buffer.concat(out));
 }
 console.log(`  ok   câmera dos gestos: ${gates.length} ritmos, busca que se espaça, espera que acompanha a leitura e ${hands.reduce((n, h) => n + h[1].length, 0)} leituras em 2 a 6 cordas`);

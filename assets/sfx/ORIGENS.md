@@ -36,3 +36,5 @@ A trilha do menu (`web/assets/tema.mp3`) também é composição da casa, tocada
 O rojão é sintetizado em `tools/end_sfx.py`.
 
 O que não está aqui é sintetizado por `tools/build_sfx.py`: a pancada do fim (`gameover`).
+
+Os sons de navegação dos menus (`web/assets/nav/`, só na web e no Android) também são da casa, por `tools/nav_sfx.py`, com instrumentos CC0 que o `gravados.py` baixa: a guitarra é a Emilyguitar, da Karoryfer; o couro, o bumbo e o triângulo são da VCSL, da Versilian Studios.

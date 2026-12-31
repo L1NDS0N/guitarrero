@@ -28,6 +28,13 @@
 #mao[data-jeito="escola"] .botoes { grid-template-columns: auto 1fr; }
 #mao[data-jeito="braco"] .botoes { grid-template-columns: repeat(3, auto); } #mao[data-jeito="braco"] .botoes .principal { grid-column: 1 / -1; }
 
+/* Os registros escondidos (laudo.js), no lugar do resto da tela */
+#mao[data-laudo] > :not(.mao-laudo) { display: none; }
+.mao-laudo:not([hidden]) { grid-column: 1 / -1; display: grid; gap: 6px; }
+.mao-laudo h2 { margin: 0; min-height: 0; font-size: 1.35rem; }
+.mao-laudo pre { margin: 0; padding: 8px; overflow: auto; height: 56dvh; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.35 monospace; user-select: text; -webkit-user-select: text; background: rgba(255, 240, 200, .6); border: 2px solid var(--tinta); border-radius: 6px; }
+#mao .mao-laudo .botoes { grid-template-columns: auto 1fr; } #mao .mao-laudo .botoes .principal { grid-column: auto; }
+
 /* Escolinha: com as mãos na frente da câmera não dá para rolar, então imagem, lição e letras cabem juntas */
 .escola:not([hidden]) { display: grid; gap: 8px; }
 .letras { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }

@@ -55,7 +55,7 @@ globalThis.Worker = class {
 };
 
 await import(pathToFileURL(path.join(APK, 'mao.js')));
-must(said[0].k === 'pronto' && papel.children.length === 5 && ['base.css', 'maos.css', 'mao.css', 'papel.webp', 'borda.webp'].every(n => fs.existsSync(path.join(APK, n))), 'página pronta, com o desenho dela no APK');
+must(said[0].k === 'pronto' && papel.children.length === 6 && ['base.css', 'maos.css', 'mao.css', 'papel.webp', 'borda.webp'].every(n => fs.existsSync(path.join(APK, n))), 'página pronta, com o desenho dela no APK');
 run({ k: 'abrir', lanes: 5, fix: 0, on: false });
 await sleep(30);
 must(!tracks.length && !document.body.className, 'a câmera só abre quando a pessoa liga');

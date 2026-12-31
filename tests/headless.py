@@ -3,6 +3,7 @@
 
   headless.py jogo.cue --frames 1200 --shot 300,900 --out pasta \
               --press "100:start,200-260:left+x,300:2.x" (2. = controle 2) [--wav audio.wav]
+              --stick "500-530:l-1,600-620:l-1+r0.9"    controle de manche no 1: de lado, de -1 a 1
 Também mostra o TTY do PS1 (printf do jogo).
 """
 import argparse
@@ -40,7 +41,16 @@ def parse_press(s):
     return out
 
 
-def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=None, stamp=False, card=None):
+def parse_stick(s):
+    out = []
+    for item in filter(None, (s or "").split(",")):
+        when, moves = item.split(":")
+        a, b = when.split("-")
+        out.append((int(a), int(b), {"lr".index(m[0]): float(m[1:]) for m in moves.split("+")}))
+    return out
+
+
+def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=None, stamp=False, card=None, stick=None):
     core = core or Path(os.environ.get("TOOLCHAINS", Path.home() / "toolchains")) / "cores/pcsx_rearmed_libretro.so"
     os.environ.setdefault("PSX_TTY", "1")
     lib = C.CDLL(str(core))
@@ -97,6 +107,8 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
         return n
 
     def inp(port, dev, idx, id_):
+        if stick is not None and dev & 0xFF == 5 and idx < 2:
+            return 0 if port or id_ else int(sum(m.get(idx, 0) for a, b, m in stick if a <= state["frame"] < b) * 32767)
         if port > 1 or dev & 0xFF not in (1, 5) or idx:
             return 0
         f = state["frame"]
@@ -120,6 +132,8 @@ def run(cue, frames, shots, out, press=(), wav=None, core=None, opts=None, vram=
     lib.retro_load_game.restype = C.c_bool
     if not lib.retro_load_game(C.byref(g)):
         raise SystemExit("o core recusou o disco")
+    if stick is not None:                           # o "analog" do emulador; o DualShock dele começa com a luz apagada
+        lib.retro_set_controller_port_device(0, 1 << 8 | 5)
     Path(out).mkdir(parents=True, exist_ok=True)
     lib.retro_get_memory_data.restype = C.c_void_p
     mem, size = lib.retro_get_memory_data(0), 128 * 1024          # Memory Card 1
@@ -148,11 +162,12 @@ if __name__ == "__main__":
     ap.add_argument("--shot", default="")
     ap.add_argument("--out", default="build/shots")
     ap.add_argument("--press", default="")
+    ap.add_argument("--stick", help="liga um controle de manche no 1 e diz o que ele faz")
     ap.add_argument("--wav")
     ap.add_argument("--state", help="grava o save state final (inclui a VRAM)")
     ap.add_argument("--card", help="arquivo do Memory Card 1 (lido no início, gravado no fim)")
     ap.add_argument("--stamp", action="store_true", help="mostra o quadro (@n) em cada linha do TTY")
     a = ap.parse_args()
-    run(a.cue, a.frames, {int(s) for s in a.shot.split(",") if s}, a.out, parse_press(a.press), a.wav, vram=a.state, stamp=a.stamp, card=a.card)
+    run(a.cue, a.frames, {int(s) for s in a.shot.split(",") if s}, a.out, parse_press(a.press), a.wav, vram=a.state, stamp=a.stamp, card=a.card, stick=None if a.stick is None else parse_stick(a.stick))
     sys.stdout.flush()
     os._exit(0)

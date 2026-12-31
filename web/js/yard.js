@@ -5,7 +5,7 @@ import { W, H, side, tall, sheet, atlas, cut, small, detail, setDetail } from '.
 import { PARTS } from './band.js';
 
 const SH = 240, TICK = 1000 / 60, MAXP = 3000;
-const SMALL = 0.92, DOWN = 84, SKY = [2, 3, 14], DUSK = [50, 48, 83];         // tela em pé: o quintal de sempre atrás do começo da esteira, um pouco menor; o céu por cima (DUSK, o da Feira), o breu por baixo
+const SMALL = 0.92, DOWN = 84, SKY = [2, 3, 14];         // tela em pé: o quintal de sempre atrás do começo da esteira, um pouco menor; o céu por cima (OVER), o breu por baixo
 let sw = 0, cena, view, back, image, gl, main, wood, uvs, last = 0, owed = 0, cost = 0;
 
 const VS = `#version 300 es
@@ -61,23 +61,24 @@ function setupGL() {
   main = { ...mesh(8, false, MAXP), tex: texture(sheet), size };
   wood = { ...mesh(9, true, 5), tex: texture(cut('DECK'), true) };
   gl.vertexAttrib1f(at('deep'), 1);
-  if (fair) { fair = null; cena.venue(0); venue(place); }
+  if (fair) { fair = null; there = 0; cena.venue(0); venue(place); }
 }
 
-// O lugar da festa: a Feira tem folha própria (tools/feira.py), que só vem quando ela é escolhida. Sem placa de vídeo, ou sem a folha, a cena fica no quintal.
-export const PLACES = ['Quintal', 'Feira'];
-let place = 0, fair = null;
+// O lugar da festa: a Feira e a Encruzilhada têm folha própria (tools/feira.py e encruzilhada.py), que só vem quando o lugar é escolhido. Sem placa de vídeo, ou sem a folha, a cena fica no quintal.
+export const PLACES = ['Quintal', 'Feira', 'Encruzilhada'];
+const SHEETS = [null, 'feira', 'encruzilhada'], OVER = [SKY, [50, 48, 83], [44, 45, 88]];      // a folha de cada um, e a cor do céu lá no alto, para a tela em pé
+let place = 0, fair = null, there = 0;                       // there: de que lugar é a folha aberta
 export async function venue(n) {
   place = n;
   if (!gl) return;
-  if (n === 1 && !fair) try {
+  if (n && there !== n) try {
     const img = new Image();
-    img.src = 'assets/feira.webp';
+    img.src = `assets/${SHEETS[n]}.webp`;
     await img.decode();
-    fair ??= texture(img);
-  } catch (e) { console.warn('feira', e); }
-  cena.venue(place === 1 && fair ? 1 : 0);
-  if (place !== 1 && fair) { gl.deleteTexture(fair); fair = null; }
+    if (place === n && there !== n) { if (fair) gl.deleteTexture(fair); fair = texture(img); there = n; }      // quem trocou de ideia no caminho não fica com a folha errada
+  } catch (e) { console.warn(SHEETS[n], e); }
+  cena.venue(place && there === place ? place : 0);
+  if (!place && fair) { gl.deleteTexture(fair); fair = null; there = 0; }
   owed = Math.max(1, owed);
 }
 
@@ -152,7 +153,7 @@ export function drawYard(c, t, s) {
     cena.closeup(4096 + (s.near ?? 0)); cena.gaze(s.gaze ?? 0); cena.flame(s.fire ?? 0);
     cena.draw(dt, s.fail ? 0 : s.mult, Math.round(s.beat * 4096) & 0xffffff, !!s.star | !!s.scared << 1 | !s.menu << 2 | !!s.fail << 3 | !!s.solo << 4 | !!s.sing << 5 | !!s.menu << 6 | !!s.lead << 7 | (s.voice ?? -1) + 1 << 8, s.lamp ?? 0);
     if (gl) {
-      main.n = cena.list(); main.fair = cena.fair();         // as primeiras figuras são da folha da Feira
+      main.n = cena.list(); main.fair = cena.fair();         // as primeiras figuras são da folha do lugar
       gl.bindBuffer(gl.ARRAY_BUFFER, main.buf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(cena.memory.buffer, cena.vtx_at(), main.n * 32));
     } else { cena.paint(); view.putImageData(image, 0, 0); }
@@ -168,7 +169,7 @@ export function drawYard(c, t, s) {
     return;
   }
   const dot = gl.drawingBufferWidth / (W + 2 * side());
-  if (up) { gl.clearColor(...(main.fair && fair ? DUSK : SKY).map(v => v / 255), 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  if (up) { gl.clearColor(...(main.fair && fair ? OVER[there] : SKY).map(v => v / 255), 1); gl.clear(gl.COLOR_BUFFER_BIT); }
   if (up) gl.viewport(Math.round(at[0] * dot), Math.round((H - at[1] - at[3]) * dot), Math.round(at[2] * dot), Math.round(at[3] * dot));
   else gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
   gl.uniform2f(main.size, sw, SH);

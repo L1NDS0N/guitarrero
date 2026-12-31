@@ -41,7 +41,7 @@ function data() {                                           // notas válidas e 
     cat.lanes.forEach((w, k) => { for (let l = 0; l < w; l++) assert(ch.notes[3].some(n => n[3 + k] >> l & 1), `${s.id}: pista ${l + 1} de ${w} nunca usada`); });
   }
   const sum = require('node:crypto').createHash('sha256');
-  for (const f of ['src/scene.c', 'src/pets.c', 'src/legends.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c', 'shared/cena/numeros.c', 'shared/cena/feira.c', 'shared/cena/feira_gen.h']) sum.update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of ['src/scene.c', 'src/pets.c', 'src/legends.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c', 'shared/cena/numeros.c', 'shared/cena/feira.c', 'shared/cena/feira_gen.h', 'shared/cena/encruzilhada.c', 'shared/cena/encruzilhada_gen.h']) sum.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
   const ink = require('node:crypto').createHash('sha256');
   for (const f of ['tinta.c', 'estilos.c', 'letras_gen.h']) ink.update(fs.readFileSync(path.join(ROOT, 'shared/oficina', f)));
@@ -4173,6 +4173,18 @@ const cases = {
     await yes.reload(); await yes.waitForFunction(() => window.guitarrero?.screen === 'menu'); await yes.click('#abrir-musicas'); await yes.waitForFunction(() => asked === 1 && guitarrero.motion.tilt.sense === 2);
     p.errors.push(...q.errors, ...no.errors, ...yes.errors);
     return [p, 'inclinar e setas ondulam, sacudir e tocar quebram a garrafa, e o iPhone pergunta num toque'];
+  },
+  async encruzilhada() {                                    // o terceiro cenário (#31): da Feira para ele e dele para o quintal, cada um com a sua folha
+    const p = await open('?nitido&auto', { viewport: { width: 800, height: 360 } }), says = () => p.locator('#op-cenario b').textContent();
+    const came = n => p.waitForFunction(n => performance.getEntriesByType('resource').some(r => r.name.includes(n) && r.responseEnd), n);
+    await p.click('#itens .abrir-opcoes'); await subject(p, 'aparelho');
+    await p.click('#op-cenario'); await came('feira.webp'); await p.click('#op-cenario'); assert.strictEqual(await says(), 'Encruzilhada'); await came('encruzilhada.webp');
+    await p.waitForTimeout(1500); await p.click('#fechar-opcoes'); await shot(p, 'encruzilhada-menu');
+    await begin(p, 'Coco do Lobisomem', 'Médio', 4); await p.waitForFunction(() => guitarrero.play.now > 9000, null, { timeout: 60000 }); await shot(p, 'encruzilhada-partida');
+    await p.waitForFunction(() => guitarrero.play.now > 22000, null, { timeout: 60000 }); await shot(p, 'encruzilhada-almas');
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu'); assert.strictEqual(await says(), 'Encruzilhada', 'a escolha não ficou');
+    await p.click('#itens .abrir-opcoes'); await subject(p, 'aparelho'); await p.click('#op-cenario'); assert.strictEqual(await says(), 'Quintal');
+    return [p, 'cada lugar com a sua folha, a escolha fica, e volta ao quintal'];
   },
   async feira() {                                           // o segundo cenário (#31): a folha dele só vem quando a pessoa escolhe, e a escolha fica
     const p = await open('?nitido&auto', { viewport: { width: 800, height: 360 } }), came = q => q.evaluate(() => performance.getEntriesByType('resource').filter(r => /feira\.webp/.test(r.name)).length), says = () => p.locator('#op-cenario b').textContent();

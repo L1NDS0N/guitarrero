@@ -237,7 +237,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private volatile int tries;                             // vezes que a placa de vídeo não abriu
     /** A placa de vídeo pronta para pintar, ou null. */
     private GlStage stage() {
-        GlStage gl = new GlStage(fair);
+        GlStage gl = new GlStage(places);
         try { gl.open(under.getHolder().getSurface(), art.atlas, art.at("DECK"), level == 0, level < 2); return gl; }
         catch (RuntimeException e) {
             gl.close();
@@ -448,24 +448,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (out == null) throw new IOException("desenho estragado");
         return out;
     }
-    /** A folha da Feira: baixada na primeira vez, numa linha à parte; até lá aparece o quintal. Sem internet, tenta de novo de meio em meio minuto. */
-    private final GlStage.Sheet fair = new GlStage.Sheet() {
+    /** A folha de um lugar (a Feira, a Encruzilhada): baixada na primeira vez, numa linha à parte; até lá aparece o quintal. Sem internet, tenta de novo de meio em meio minuto. */
+    private final class Place implements GlStage.Sheet {
+        private final String file;
+        Place(String f) { file = f; }
         private boolean here, busy;
         private long next;
         @Override public synchronized boolean ready() {
             if (here || busy || System.nanoTime() / 1000000 < next && next != 0) return here;
-            try { org.json.JSONObject o = note(FAIR); here = Nets.kept(far(), FAIR, o.optLong("size"), o.optString("sha")); } catch (IOException e) { Log.w(TAG, "ERRO feira: " + e); }
+            try { org.json.JSONObject o = note(file); here = Nets.kept(far(), file, o.optLong("size"), o.optString("sha")); } catch (IOException e) { Log.w(TAG, "ERRO feira: " + e); }
             if (here) return true;
             busy = true;
             new Thread(() -> {
-                try { picture(FAIR).recycle(); } catch (IOException | OutOfMemoryError e) { Log.w(TAG, "feira: " + e); }
-                synchronized (this) { busy = false; next = System.nanoTime() / 1000000 + 30000; try { org.json.JSONObject o = note(FAIR); here = Nets.kept(far(), FAIR, o.optLong("size"), o.optString("sha")); } catch (IOException e) { here = false; } }
+                try { picture(file).recycle(); } catch (IOException | OutOfMemoryError e) { Log.w(TAG, "feira: " + e); }
+                synchronized (this) { busy = false; next = System.nanoTime() / 1000000 + 30000; try { org.json.JSONObject o = note(file); here = Nets.kept(far(), file, o.optLong("size"), o.optString("sha")); } catch (IOException e) { here = false; } }
             }, "feira").start();
             return false;
         }
-        @Override public android.graphics.Bitmap get() throws IOException { android.graphics.Bitmap b = picture(FAIR); Log.i(TAG, "FEIRA aberta"); return b; }
-    };
-    private static final String FAIR = "feira.webp";
+        @Override public android.graphics.Bitmap get() throws IOException { android.graphics.Bitmap b = picture(file); Log.i(TAG, "FOLHA aberta: " + file); return b; }
+    }
+    private final GlStage.Sheet[] places = {null, new Place("feira.webp"), new Place("encruzilhada.webp")};      // na ordem de Yard.PLACES
     @Override public File ears() { return new File(getNoBackupFilesDir(), "ouvido"); }
     @Override public void copy(String s) {
         runOnUiThread(() -> {

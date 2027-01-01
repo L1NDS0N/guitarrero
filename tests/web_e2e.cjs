@@ -1979,7 +1979,7 @@ const cases = {
     await b.waitForTimeout(3000); await b.waitForFunction(() => guitarrero.play.now - guitarrero.mate.rival.at < 800);
     const same = await b.evaluate(() => guitarrero.mate.rival.play.notes.filter(n => n.ms < guitarrero.mate.rival.at - 200).map(n => n.st).join('')), hers = await a.evaluate(k => guitarrero.play.notes.slice(0, k).map(n => n.st).join(''), same.length);
     assert(same.length > 10 && same === hers, 'nota por nota');
-    for (const p of [a, b]) assert(await p.evaluate(() => guitarrero.play.misses === 0 && Math.abs(guitarrero.match.slip) < 60), 'mexeu na partida de quem vê');
+    for (const p of [a, b]) { const m = await p.evaluate(() => ({ misses: guitarrero.play.misses, slip: guitarrero.match.slip, lost: guitarrero.play.notes.filter(n => n.st === 2).map(n => n.ms).slice(0, 5), gaps })); assert(m.misses === 0 && Math.abs(m.slip) < 60, `mexeu na partida de quem vê: ${JSON.stringify(m)}`); }
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [a, `compacta, lado a lado, aviso e não ver, ${Math.round(late)} ms atrás, com queda e volta`];
   },

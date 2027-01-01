@@ -45,8 +45,9 @@ final class Nets {
         if (old != null) for (File f : old) if (f.getName().startsWith(name + ".")) f.delete();
         if (spent(sum, path)) forget(sum);       // a leitura de antes esgotou os endereços; esta é outra vez
         IOException why = null;
+        boolean worth = true;                               // nesta volta, algum erro pode passar sozinho?
         for (int i = 0; i < 3 * sites.length; i++) try {     // três voltas: site ocupado (503) costuma voltar logo
-            if (i > 0 && i % sites.length == 0) Thread.sleep(1000L * i / sites.length);
+            if (i % sites.length == 0) { if (!worth) break; worth = false; if (i > 0) Thread.sleep(1000L * i / sites.length); }
             String url = sites[i % sites.length] + path;
             if (wrong.contains(sum + url)) { if (why == null) why = new Other(); continue; }
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
@@ -55,7 +56,7 @@ final class Nets {
             if (h.getResponseCode() != 200) { h.disconnect(); throw new IOException("HTTP " + h.getResponseCode()); }
             if (h.getContentLength() >= 0 && h.getContentLength() != size) { h.disconnect(); wrong.add(sum + url); throw new Other(); }
             return new Kept(h, have, size, sum, url);
-        } catch (IOException e) { why = e; if (spent(sum, path)) break; } catch (InterruptedException e) { break; }
+        } catch (IOException e) { why = e; worth |= !firm(e); if (spent(sum, path)) break; } catch (InterruptedException e) { break; }
         forget(sum);             // nenhum serviu: da próxima vez, pergunta a todos de novo
         throw why == null ? new IOException("sem endereço") : why;
     }
@@ -70,6 +71,12 @@ final class Nets {
                 return b;
             } catch (Other e) { if (spent(sum, path(what))) throw e; }
         }
+    }
+    /** Insistir não muda: outra versão do arquivo, ou certificado que não é o do site. É o caso da Wi-Fi com página de login, que atende o https com o certificado dela. */
+    private static boolean firm(Throwable e) {
+        for (int i = 0; e != null && i < 8; i++, e = e.getCause())
+            if (e instanceof Other || e instanceof java.security.cert.CertificateException || e instanceof javax.net.ssl.SSLPeerUnverifiedException) return true;
+        return false;
     }
     /** O endereço tem outra versão do arquivo. */
     private static final class Other extends IOException { Other() { super("a soma não bate"); } }

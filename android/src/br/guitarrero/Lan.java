@@ -230,7 +230,7 @@ final class Lan {
                 for (int i = 0; l != null && i < l.length(); i++) if (!card(l.optJSONObject(i))) return false;
                 for (int i = 0; i < p.length(); i++) {
                     JSONObject q = p.optJSONObject(i);
-                    if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean) || !part(q)) return false;
+                    if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || q.has("n") && !in(q, "n", 0, 1 << 30) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean) || !part(q)) return false;
                     if (q.has("way") && !q.isNull("way") && !word(q, "way", "toque manche outro mao")) return false;
                     if (q.has("total") && !in(q, "total", 0, 100000000000000L) || q.has("have") && (q.optJSONArray("have") == null || q.optJSONArray("have").length() > Card.LIST)) return false;
                 }
@@ -258,7 +258,7 @@ final class Lan {
             case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000))
                 && (!m.has("n") || in(m, "n", 0, 1000000)) && (!m.has("at") || in(m, "at", -10000, 10000000));
             case "ice": return m.opt("turn") == Boolean.FALSE && m.optJSONArray("servers") != null && m.optJSONArray("servers").length() == 0;     // ninguém manda a voz para outro endereço
-            case "rtc": return Signal.clean(m) != null;
+            case "rtc": return Signal.clean(m) != null && (!m.has("from") || in(m, "from", 0, 1 << 30));
             case "team": return in(m, "rock", 0, 1000);
             case "papo-on": return in(m, "others", 0, 7);
             case "papo": return m.has("err") ? m.optString("text").length() <= 160 : in(m, "n", 1, 1 << 30) && nick(m.optString("name")) && !m.optString("text").isEmpty() && Papo.clean(m.optString("text")).equals(m.optString("text"));

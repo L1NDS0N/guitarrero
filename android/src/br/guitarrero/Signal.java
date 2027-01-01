@@ -57,9 +57,10 @@ final class Signal {
         return m;
     }
 
-    /** Cabe na cota desta conexão? O que passa é descartado, sem derrubar a partida. */
-    boolean fits(int size, long now) {
+    /** Cabe na cota desta conexão, que cresce com as pessoas a quem ela se liga (mates)? O que passa é descartado, sem derrubar a partida. */
+    boolean fits(int size, long now) { return fits(size, now, 1); }
+    boolean fits(int size, long now, int mates) {
         if (now - since > PER) { since = now; count = bytes = 0; }
-        return ++count <= COUNT && (bytes += size) <= BYTES;
+        return ++count <= COUNT * mates && (bytes += size) <= BYTES * mates;
     }
 }

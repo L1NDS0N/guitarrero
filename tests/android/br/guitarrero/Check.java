@@ -1340,7 +1340,7 @@ public final class Check {
         t.room(-1); t.room(1);
         must(p.said.isEmpty(), "falou com a página antes de ela abrir");
         t.said("{\"t\":\"pronto\",\"ok\":true}"); t.said("lixo"); t.poll();
-        must(t.ok && p.said.size() == 2 && p.said.get(1).getInt("you") == 1, "abertura: " + p.said);
+        must(t.ok && p.said.size() == 2 && p.said.get(1).getJSONArray("list").getJSONObject(0).getInt("you") == 1, "abertura: " + p.said);
         must(!t.state("1,2,3,4,1,5"), "placar sem ligação de pé");
         t.said("{\"t\":\"link\",\"how\":\"direta\",\"text\":\"Ligação direta, 20 ms.\"}"); t.said("{\"t\":\"send\",\"m\":{\"t\":\"ice\"}}"); t.said("{\"t\":\"state\",\"s\":\"5,100,200,3,1,500\"}"); t.said("{\"t\":\"state\",\"s\":\"lixo\"}");
         t.poll();
@@ -1537,7 +1537,7 @@ public final class Check {
     /** Sala de oito na Wi-Fi: um aparelho com as telas e sete só na conversa. */
     static void crowd() throws Exception {
         Phone a = new Phone(800, new HashMap<>(), null, true);
-        a.join(); a.step(16);
+        a.web = true; a.join(); a.step(16);
         plank(a, 1);
         a.typed = "Ana"; nick(a);
         host(a);
@@ -1559,6 +1559,7 @@ public final class Check {
             }
             a.tap(325, 6 + 154);                            // Duelo
             a.until(() -> a.g.roomText().contains("\"mode\":\"duelo\""), 16, "escolher duelo"); a.step(16);
+            crowdVoice(a, l);
             for (int i = 0; i < 6; i++) l.get(i).send(Online.msg("ready", "on", true));
             for (int i = 0; i < 30; i++) { Thread.sleep(12); a.step(12); }
             a.shot("turma-sala");
@@ -1573,6 +1574,7 @@ public final class Check {
                 for (int i = 0; i < 8; i++) { Thread.sleep(12); a.step(12); }
                 if (k == 20) { l.get(0).leave(); l.get(1).send(Online.msg("end", "score", 150, "hits", 3, "misses", 2, "best", 3, "failed", true)); }
             }
+            for (Board.Mate q : a.g.board.mate.crowd) must(q.talking == q.name.equals("Pessoa 3"), "na partida, só quem fala fica verde: " + q.name);
             a.shot("turma-duelo");
             must(a.g.screen == Game.Screen.PLAY, "uma pessoa saiu, outra apagou, e a partida segue");
             for (int i = 2; i < 7; i++) l.get(i).send(Online.msg("end", "score", 150, "hits", 3, "misses", 2, "best", 3, "failed", true));
@@ -1582,6 +1584,31 @@ public final class Check {
             a.step(16); a.shot("turma-fim");
         } finally { for (Online o : l) o.close(); a.g.close(); }
         System.out.println("  ok   sala de oito na Wi-Fi: tamanho, versão antiga de fora, placar, saída no meio e colocação");
+    }
+
+    /** Voz na sala de oito: uma ligação para cada pessoa, o sinal só para quem é, e quem fala aparece na plaquinha. */
+    static void crowdVoice(Phone a, List<Online> l) throws Exception {
+        a.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); a.step(16);
+        JSONObject last = a.said.get(a.said.size() - 1);
+        for (JSONObject o : a.said) if (o.optString("k").equals("peers")) last = o;
+        JSONArray list = last.getJSONArray("list"), in = new JSONObject(a.g.roomText()).getJSONArray("players");
+        must(list.length() == 7, "uma ligação para cada pessoa: " + a.said);
+        java.util.Set<Integer> n = new java.util.HashSet<>();
+        for (int i = 0; i < 7; i++) { must(list.getJSONObject(i).getInt("you") == 0, "a oferta sai de quem chegou antes"); n.add(list.getJSONObject(i).getInt("n")); }
+        must(n.size() == 7 && !n.contains(in.getJSONObject(0).getInt("n")), "números repetidos: " + n);
+        int third = in.getJSONObject(3).getInt("n"), mine = in.getJSONObject(0).getInt("n");
+        a.g.talk.said("{\"t\":\"send\",\"m\":{\"t\":\"ice\"}}"); a.until(() -> a.g.talk.served, 16, "endereços da Wi-Fi em sala grande");
+        a.g.talk.said("{\"t\":\"send\",\"m\":{\"t\":\"rtc\",\"k\":\"oi\",\"id\":\"a1\",\"on\":true,\"to\":" + third + "}}"); a.step(16);
+        JSONObject m = next(l.get(2), "rtc", 5000);
+        must(m.getInt("from") == mine && !m.has("to") && m.getString("id").equals("a1"), "sinal com o número de quem mandou: " + m);
+        l.get(2).send(Online.msg("rtc", "k", "oi", "id", "b1", "on", true, "to", mine));
+        a.until(() -> a.said.get(a.said.size() - 1).toString().contains("b1"), 16, "resposta até a página da voz");
+        must(a.said.get(a.said.size() - 1).getJSONObject("m").getInt("from") == third, "de quem veio: " + a.said.get(a.said.size() - 1));
+        Thread.sleep(150);
+        for (int i = 0; i < 7; i++) if (i != 2) for (JSONObject o; (o = l.get(i).inbox.poll()) != null; ) must(!o.optString("t").equals("rtc"), "sinal para a pessoa errada: " + i);
+        a.g.talk.said("{\"t\":\"who\",\"n\":" + third + ",\"on\":true,\"f\":1}"); a.step(16);
+        must(a.g.talk.speaks(third) && a.g.talk.filterOf(third) == 1, "quem fala"); a.shot("turma-voz-sala");
+        on(a, "Voz"); must(a.g.screen == Game.Screen.VOICE, "menu da voz na sala grande"); a.step(16); a.shot("turma-voz"); on(a, "Fechar"); a.step(16); must(a.g.screen == Game.Screen.ROOM, "fechar volta para a sala");
     }
 
     /** Versão nova: compara, avisa, baixa, confere e só então entrega ao Android. */

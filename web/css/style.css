@@ -194,6 +194,8 @@ dialog { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 #filtro .rosto { width: 40px; }
 #voz p { margin: 0; min-height: 1.35em; }
 #sala-gente .falando::after { content: "falando"; color: #2f6a1c; font-weight: 700; }
+#sala-gente.turma .falando { background: #3c78284d; }      /* na sala grande não cabe a palavra */
+#sala-gente.turma .falando::after { content: none; }
 #falar { position: fixed; top: calc(50dvh - var(--u) * 150); right: calc(var(--u) * 48 + env(safe-area-inset-right)); min-width: 48px; min-height: 48px; padding: 0 10px; opacity: .8; touch-action: none; }
 #falar.falando { background: #3c7828; color: #ffe6b0; opacity: 1; }
 #voz-lista > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 5px 14px; text-align: left; }

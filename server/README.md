@@ -40,6 +40,11 @@ Com duas pessoas que se encontraram pelo código, os aparelhos se ligam por WebR
 20 vezes por segundo. O servidor só apresenta um ao outro: não ouve nem guarda nada. Continua recebendo o placar e decidindo
 o resultado, e assume sozinho se a ligação cair. Quando entra outra pessoa, o microfone volta fechado.
 
+Na sala de 3 a 8 pessoas há uma ligação para cada par, só com a voz: o placar segue pelo servidor, e não há envio de músicas. Cada pessoa tem um
+número na sala (`n`, em `players`), que não muda quando alguém sai; o sinal (`rtc`) vai com `to`, o número de quem recebe, e chega com `from`.
+Quem entrou pela lista só se liga a quem também aceitou. Com oito, cada aparelho manda a própria voz sete vezes (uns 20 kbps cada, só enquanto fala);
+com TURN, tudo isso passa pela cota dele.
+
 - **Sem TURN**, os aparelhos falam direto, e cada pessoa pode ver o endereço IP da outra. A sala avisa numa linha. O servidor só
   indica o STUN, que ajuda os aparelhos a se acharem. Em algumas redes, como muitas de celular, isso não basta: o jogo
   avisa, segue pelo servidor e fica sem voz.

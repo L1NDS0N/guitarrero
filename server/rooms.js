@@ -28,7 +28,7 @@ export class Rooms {
 
   /** Sala nova: a de sempre, a do torneio e a do desafio só mudam o que passam aqui. */
   #fresh(o) {
-    const r = { code: o.code ?? newCode(this.all), id: randomBytes(6).toString('hex'), open: false, met: false, size: 2, arrows: 'cada', hands: 'cada', phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null, cheers: null, ...o };
+    const r = { code: o.code ?? newCode(this.all), id: randomBytes(6).toString('hex'), open: false, met: false, next: 0, size: 2, arrows: 'cada', hands: 'cada', phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null, cheers: null, ...o };
     this.all.set(r.code, r);
     return r;
   }
@@ -60,7 +60,9 @@ export class Rooms {
   }
   #fits(r, conn, v) { return r.size === 2 || v > 2 || conn.err('versao', 'Esta sala é para mais de duas pessoas. Atualize o jogo para entrar.'); }
   /** A ligação direta é de um para um, e mostra o endereço de internet: em sala maior não abre, e entre desconhecidos só com o sim dos dois. */
-  linked(r) { return r.size === 2 && (!r.met || r.players.every(p => p.near)); }
+  linked(r, p, q) { return !r.cup && (!r.met || p.near && q.near); }      // de duas em duas: na sala grande, quem aceitou se liga a quem aceitou
+  /** Há com quem se ligar? A credencial custa, e só sai para quem vai usá-la. */
+  mates(conn) { const { room: r, player: p } = conn; return r?.players.filter(q => q !== p && this.linked(r, p, q)).length ?? 0; }
 
   join(conn, name, code, key, pic, v = 1, part) {
     const r = this.all.get(String(code).toUpperCase()), old = key && r?.players.find(p => p.key === key);
@@ -90,7 +92,7 @@ export class Rooms {
     this.#update(r);
   }
   #seat(r, conn, name, pic, v, part, key = randomBytes(12).toString('hex')) {
-    const p = { name, pic, conta: conn?.me?.conta, id: conn?.me?.show ? conn.me.id : undefined, wear: conn?.wear, part: PARTS.includes(part) ? part : 'guitarra', v, near: false, way: null, key, conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0, view: false, seen: new Map() };
+    const p = { n: r.next++, name, pic, conta: conn?.me?.conta, id: conn?.me?.show ? conn.me.id : undefined, wear: conn?.wear, part: PARTS.includes(part) ? part : 'guitarra', v, near: false, way: null, key, conn, diff: 1, ready: false, loaded: false, state: null, result: null, casts: 0, lastCast: 0, gone: null, have: [], total: 0, view: false, seen: new Map() };
     r.players.push(p);
     if (conn) { conn.room = r; conn.player = p; }
     return p;
@@ -128,7 +130,7 @@ export class Rooms {
     if (r.same) for (const p of r.players) p.diff = r.players[0].diff;      // mesma dificuldade: vale a de quem manda na sala
     this.#show(r);
     r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same, open: r.open, met: r.met, size: r.size, arrows: r.arrows, hands: r.hands, sizes: this.#sizes(r), three: this.#three(r), ...(r.cup && { cup: true }),
-      players: r.players.map(q => ({ id: q.id, name: q.name, pic: q.pic, wear: q.wear, diff: q.diff, part: this.#part(r, q), ready: q.ready, near: q.near, way: q.way, online: !!q.conn, have: q.have, total: q.total })) }));
+      players: r.players.map(q => ({ n: q.n, id: q.id, name: q.name, pic: q.pic, wear: q.wear, diff: q.diff, part: this.#part(r, q), ready: q.ready, near: q.near, way: q.way, online: !!q.conn, have: q.have, total: q.total })) }));
   }
   /** A música da vez: do projeto, ou a ficha de uma do Estúdio. */
   #now(r, p) {
@@ -256,8 +258,11 @@ export class Rooms {
     if (got < 0 && now - (p.told ?? 0) > 500) { p.told = now; this.#tell(r, p); }
   }
 
-  /** Sinalização já conferida, só para a outra pessoa da sala. */
-  relay(conn, m) { if (this.linked(conn.room)) this.#other(conn.room, conn.player)?.conn?.send(m); }
+  /** Sinalização já conferida, só para uma pessoa da mesma sala: a outra, na de duas; nas maiores, a do número to, que recebe em from o de quem mandou. */
+  relay(conn, m, to) {
+    const { room: r, player: p } = conn, q = r.size === 2 ? this.#other(r, p) : r.players.find(x => x !== p && x.n === to);
+    if (q && this.linked(r, p, q)) q.conn?.send(r.size === 2 ? m : { ...m, from: p.n });
+  }
 
   handle(conn, m) {
     const { room: r, player: p } = conn;
@@ -353,7 +358,7 @@ export class Rooms {
     }
   }
 
-  #send(r, p) { p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode, arrows: r.arrows, hands: r.hands, part: this.#part(r, p), ...(r.cast.length > 2 && { you: r.cast.indexOf(p), players: r.cast.map(q => ({ name: q.name, pic: q.pic })) }) }); }
+  #send(r, p) { p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode, arrows: r.arrows, hands: r.hands, part: this.#part(r, p), ...(r.cast.length > 2 && { you: r.cast.indexOf(p), players: r.cast.map(q => ({ n: q.n, name: q.name, pic: q.pic })) }) }); }
   #load(r) {
     r.phase = 'carregando';
     r.left = [];

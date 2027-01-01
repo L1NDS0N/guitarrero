@@ -55,6 +55,8 @@ final class Online {
             return o;
         } catch (JSONException e) { throw new IllegalArgumentException(e); }
     }
+    /** A mesma mensagem, com mais um campo. */
+    static JSONObject with(JSONObject m, String k, Object v) { try { return m.put(k, v); } catch (JSONException e) { throw new IllegalArgumentException(e); } }
     void send(JSONObject m) { if (open) out.add(m.toString()); }
     /** Conecta se for preciso; a mensagem espera o servidor acordar. */
     synchronized void ask(JSONObject m) { out.add(m.toString()); connect(); }

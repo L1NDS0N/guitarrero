@@ -251,6 +251,35 @@ test('mensagem inválida ou em excesso derruba a conexão', async () => {
   assert.strictEqual((await new Promise(ok => b.ws.once('close', ok))), 4008);
 });
 
+test('ligação direta em sala grande: de duas em duas, pelo número de cada pessoa, e na sala pública só entre quem aceitou', async () => {
+  const people = [], enter = async m => { const p = await client(); people.push(p); p.say({ name: `Pessoa ${people.length}`, v: 3, ...m }); p.room = await p.get('room'); return p; };
+  const a = await enter({ t: 'create' });
+  a.say({ t: 'set', size: 8 }); await a.get('room');
+  const b = await enter({ t: 'join', room: a.room.room }), c = await enter({ t: 'join', room: a.room.room });
+  const list = c.room.players.map(p => p.n);
+  assert.strictEqual(new Set(list).size, 3);
+  c.say({ t: 'ice' }); assert.deepStrictEqual((await c.get('ice')).turn, false);
+  c.say({ t: 'rtc', k: 'oi', id: 'c1', on: true, to: list[0] });
+  assert.deepStrictEqual(await a.get('rtc'), { t: 'rtc', k: 'oi', id: 'c1', on: true, from: list[2] });
+  c.say({ t: 'rtc', k: 'oi', id: 'c1', on: true }); c.say({ t: 'rtc', k: 'oi', id: 'c1', on: true, to: list[2] }); c.say({ t: 'rtc', k: 'oi', id: 'c1', on: true, to: 99 });      // sem número, para si ou para ninguém
+  a.say({ t: 'leave' }); await b.get('left');
+  const now = await c.get('room', m => m.players.length === 2); assert.deepStrictEqual(now.players.map(p => p.n), list.slice(1), 'o número não muda quando alguém sai');
+  for (let i = 0; i < 90; i++) c.say({ t: 'rtc', k: 'oi', id: 'c1', on: true, to: list[1] });      // a cota da sinalização não derruba a partida
+  c.say({ t: 'ping', c: 1 }); await c.get('pong');
+  assert(b.box.filter(m => m.t === 'rtc').length <= 60);
+  const d = await enter({ t: 'create', open: true });
+  d.say({ t: 'set', size: 4 }); await d.get('room');
+  const id = await (async () => { b.say({ t: 'rooms' }); return (await b.get('rooms')).list.find(r => r.name === d.room.players[0].name).id; })();
+  const e = await enter({ t: 'join', id }), f = await enter({ t: 'join', id }), ns = f.room.players.map(p => p.n);
+  e.say({ t: 'near', on: true }); await e.get('room', m => m.players[1].near);
+  e.say({ t: 'rtc', k: 'oi', id: 'e1', on: true, to: ns[0] }); e.say({ t: 'ice' });
+  f.say({ t: 'near', on: true }); await e.get('room', m => m.players[2]?.near);
+  e.say({ t: 'rtc', k: 'oi', id: 'e2', on: true, to: ns[2] });
+  assert.strictEqual((await f.get('rtc')).id, 'e2');
+  assert(!d.box.some(m => m.t === 'rtc') && !e.box.some(m => m.t === 'ice'), 'quem não aceitou não recebe nada');
+  for (const p of people) p.ws.close();
+});
+
 test('ligação direta: sinal passa limpo, só para a outra pessoa, com teto de tamanho e de taxa', async () => {
   const { a, b } = await playing('duelo'), c = await client(), sdp = 'v=0\r\n' + 'a'.repeat(9000);
   a.say({ t: 'rtc', k: 'offer', id: 'x1', sdp, extra: 1 });
@@ -582,7 +611,7 @@ async function crowd(n, mode) {
 }
 const bye = l => { for (const c of l) c.ws.close(); };
 
-test('sala grande: tamanho, vaga na lista, versão antiga de fora e sem ligação direta', async () => {
+test('sala grande: tamanho, vaga na lista, versão antiga de fora e sinal só com o número de quem recebe', async () => {
   const [a, b, c, d, old] = await Promise.all(Array.from({ length: 5 }, client));
   a.say({ t: 'create', name: 'Dona', open: true, v: 3 });
   const { room, sizes, size } = await a.get('room');
@@ -598,7 +627,7 @@ test('sala grande: tamanho, vaga na lista, versão antiga de fora e sem ligaçã
   d.say({ t: 'join', name: 'Rui', room, v: 3 }); assert.strictEqual((await d.get('err')).code, 'cheia');
   a.say({ t: 'set', size: 2 }); b.say({ t: 'set', size: 8 }); a.say({ t: 'set', size: 4 });
   assert.strictEqual((await c.get('room', m => m.size !== 3)).size, 4);
-  assert(![a, b, c].some(x => x.box.some(m => m.t === 'rtc' || m.t === 'ice')), 'ligação direta em sala grande');
+  assert(![a, b, c].some(x => x.box.some(m => m.t === 'rtc')), 'sinal sem destino em sala grande');
   a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true }); await a.get('room', m => m.players[1]?.ready);
   assert(!a.box.some(m => m.t === 'load'), 'começou sem todos prontos');
   c.say({ t: 'ready', on: true }); assert.strictEqual((await c.get('load')).players.length, 3);       // três prontos numa sala de quatro: pode começar

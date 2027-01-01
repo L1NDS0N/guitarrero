@@ -1054,7 +1054,7 @@ const onNet = {
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
     snd.stop();
     const mine = block.source(m.song), song = mine?.song ?? turned(cat.songs.find(s => s.id === m.song), m.part), other = room.players[1 - room.you], me = match = { ...m, song, off: mine?.off ?? 0, diffs: room.players.map(p => p.diff), seat: room.you };
-    mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
+    mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ n: p.n, name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
       : { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, wear: other.wear, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
     byHand = false;
@@ -1115,7 +1115,13 @@ const onNet = {
 
 /** O rosto de alguém da sala, com os adornos de quem os tem. */
 const look = (p, size) => (p.wear ? vida.face(size, p.pic, p.wear) : perfil.wear(node('span', ''), p.pic));
-function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('falando', on); }
+function drawTalk(on) { if (!(room?.size > 2)) $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('falando', on); }
+/** Na sala grande, quem fala: na lista da sala e na placa da partida. */
+function drawWho(n) {
+  const on = !!voice.who.get(n)?.on, i = room?.size > 2 ? room.players.findIndex(p => p.n === n) : -1, q = mate?.crowd?.find(q => q.n === n);
+  if (i >= 0) $('#sala-gente').children[i]?.classList.toggle('falando', on);
+  if (q) { q.talking = on; q.mask = voice.maskOf(n); }
+}
 function drawRoom() {
   const host = room.you === 0, me = room.players[room.you], house = cat.songs.find(s => !s.own && s.id === room.song), parts = me.part && house ? studio.mapsOf(house) : [], two = parts.length > 1;      // servidor antigo não manda part
   $('#sala-codigo').textContent = room.room;
@@ -1124,7 +1130,7 @@ function drawRoom() {
   $('#sala-tela').hidden = many;
   $('#sala-gente').replaceChildren(...[...room.players, ...lack > 0 ? [null] : []].map((_, i) => {
     const p = room.players[i];
-    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${two ? `${PARTS[p.part]}, ` : ''}${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${howOf(p)}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
+    const li = node('li', '', [p?.ready && 'pronto', many && p && voice.who.get(p.n)?.on && 'falando'].filter(Boolean).join(' ')), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${two ? `${PARTS[p.part]}, ` : ''}${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${howOf(p)}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(look(p, many ? 32 : 40));
     li.append(say);
     if (p?.id && i !== room.you && gente?.data.id) { const b = node('button', 'Perfil'); b.type = 'button'; b.setAttribute('aria-label', `Perfil de ${p.name}`); b.onclick = () => gente.see(p.id); li.append(b); }
@@ -1261,7 +1267,7 @@ function setupNet(url) {
   block.crew = (t, m) => t === 'meme' ? room?.players.length === 2 && memes.hear(m, perfil.shown(room.players, 1 - room.you)) : records.news(t, m, block.share);
   memes = new MemeBox({ opt, store, server: url, send: m => net.send(m), near: m => ['direta', 'retransmitida'].includes(voice.talk?.link) && block.share.meme(m), screen: () => screen, inside: () => !!room && !room.cup, told: () => panel.draw() });
   drawOptions();
-  voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
+  voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); }, who: drawWho });
   cups = new Torneio({ net, opt, cat, store, vida, show, warn, done: attemptDone, wake: () => snd.wake(), menu: () => toMenu('menu') });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   $('#sala-plateia').after(view.button());

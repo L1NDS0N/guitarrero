@@ -1289,6 +1289,7 @@ final class Game implements Rules.Events {
                 for (Board.Mate q : board.mate.crowd != null ? board.mate.crowd : new Board.Mate[] {board.mate}) {
                     q.score = (board.mate.crowd != null ? q.ghost : ghost).look(at);
                     q.rock = (int) Math.round(q.needle = Sync.glide(q.needle, q.want, dt));
+                    if (q.n >= 0) { int voice = talk.filterOf(q.n); q.talking = talk.speaks(q.n); q.mask = voice == 0 ? "" : Talk.FILTERS[voice][0]; }
                 }
                 board.mate.talking = talk.hear;
                 board.mate.voice = talk.other == 0 ? "" : Talk.FILTERS[talk.other][1]; board.mate.mask = Talk.FILTERS[talk.other][0];
@@ -2228,6 +2229,17 @@ final class Game implements Rules.Events {
         notice = "Entrando...";
         net.enter(id == null ? Online.msg("create", "v", 3, "open", true, "name", name, "pic", pic, "wear", person.worn(), "part", "auto") : Online.msg("join", "v", 3, "id", id, "name", name, "pic", pic, "wear", person.worn(), "part", "auto"), name);
     }
+    /** Na sala grande, a voz com cada pessoa: quem veio da lista só se liga a quem também aceitou. Servidor antigo não manda o número (n), e aí não há voz. */
+    private JSONArray crew() {
+        JSONArray p = room.optJSONArray("players"), l = new JSONArray();
+        JSONObject me = p.optJSONObject(room.optInt("you"));
+        boolean met = room.optBoolean("met");
+        for (int i = 0; i < p.length(); i++) {
+            JSONObject q = p.optJSONObject(i);
+            if (q != me && me.has("n") && q.has("n") && (!met || me.optBoolean("near") && q.optBoolean("near"))) l.put(Talk.mate(me.optInt("n") < q.optInt("n") ? 0 : 1, q.optInt("n")));
+        }
+        return l;
+    }
     /** Quem se achou pela lista pode não se conhecer: a ligação direta espera o sim dos dois. */
     private boolean linked() {
         if (many()) return false;                           // a ligação direta é de um para um
@@ -2361,7 +2373,7 @@ final class Game implements Rules.Events {
                 room = m;
                 if (gone) { gone = false; block.clear(); }
                 JSONArray p = m.getJSONArray("players");
-                talk.room(p.length() > 1 && linked() ? m.getInt("you") : -1);
+                if (many()) talk.room(crew()); else talk.room(p.length() > 1 && linked() ? m.getInt("you") : -1);
                 block.update(m);
                 records.room(m, lan);
                 boolean lobby = m.getString("phase").equals("sala");
@@ -2391,7 +2403,7 @@ final class Game implements Rules.Events {
                     board.mate.crowd = new Board.Mate[q.length()];
                     for (int i = 0; i < q.length(); i++) {
                         Board.Mate o = board.mate.crowd[i] = new Board.Mate();
-                        o.name = Names.shown(q, i); o.pic = q.getJSONObject(i).optString("pic");
+                        o.name = Names.shown(q, i); o.pic = q.getJSONObject(i).optString("pic"); o.n = q.getJSONObject(i).optInt("n", -1);
                     }
                 } else {
                     board.mate.name = Names.shown(p, 1 - room.getInt("you"));
@@ -2810,13 +2822,15 @@ final class Game implements Rules.Events {
             if (!memes.line().isEmpty()) note(memes.line(), y + 256, 14, w, 0xff7a1f12);
             else if (notice.isEmpty() && !open.isEmpty()) note("Vem do aparelho da outra pessoa e fica guardada em Minhas Músicas.", y + 256, 13.5f, w, 0xff7a1f12);
             else note(!block.notice.isEmpty() && notice.isEmpty() ? block.notice : notice.isEmpty() ? aiming ? hand.text : many ? block.line() : hands.equals("mao") ? handed() ? "Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho." : "No celular, gestos na câmera. Quem tem controle joga com ele." : arrows.equals("com") ? "Com setas: arraste na tela ou aponte o manche. Teclado e MIDI tocam sem." : arrows.equals("sem") ? "Sem setas: ninguém arrasta." : dare ? "Sem feitiço: ganha quem fizer mais pontos." : room.getString("mode").equals("dupla") ? crowd ? "O ponteiro ROCHEDA é de todos: a turma segura as pontas de quem errar." : "O ponteiro ROCHEDA é dos dois: um segura as pontas do outro." : crowd ? "Frase de estrela dá feitiço, e ele pega quem está na frente. Toque nele para soltar." : "Acerte as frases de estrela, ganhe feitiços e toque neles para soltar." : notice, y + 256, 13.5f, w, 0xff7a1f12);
-            if (crowd) a.text("Sala grande: sem voz e sem envio de músicas.", vw / 2, y + 271 + low / 2, 11.5f, 0xcc2a1510, 0, false, false);
-            boolean voice = !crowd && talk.ok && (!lan || talk.served || !talk.rooms);       // aplicativo antigo abrindo a sala da Wi-Fi: sem voz
+            boolean voice = (!crowd || me.has("n")) && talk.ok && (!lan || talk.served || !talk.rooms);       // aplicativo antigo abrindo a sala da Wi-Fi: sem voz
+            if (crowd && !voice) a.text("Sala grande: sem voz e sem envio de músicas.", vw / 2, y + 271 + low / 2, 11.5f, 0xcc2a1510, 0, false, false);
             button("Sair", x, y + 284 + low, voice ? 90 : 120, 42, false, false, this::leaveRoom);
             float px = !voice ? 130 : memes.able() ? 190 : 256, mw = memes.able() ? 78 : 0;
             memes.button(x + w - 72, y + 284 + low, 72, 42);
-            if (voice) button("Voz", x + 98, y + 284 + low, memes.able() ? 84 : 150, 42, false, false, () -> { if (!linked() && talk.rooms) net.send(Online.msg("near", "on", true)); screen = Screen.VOICE; masks = false; focus = -1; });
-            String say = !link ? me.optBoolean("near") ? "Você aceitou a voz. Falta a outra pessoa tocar em Voz." : "Toque em Voz para ligar a conversa e o envio de músicas: a outra pessoa pode ver o endereço da sua internet." : (talk.other == 0 ? "" : "Do outro lado: voz de " + Talk.FILTERS[talk.other][1] + ". ") + (talk.shown && talk.rooms && !lan || !open.isEmpty() && !block.sees().isEmpty() ? "Ligação direta: a outra pessoa pode ver o endereço da sua internet." : "");
+            if (voice) button("Voz", x + 98, y + 284 + low, memes.able() ? 84 : 150, 42, false, false, () -> { if ((crowd ? room.optBoolean("met") && !me.optBoolean("near") : !linked()) && talk.rooms) net.send(Online.msg("near", "on", true)); screen = Screen.VOICE; masks = false; focus = -1; });
+            String say = crowd ? !room.optBoolean("met") || crew().length() > 0 ? "Voz para todos; envio de músicas, só em sala de duas pessoas." + (talk.shown && !talk.relay && !lan ? " Os outros podem ver o endereço da sua internet." : "")
+                : me.optBoolean("near") ? "Você aceitou a voz. Ela liga com quem também tocar em Voz." : "Toque em Voz para conversar: os outros podem ver o endereço da sua internet."
+                : !link ? me.optBoolean("near") ? "Você aceitou a voz. Falta a outra pessoa tocar em Voz." : "Toque em Voz para ligar a conversa e o envio de músicas: a outra pessoa pode ver o endereço da sua internet." : (talk.other == 0 ? "" : "Do outro lado: voz de " + Talk.FILTERS[talk.other][1] + ". ") + (talk.shown && talk.rooms && !lan || !open.isEmpty() && !block.sees().isEmpty() ? "Ligação direta: a outra pessoa pode ver o endereço da sua internet." : "");
             if (voice) note(say, y + 271 + low / 2, 11.5f, w, 0xcc2a1510);
             boolean ok = me.getBoolean("ready"), own = false;
             for (Studio.Item s : studio.list()) own |= !s.empty();
@@ -2847,7 +2861,8 @@ final class Game implements Rules.Events {
         for (int i = 0; i < size; i++) {
             float bx = x + i % 4 * (bw + 4), by = y + i / 4 * 24;
             JSONObject q = p.optJSONObject(i);
-            a.rect(bx, by, bw, 22, q == null ? 0x142a1510 : q.optBoolean("ready") ? 0x553c7828 : 0x222a1510);
+            boolean speaks = q != null && i != you && q.has("n") && talk.speaks(q.optInt("n"));
+            a.rect(bx, by, bw, 22, q == null ? 0x142a1510 : speaks ? 0xaa3c7828 : q.optBoolean("ready") ? 0x553c7828 : 0x222a1510);
             if (q == null) { a.text("livre", bx + bw / 2, by + 11, 12, 0x992a1510, 0, false, false); continue; }
             if (i == you && kinds != null) {                // a minha plaquinha troca o instrumento
                 final String plays = q.optString("part", Studio.PARTS[0]);
@@ -2992,9 +3007,9 @@ final class Game implements Rules.Events {
         a.rect(x + bar, y + 121, bw, 12, 0x332a1510); a.rect(x + bar, y + 121, bw * talk.volume / 100f, 12, Art.RED);
         step(x, y + 111, w, d -> talk.volume = Math.max(0, Math.min(100, talk.volume + d * 10)));
         float rx = up ? x : x + h + 8, more = up ? 44 : 0;
-        flip("Voz nas salas", "Ligar-se à outra pessoa", talk.rooms, x, y + 147, h, () -> { talk.rooms = !talk.rooms; talk.apply(); });
-        flip("Silenciar a outra", "Só para você", talk.mute, rx, y + 147 + more, h, () -> { talk.mute = !talk.mute; talk.apply(); });
-        flip("Baixar a música", "Enquanto a outra fala", talk.lower, x, y + 191 + more, h, () -> { talk.lower = !talk.lower; talk.apply(); });
+        flip("Voz nas salas", many() ? "Ligar-se aos outros" : "Ligar-se à outra pessoa", talk.rooms, x, y + 147, h, () -> { talk.rooms = !talk.rooms; talk.apply(); });
+        flip(many() ? "Silenciar os outros" : "Silenciar a outra", "Só para você", talk.mute, rx, y + 147 + more, h, () -> { talk.mute = !talk.mute; talk.apply(); });
+        flip("Baixar a música", "Enquanto alguém fala", talk.lower, x, y + 191 + more, h, () -> { talk.lower = !talk.lower; talk.apply(); });
         flip("Limpar o som", "Tira ruído e eco", talk.clean, rx, y + 191 + more * 2, h, () -> { talk.clean = !talk.clean; talk.apply(); });
         float by = y + 235 + more * 2;
         button(null, x, by, w, 46, false, false, () -> { masks = true; focus = -1; });

@@ -21,7 +21,7 @@ import * as snd from './sound.js';
 import { Watch } from './gesto.js';
 import { places } from './tags.js';
 import { Net } from './net.js';
-import { Ghost, pack, unpack } from './sync.js';
+import { Ghost, Chase, glide, pack, unpack } from './sync.js';
 import { Voice } from './voice.js';
 import { FILTERS } from './filters.js';
 import { Block } from './block.js';
@@ -934,8 +934,13 @@ function netFrame(t, quit) {
   }
   if (t - sentAt >= (direct ? 200 : 100)) { sentAt = t; net.send({ t: 'state', n: ++sentN, at: now, score: play.score, combo: play.combo, mult: play.mult, rock: Math.round(play.rock), swing: play.swing }); }
   stands.step(t, play);
-  if (!mate.crowd) mate.score = ghost.look(now);
+  const dt = Math.min(200, t - (match.seen ?? t)); match.seen = t;
+  for (const q of mate.crowd ?? [mate]) {
+    if (!mate.crowd) q.score = ghost.look(now); else if (q.ghost) q.score = q.ghost.look(now);
+    if (q.want !== undefined) q.rock = glide(q.rock, q.want, dt);
+  }
   match.slip = here - (net.now(true) - match.at);           // quanto a música daqui fugiu da hora combinada
+  snd.pace((match.pace ??= new Chase()).step(t, match.slip));
   voice.pad(input.prevPad >> 10 & 1);                     // L3 do controle
   if (!quit) return;
   if (t - quitAt < 2500) return leaveRoom();
@@ -958,7 +963,7 @@ function mateState(m) {
   if (!mate || !m) return;
   if (m.n === undefined) m = { ...m, n: ghost.n + 1, at: Math.round(snd.position()) - (match?.off ?? 0) };        // servidor antigo ou sala da mesma Wi-Fi
   if (!ghost.push(m)) return;
-  Object.assign(mate, { mult: m.mult, combo: m.combo, rock: m.rock });
+  Object.assign(mate, { mult: m.mult, combo: m.combo, want: m.rock });
   duo?.heard(m, performance.now());
 }
 function leaveRoom() {
@@ -1071,7 +1076,11 @@ const onNet = {
   team: m => { if (match && play) play.rock = m.rock; },
   crowd: m => {
     if (!mate?.crowd || m.list.length !== mate.crowd.length) return;
-    m.list.forEach(([score, mult, rock, how], i) => Object.assign(mate.crowd[i], { score, mult, rock, how }));
+    const at = Math.round(snd.position()) - (match?.off ?? 0);
+    m.list.forEach(([score, mult, rock, how], i) => {
+      const q = mate.crowd[i], g = q.ghost ??= new Ghost();
+      g.push({ n: g.n + 1, at, score, combo: +!how, mult, rock }); Object.assign(q, { mult, want: rock, how });      // quem parou de tocar não anda sozinho
+    });
     if (play && m.team !== undefined) play.rock = m.team;
   },
   aimed: m => { if (match && screen === 'jogo') say(`O feitiço pegou ${m.name}`, performance.now()); },

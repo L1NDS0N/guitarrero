@@ -2200,10 +2200,14 @@ const cases = {
     await a.waitForFunction(() => /1 de 1: Coco/.test(document.querySelector('#sala-bloco').textContent));
     await a.click('#sala-pronto'); await b.click('#sala-pronto');
     await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.now() > 6000, null, { timeout: 30000 })));
+    // a música que foge volta sozinha à hora combinada (#265): aqui, 60 ms de uma vez
+    const near = () => b.waitForFunction(() => Math.abs(guitarrero.match.slip) <= 12, null, { timeout: 20000 });
+    await near(); await b.evaluate(() => { guitarrero.match.at += 60; }); await b.waitForTimeout(100); assert(await b.evaluate(() => guitarrero.match.slip) > 30, 'a música fugiu'); await near();
+    await b.evaluate(() => { guitarrero.match.at -= 60; }); await b.waitForTimeout(100); await near(); await a.waitForFunction(() => Math.abs(guitarrero.match.slip) <= 12, null, { timeout: 20000 });
     const s = await Promise.all([a, b].map(p => p.evaluate(() => ({ off: guitarrero.match.off, slip: guitarrero.match.slip, t: performance.timeOrigin + performance.now() - guitarrero.now(), hits: guitarrero.play.hits, misses: guitarrero.play.misses, first: guitarrero.play.notes[0].t }))));
     assert(s[0].off < -400 && s[1].off === 0 && s.every(m => m.hits > 0 && !m.misses && Math.abs(m.slip) < 60), JSON.stringify(s));
     const together = s[0].t + s[0].off - s[1].t;            // o mesmo trecho da música, na mesma hora
-    assert(Math.abs(together) < 80, `${together} ms`);
+    assert(Math.abs(together) < 40, `${together} ms`);
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [a, `sugestão aceita, só as notas enviadas, gravações com começos a ${-s[0].off} ms tocam a ${Math.round(Math.abs(together))} ms uma da outra`];
   },

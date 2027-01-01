@@ -87,7 +87,7 @@ if (spins < 8) throw new Error(`só ${spins} luas no toque`);
 console.log(JSON.stringify(out));
 JS
 node --input-type=module - >"$T/sincronismo.json" <<'JS'
-import { SyncClock, Ghost, unpack } from './web/js/sync.js';
+import { SyncClock, Ghost, Chase, glide, unpack } from './web/js/sync.js';
 import { FILTERS } from './web/js/filters.js';
 let seed = 5;
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, c = new SyncClock(), g = new Ghost(), clock = [], ghost = [];
@@ -103,7 +103,14 @@ for (let i = 0, t = -500, score = 0; i < 2000; i++, t += 16) {
   if (m) g.push(unpack(m.join()));
   ghost.push([t, m, g.look(t)]);
 }
-console.log(JSON.stringify({ filters: FILTERS.map(f => [f.id, f.name, f.about]), clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
+const p = new Chase(), pace = [], needle = [];
+for (let i = 0, t = 0, slip = 70, v = 500; i < 4000; i++) {
+  const dt = 12 + rnd() * 10, seen = slip + rnd() * 6 - 3 + (rnd() < 0.02 ? 90 : 0), want = Math.floor(rnd() * 1000);
+  if (i === 1500) slip = -240; if (i === 3000) slip = 10;
+  const speed = p.step(t += dt, seen); pace.push([t, seen, speed]); slip += (speed - 1) * dt;
+  needle.push([v, want, dt, v = glide(v, want, dt)]);
+}
+console.log(JSON.stringify({ pace, needle, filters: FILTERS.map(f => [f.id, f.name, f.about]), clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
 JS
 node --input-type=module - >"$T/letras.json" <<'JS'
 import { cut, parseLrc } from './web/js/lyrics.js';

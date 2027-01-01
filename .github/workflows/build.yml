@@ -206,7 +206,7 @@ jobs:
     needs: prova
     if: needs.prova.outputs.run == ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35                                     # numa máquina lenta a rodada inteira já passou de 24
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && python3 -m pip install -q --break-system-packages pillow

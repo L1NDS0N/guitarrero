@@ -59,6 +59,7 @@ public final class Check {
         public void start(int ms) { start(ms, 1); }
         float rate = 1; boolean slows = true; public void start(int ms, float r) { pos = ms; rate = r; on = true; }
         public boolean slows() { return slows; }
+        boolean yields; public void pace(float r) { if (yields) rate = r; }      // só onde o jogo anda no relógio de verdade, como o da sala
         public void stop() { on = false; }
         public boolean playing() { return on; }
         public double position() { return pos; }
@@ -1288,6 +1289,9 @@ public final class Check {
             if (!q.isNull(1)) g.push(Sync.unpack(q.getJSONArray(1).join(",")));
             must(g.look(q.getDouble(0)) == q.getLong(2), "placar diferente da web em " + q);
         }
+        Sync.Chase w = new Sync.Chase();
+        for (Object x : o.getJSONArray("pace")) { JSONArray q = (JSONArray) x; must(Math.abs(w.step(q.getDouble(0), q.getDouble(1)) - q.getDouble(2)) < 1e-12, "velocidade diferente da web em " + q); }
+        for (Object x : o.getJSONArray("needle")) { JSONArray q = (JSONArray) x; must(Math.abs(Sync.glide(q.getDouble(0), q.getDouble(1), q.getDouble(2)) - q.getDouble(3)) < 1e-9, "ponteiro diferente da web em " + q); }
         for (Object x : o.getJSONArray("bad")) must(Sync.unpack(((JSONArray) x).getString(0)) == null && ((JSONArray) x).isNull(1), "placar inválido aceito: " + x);
 
         server = "http://127.0.0.1:9";                       // ninguém atende: as mensagens entram à mão
@@ -1354,7 +1358,8 @@ public final class Check {
         Phone p = new Phone(800, new HashMap<>(), null, true);
         p.step(16);
         p.web = play;                                       // numa das salas, com o botão de falar à vista
-        p.g.auto = play;
+        p.g.auto = p.snd.yields = play;
+        boolean late = false;
         p.shot("menu-online");
         plank(p, play ? 1 : 2); must(p.g.screen == Game.Screen.ONLINE, "abrir a tela on-line, ficou em " + p.g.screen);
         p.typed = "Chico"; nick(p);
@@ -1372,7 +1377,9 @@ public final class Check {
             long now = System.nanoTime();
             p.step((int) ((now - last) / 1000000));
             last += (now - last) / 1000000 * 1000000;
+            if (play && !late && p.g.screen == Game.Screen.PLAY && p.snd.pos > 3000) { late = true; p.snd.pos -= 80; }      // o som engasgou: a música volta sozinha à hora combinada (#265)
             if (!shot && p.snd.pos > (play ? 15000 : 6500)) {
+                if (play) must(late && Math.abs(p.g.slip) < 15, "a música não voltou à hora combinada: " + p.g.slip);
                 if (play) { p.tap(p.g.board.talkX(), p.g.board.maskY()); p.tap(p.g.board.talkX(), p.g.board.maskY()); must("saci".equals(p.prefs.get("vfx")), "trocar o filtro tocando: " + p.prefs.get("vfx")); }
                 p.shot(play ? "dupla" : "duelo"); shot = true; }
         }

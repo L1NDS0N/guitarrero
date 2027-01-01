@@ -32,6 +32,8 @@ export class Pedaleira {
 
   setup(box) { this.#box = box; box.addEventListener('close', () => this.#hush()); }
   open() { this.#pick = 0; this.#amp = this.#seen(); this.#tab = 'pedais'; this.#solo = null; this.#draw(); this.#box.showModal(); }
+  /** Os pedais montados, para a página da pessoa. */
+  sample() { const l = this.list.map(o => this.#T.pedais.find(p => p.id === o[0])); return (l.length ? l : this.#T.pedais.slice(0, 1)).map(p => this.#face(p)); }
   #save(list) { if (this.#part === 'guitarra') this.#opt.rig = list; else this.#opt.rigs = { ...this.#opt.rigs, [this.#part]: list }; this.#home.store(); this.use(this.#part); }
   #seen() { return Math.max(0, this.#T.amps.findIndex(a => a.id === this.#amps().on)); }
   #keep(mine) { this.#opt.amps = { ...this.#opt.amps, [this.#part]: mine }; this.#home.store(); this.use(this.#part); this.#play(); }

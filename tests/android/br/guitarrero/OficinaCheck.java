@@ -118,8 +118,7 @@ final class OficinaCheck {
                 p.g.person.award("cheias");
                 must(s.finish(new Prize.News(), 20900, 5, 5, 120).isEmpty() && prefs.get("oficina").contains("\"n\":10"), "a mesma sequência, no mesmo dia, não rende de novo");
                 s.join(java.util.Arrays.asList("s.boi", "s.morcego", "e.vitral", "nada"));
-                if (up) { p.g.go(Game.Screen.OPTIONS); p.step(16); } else Check.openOptions(p);
-                Check.option(p, "skins"); p.step(16);
+                Check.custom(p, "Meus botões");
                 must(p.g.screen == Game.Screen.BUTTONS, "abrir: " + p.g.screen);
                 PedalCheck.press(p, "Estilo na fileira toda"); piece(p, "Neon"); PedalCheck.press(p, "Estilo na fileira toda");
                 tab(p, "Selos"); piece(p, "Boi"); tab(p, "Estilos");
@@ -131,7 +130,7 @@ final class OficinaCheck {
                 settle(p); p.shot("botoes-" + (int) v[0]);
                 tab(p, "Sorteios"); p.shot("botoes-sorteios-" + (int) v[0]); tab(p, "Selos"); settle(p); p.shot("botoes-selos-" + (int) v[0]);
                 PedalCheck.press(p, "Botão do jogo"); must(!p.g.a.skins.containsKey("GEM0") && p.g.a.skins.size() == 25, "volta o botão do jogo");
-                PedalCheck.press(p, "Fechar"); must(p.g.screen == Game.Screen.OPTIONS, "voltar");
+                PedalCheck.press(p, "Fechar"); must(p.g.screen == Game.Screen.LIFE && p.g.person.tab == LifeScreen.CUSTOM, "voltar");
                 // sem internet: fica o botão do jogo, e a próxima vez tenta de novo
                 Check.Phone.cut = true;
                 Check.Phone q = new Check.Phone(v[0], prefs, null, true);
@@ -153,8 +152,7 @@ final class OficinaCheck {
                 int before = Check.Phone.fetched;
                 Check.Phone p = new Check.Phone(v[0], prefs, null, true);
                 final Oficina o = p.g.skins.mine;
-                if (up) { p.g.go(Game.Screen.OPTIONS); p.step(16); } else Check.openOptions(p);
-                Check.option(p, "pedals"); p.step(16);
+                Check.custom(p, "Pedaleira");
                 must(Check.Phone.fetched == before, "quem não enfeita não baixa nada");
                 p.g.skins.join(java.util.Arrays.asList("a.lacrau", "a.zebu", "a.aranha", "e.vhs", "s.tatu")); o.many.set(o.tem.indexOf("a.zebu"), 2);
                 p.shot("adesivos-pedaleira-antes-" + (int) v[0]);

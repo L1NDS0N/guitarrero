@@ -97,8 +97,7 @@ final class PedalCheck {
                 p.step(16);
                 must(rows(r.list()).equals("roda:1") && p.snd.chains.size() == 1, "de início, a roda");
                 p.g.person.prize.got.addAll(java.util.Arrays.asList("estreia", "trinta", "hora", "cinco-musicas", "cinco"));
-                if (up) { p.g.go(Game.Screen.OPTIONS); p.step(16); } else Check.openOptions(p);
-                Check.option(p, "pedals"); p.step(16);
+                Check.custom(p, "Pedaleira");
                 must(p.g.screen == Game.Screen.PEDALS, "abrir: " + p.g.screen);
                 press(p, "Combinações"); press(p, "Ouvir", 3); must(p.snd.demo.size() == 3 && rows(r.list()).equals("roda:1"), "ouvir uma combinação que falta"); press(p, "Parar");
                 p.shot("pedaleira-vagas-" + (int) v[0]);
@@ -133,7 +132,7 @@ final class PedalCheck {
                 press(p, "Pôr"); must(rows(r.list()).equals("brasa:1 grota:1 fole:1") && !prefs.get("rig").contains("fole") && prefs.get("rig/teclado").contains("fole"), "a do teclado: " + prefs);
                 p.shot("pedaleira-teclado-" + (int) v[0]);
                 r.use("baixo"); must(p.snd.chains.size() == 2, "a do baixo é a da guitarra"); r.use("bateria"); must(p.snd.chains.isEmpty(), "bateria sem pedal"); r.use("teclado"); must(p.snd.chains.size() == 3, "a do teclado, na partida");
-                press(p, "Fechar"); must(p.g.screen == Game.Screen.OPTIONS && p.snd.demo == null, "sair cala a prévia");
+                press(p, "Fechar"); must(p.g.screen == Game.Screen.LIFE && p.g.person.tab == LifeScreen.CUSTOM && p.snd.demo == null, "sair cala a prévia");
             } finally { Check.high = 360; }
         }
         System.out.println("  ok   pedaleira: a tela, deitada e em pé");

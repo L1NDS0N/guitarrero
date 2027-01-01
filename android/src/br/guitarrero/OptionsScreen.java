@@ -12,9 +12,9 @@ final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
         {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins", "sample", "rever"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
-        {"Som", "theme", "cry", "clicks", "buzz", "hum", "wide", "pedals"},
+        {"Som", "theme", "cry", "clicks", "buzz", "hum", "wide"},
         {"Salas e voz", "rival", "vroom", "tuner", "take", "memes", "memeOut"},
-        {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "eye", "skins"},
+        {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "eye"},
         {"Aparelho", "graficos", "place", "cam", "silent", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"arrow", "Notas com seta", "Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades."},
@@ -24,8 +24,6 @@ final class OptionsScreen {
         {"clicks", "Sons do menu", "Um toque de corda ao passar, abrir, voltar e trocar um ajuste. Na partida, nenhum."},
         {"cam", "Câmera do quintal", "Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
-        {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
-        {"skins", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."},
         {"botoes", "Botões na tela", "Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
@@ -39,13 +37,15 @@ final class OptionsScreen {
         {"rom", "Baixar para PS1 e Android", "O jogo para o seu celular, e o disco para o PlayStation 1 ou o emulador."},
         {"about", "Sobre e atualização", "A versão que você tem, se há uma nova, e de quem é o jogo."},
         {"space", "Espaço e limpeza", "Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais."}};
-    private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.";
+    private static final String NOW = "Vale na hora, até no meio da música, pela pausa.", LATER = "Vale a partir da próxima partida.", SHUT = "Só fora da música. Saia da partida para abrir.";
+    /** O que abre outra tela e não cabe no meio de uma partida: na pausa aparece apagado, com o porquê. A lista é a mesma em todo lugar (#274). */
+    private static final List<String> OUTSIDE = Arrays.asList("rever", "tuner", "hand", "cloud", "space", "bells", "rom", "about");
     private static final List<String> LATE = Arrays.asList("gest", "split", "slide", "tie", "moon", "arrow"), QUIET = Arrays.asList("theme", "clicks", "rival", "vroom", "take", "memes", "memeOut", "hand");      // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
     // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha opcoes.webp (tools/opcoes_art.py)
     static final List<String> PICTURES = Arrays.asList("split", "arrow", "rever", "bar", "lyrics", "chords", "tint", "strings", "calm", "buzz", "hum", "silent", "wide", "pads", "shake");
     private static final int RAIL = 0, LIST = 1, BIG = 2;   // onde está o controle: os assuntos, a lista ou o botão grande
 
-    private static final class Item { String key, name, help, now, verb = "Abrir"; boolean on, flips; Runnable go; }
+    private static final class Item { String key, name, help, now, verb = "Abrir"; boolean on, flips, shut; Runnable go; }
 
     private final Game g;
     private final Art a;
@@ -70,8 +70,6 @@ final class OptionsScreen {
             case "rever": o.go = g::welcome; break;
             case "arrow": o.flips = true; o.now = Game.HEADS[g.heads()]; o.on = g.heads() > 0; o.verb = "Trocar"; o.go = g::nextHeads; break;
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
-            case "pedals": o.go = g.rack::open; break;
-            case "skins": o.go = g.skins::open; break;
             case "botoes": o.on = true; o.now = Arrange.NAMES[g.board.kind]; o.go = g.arrange::open; if (g.onPins()) o.help = Arrange.HIDDEN; break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
@@ -90,10 +88,11 @@ final class OptionsScreen {
             case "cloud": if (g.cloud != null && g.cloud.on()) o.name = "Meu progresso"; o.go = g::toCloud; break;
             default: o.go = g.space::open;
         }
+        if (OUTSIDE.contains(key) && g.busyPlaying()) { o.shut = true; o.go = () -> { }; }
         if ("Trocar".equals(o.verb)) { final Runnable go = o.go; o.go = () -> { go.run(); g.clicks.say("muda"); }; }
         return o;
     }
-    /** Na pausa, o que não pode abrir no meio da partida não aparece. */
+    /** O que este aparelho tem. De onde se abre Opções não muda a lista. */
     private boolean ready(String k) {
         switch (k) {
             case "rival": case "vroom": case "take": case "memes": case "memeOut": return g.rooms();
@@ -101,11 +100,9 @@ final class OptionsScreen {
             case "botoes": return !g.upright() && !g.stickInUse();       // em pé se toca nos próprios pinos; com o manche, o lugar é das Manobras
             case "rom": return false;                       // só na web
             case "lean": return g.tilt.sense != Tilt.OFF;
-            case "rever": case "space": case "bells": case "pedals": case "skins": case "about": case "theme": return g.fromMenu();
-            case "tuner": return g.fromMenu() && g.tuner != null;
-            case "hand": return g.fromMenu() && g.hand.able;
-            case "eye": return g.hand.able;                 // também na pausa: é na música que se vê o que serve
-            case "cloud": return g.fromMenu() && g.cloud != null;
+            case "tuner": return g.tuner != null;
+            case "hand": case "eye": return g.hand.able;    // a câmera, também na pausa: é na música que se vê o que serve
+            case "cloud": return g.cloud != null;
             default: return true;
         }
     }
@@ -168,7 +165,8 @@ final class OptionsScreen {
         g.spot(x, y, w - vw - 14, pitch, o.flips ? show : go);
         float h = Math.min(38, pitch - 2), top = y + (pitch - h) / 2, mid = y + pitch / 2, room = w - (o.now == null ? 34 : vw + 20);
         if (cur) { a.spr("BAR", x - 3, top - 1, w + 6, h + 2); a.spr("ARROW_R", x - 40 + (focus ? (float) Math.sin(g.clock() / 160.0) * 2 : 0), mid - 11, 44, 22); }
-        a.text(o.name, x + 6, mid, Math.min(20, 20 * room / a.width(o.name, 20)), cur ? Art.CREAM : Art.INK, -1, false, cur);
+        a.text(o.name, x + 6, mid, Math.min(20, 20 * room / a.width(o.name, 20)), cur ? Art.CREAM : o.shut ? 0x802a1510 : Art.INK, -1, false, cur);
+        if (o.shut && o.now == null) return;
         if (o.now == null) { chevron(x + w - 14, mid, 1, cur ? Art.CREAM : 0xffa32a16); return; }
         float bh = Math.min(26, h - 6);
         if (cur) a.rect(x + w - vw - 7.5f, mid - bh / 2 - 1.5f, vw + 3, bh + 3, focus ? 0xffff9a3c : Art.CREAM);
@@ -188,8 +186,7 @@ final class OptionsScreen {
         if (at >= 0 && a.pictures != null) { a.rect(x - 3, 231 - ph, w + 6, ph + 6, 0xff2a1510); a.picture(at, PICTURES.size(), x, 234 - ph, w, ph); }
         float bw = 100 + 12 * k, bx = info + infoW - 18 - bw;
         if (o.now != null) { a.text("Agora", x, 254, 14, 0xff96221a, -1, false, false); a.text(o.now, x, 274, Math.min(20, 20 * (bx - x - 8) / a.width(o.now, 20)), Art.INK, -1, false, false); }
-        g.verb(o.verb, bx, 246, bw, focus);
-        g.spot(bx, 244, bw, 48, () -> { place = RAIL; o.go.run(); });
+        if (!o.shut) { g.verb(o.verb, bx, 246, bw, focus); g.spot(bx, 244, bw, 48, () -> { place = RAIL; o.go.run(); }); }
         String when = when(o);
         if (when.isEmpty()) return;
         a.rect(x - 4, 300, w + 8, 1.5f, 0x662a1510);
@@ -208,11 +205,10 @@ final class OptionsScreen {
         if (pic) { a.rect(x - 2, top + 115, 124, 46, 0xff2a1510); a.picture(at, PICTURES.size(), x, top + 117, 120, 42); }
         float bw = 104, bx = info + infoW - 18 - bw, by = top + 117, tx = x + (pic ? 132 : 0);
         if (o.now != null) { a.text("Agora", tx, top + 126, 13, 0xff96221a, -1, false, false); a.text(o.now, tx, top + 145, Math.min(18, 18 * (bx - tx - 8) / a.width(o.now, 18)), Art.INK, -1, false, false); }
-        g.verb(o.verb, bx, by, bw, focus);
-        g.spot(bx, by - 3, bw, 48, () -> { place = RAIL; o.go.run(); });
+        if (!o.shut) { g.verb(o.verb, bx, by, bw, focus); g.spot(bx, by - 3, bw, 48, () -> { place = RAIL; o.go.run(); }); }
         a.text(when(o), x, top + 173, 13, 0xcc2a1510, -1, false, false);
     }
-    private static String when(Item o) { return LATE.contains(o.key) ? LATER : QUIET.contains(o.key) || o.now == null ? "" : NOW; }
+    private static String when(Item o) { return o.shut ? SHUT : LATE.contains(o.key) ? LATER : QUIET.contains(o.key) || o.now == null ? "" : NOW; }
     private void chevron(float x, float y, int way, int color) { a.line(x - 4 * way, y - 7, x + 4 * way, y, 3, color); a.line(x + 4 * way, y, x - 4 * way, y + 7, 3, color); }
 
     /** Setas e direcional: os assuntos, a lista e o botão grande, da esquerda para a direita. true: a tecla já valeu aqui. */
@@ -230,7 +226,7 @@ final class OptionsScreen {
         } else if (ok) item(keys.get(sel)).go.run();
         else if (place == BIG) { if (dx <= 0) place = LIST; }
         else if (dy != 0) sel = Math.max(0, Math.min(keys.size() - 1, sel + dy));
-        else place = dx > 0 ? BIG : RAIL;
+        else place = dx < 0 ? RAIL : item(keys.get(sel)).shut ? LIST : BIG;
         if (place != RAIL && !ok) chosen.put(subject, keys.get(sel));
         return true;
     }

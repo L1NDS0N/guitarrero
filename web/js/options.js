@@ -4,9 +4,9 @@
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
   ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pins', 'sample', 'rever']],
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
-  ['som', 'Som', ['theme', 'cry', 'clicks', 'buzz', 'hum', 'wide', 'pedals']],
+  ['som', 'Som', ['theme', 'cry', 'clicks', 'buzz', 'hum', 'wide']],
   ['salas', 'Salas e voz', ['rival', 'vroom', 'tuner', 'take', 'memes', 'memeOut']],
-  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'gest', 'shake', 'lean', 'hand', 'eye', 'skins']],
+  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'gest', 'shake', 'lean', 'hand', 'eye']],
   ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'silent', 'cloud', 'space', 'bells', 'rom', 'about']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
@@ -17,8 +17,6 @@ export const OTHERS = [                                     // chave, nome, lege
   ['clicks', 'Sons do menu', 'Um toque de corda ao passar, abrir, voltar e trocar um ajuste. Na partida, nenhum.'],
   ['cam', 'Câmera do quintal', 'Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada.'],
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
-  ['pedals', 'Pedaleira', 'Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem.'],
-  ['skins', 'Meus botões', 'Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando.'],
   ['botoes', 'Botões na tela', 'Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada.'],
   ['pads', 'Configurar controle', 'Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente.'],
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
@@ -34,17 +32,19 @@ export const OTHERS = [                                     // chave, nome, lege
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';
+/** O que abre outra tela e não cabe no meio de uma partida: na pausa aparece apagado, com o porquê. A lista é a mesma em todo lugar (#274). */
+export const OUTSIDE = ['rever', 'tuner', 'hand', 'cloud', 'space', 'bells', 'rom', 'about'], SHUT = 'Só fora da música. Saia da partida para abrir.';
 export const LATE = ['gest', 'split', 'slide', 'tie', 'moon', 'arrow'], QUIET = ['theme', 'clicks', 'rival', 'vroom', 'take', 'memes', 'memeOut', 'hand'];       // quando vale: os de LATE, na partida seguinte; os de QUIET não dizem nada
 // Um pedaço da tela de verdade, para os que ganham com isso, na ordem da folha web/assets/opcoes.webp (tools/opcoes_art.py)
 export const PICTURES = ['split', 'arrow', 'rever', 'bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'buzz', 'hum', 'silent', 'wide', 'pads', 'shake'];
 
 const $ = s => document.querySelector(s);
 const PHONE = ['pads', 'bells', 'about'];
-const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', cam: 'op-camera', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', clicks: 'op-cliques', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'clicks', 'shake', 'lean', 'rival', 'place', 'cam', 'graficos'], CLASS = { hand: 'abrir-mao', eye: 'abrir-olhar', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', cam: 'op-camera', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', clicks: 'op-cliques', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'clicks', 'shake', 'lean', 'rival', 'place', 'cam', 'graficos'], CLASS = { hand: 'abrir-mao', eye: 'abrir-olhar', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {
-  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'olhar', 'nuvem', 'limpeza', 'afinar', 'rom', 'pedaleira', 'botoes'].map(id => $(`#${id}`));
+  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'olhar', 'nuvem', 'limpeza', 'afinar', 'rom'].map(id => $(`#${id}`));
   const node = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const known = SUBJECTS.flatMap(s => s[2]), items = new Map([...home.options, ...OTHERS].map(o => [o[0], o])), flips = new Set(home.options.map(o => o[0]));
   const chosen = {}, rows = new Map(), tabs = new Map();
@@ -65,7 +65,7 @@ export function optionsScreen(home) {
       if (SPIN.includes(k)) b.dataset.som = 'muda';
       if (flips.has(k)) { b.dataset.opt = k; b.setAttribute('role', 'switch'); }
       const choose = () => { if (chosen[id] !== k) { chosen[id] = k; draw(); } };
-      line.addEventListener('click', choose); b.addEventListener('focus', choose);        // no nome, o toque mostra a legenda; no valor, já muda
+      line.addEventListener('click', e => { choose(); if (shut(k)) e.stopImmediatePropagation(); }, true); b.addEventListener('focus', choose);        // no nome, o toque mostra a legenda; no valor, já muda
       if (!opens || k === 'rever' || k === 'botoes') b.onclick = () => home.act(k); else b.addEventListener('click', () => { left = true; });
       panel.append(line); rows.set(k, { id, line, b, v });
     }
@@ -73,10 +73,11 @@ export function optionsScreen(home) {
   }
   const shown = id => [...rows].filter(([k, r]) => r.id === id && !r.line.hidden).map(([k]) => k), row = () => rows.get(chosen[now]).b;
 
+  const shut = k => OUTSIDE.includes(k) && !home.menu();
   function draw() {
     for (const [k, r] of rows) {
       const name = home.name(k) ?? items.get(k)[1], state = home.state(k);
-      r.line.hidden = !home.ready(k);
+      r.line.hidden = !home.ready(k); if (shut(k)) r.b.setAttribute('aria-disabled', 'true'); else r.b.removeAttribute('aria-disabled');
       r.line.firstChild.textContent = name; r.v.textContent = state?.[0] ?? ''; r.v.classList.toggle('sim', !!state?.[1]);
       r.b.setAttribute('aria-label', state && !flips.has(k) ? `${name}: ${state[2] ?? state[0]}` : name);
       if (flips.has(k)) r.b.setAttribute('aria-checked', state[1]);
@@ -92,7 +93,8 @@ export function optionsScreen(home) {
     $('#opcoes-foto').hidden = at < 0; $('#opcoes-foto').style.backgroundPosition = `0 ${at / (PICTURES.length - 1) * 100}%`;
     $('#opcoes-agora').hidden = !state; $('#opcoes-valor').textContent = state?.[0] ?? '';
     big.textContent = SPIN.includes(k) ? 'Trocar' : !flips.has(k) ? 'Abrir' : state[1] ? 'Desligar' : 'Ligar';
-    $('#opcoes-quando').textContent = LATE.includes(k) ? LATER : QUIET.includes(k) || !state ? '' : NOW;
+    big.hidden = shut(k);
+    $('#opcoes-quando').textContent = shut(k) ? SHUT : LATE.includes(k) ? LATER : QUIET.includes(k) || !state ? '' : NOW;
   }
 
   /** Setas e direcional: os assuntos, a lista e o botão grande, da esquerda para a direita. */
@@ -102,7 +104,7 @@ export function optionsScreen(home) {
     keys = true;
     if (tip) tip.focus();
     else if (i >= 0) { if (dy) step(rail, i); else if (dx > 0) row().focus(); }
-    else if (j >= 0) { if (dy) step(list, j); else (dx > 0 ? big : tabs.get(now)).focus(); }
+    else if (j >= 0) { if (dy) step(list, j); else (dx < 0 ? tabs.get(now) : big.hidden ? f : big).focus(); }
     else if (f === big) { if (dx <= 0) row().focus(); }
     else tabs.get(now).focus();
   }

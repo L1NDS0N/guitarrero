@@ -40,7 +40,7 @@ final class RigScreen {
     List<String> won(List<Prize.Mark> got) { List<String> l = new ArrayList<>(); for (Prize.Mark m : got) if (table.slots.contains(m.id)) l.add("Vaga nova na pedaleira"); for (Pedal.Item p : table.all) for (Prize.Mark m : got) if (m.id.equals(p.by)) l.add("Pedal novo: " + p.name); for (Pedal.Amp x : table.amps) for (Prize.Mark m : got) if (m.id.equals(x.by)) l.add("Amplificador novo: " + x.name); return l; }
 
     void open() { pick = page = tab = 0; box = seen(); dry = false; alone(null); g.go(Game.Screen.PEDALS); }
-    void back() { listen(false); g.go(Game.Screen.OPTIONS); }
+    void back() { listen(false); g.person.open(LifeScreen.CUSTOM); }
 
     private void alone(String name) { solo = name; only = false; }
     private void save(List<String[]> l) { alone(null); g.host.save(key(), Pedal.text(l)); use(part); play(); }
@@ -72,6 +72,13 @@ final class RigScreen {
     private void draw(Pedal.Item p, float x, float y, float w, int alpha) { if (!g.decor.draw("p." + p.id, x, y, w, alpha)) a.pedal(table.all.indexOf(p), x, y, w, alpha); }
     private void cab(int i, float x, float y, float w, int alpha, int[] set, boolean lit) { if (g.decor.draw("c." + table.amps.get(i).id, x, y, w, alpha)) a.dials(x, y, w, alpha, set, lit); else a.amp(i, x, y, w, alpha, set, lit); }
 
+    /** Os pedais montados, para a página da pessoa: no meio de uma faixa. */
+    void sample(float x, float y, float w, float h) {
+        List<String[]> l = list();
+        int n = Math.max(1, l.size());
+        float pw = h * 168 / 288, step = pw + 8, px = x + (w - step * n + 8) / 2;
+        for (int i = 0; i < n; i++) for (Pedal.Item p : table.all) if (l.isEmpty() ? p == table.all.get(0) : p.id.equals(l.get(i)[0])) draw(p, px + i * step, y, pw, 255);
+    }
     void draw(float vw, double t) {
         boolean up = g.upright();
         float ox = Math.max(12, (vw - 780) / 2), full = vw - ox * 2, lw = up ? full : full * 0.49f, rx = up ? ox : ox + lw + 8, rw = up ? full : full - lw - 8, top = up ? 180 - UP_H / 2 : 0, y0 = top + 50, h = up ? 312 : 302;

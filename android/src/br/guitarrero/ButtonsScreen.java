@@ -83,7 +83,7 @@ final class ButtonsScreen {
     /* ---------------------------------------------- tela */
 
     void open() { page = 0; said = ""; synchronized (asked) { asked.retainAll(chips.keySet()); } dress(); g.go(Game.Screen.BUTTONS); }
-    void back() { g.go(Game.Screen.OPTIONS); }
+    void back() { g.person.open(LifeScreen.CUSTOM); }
     private void did() { save(); dress(); }
     private String name(int l) { String[] u = mine.worn(table, got(), l); return u == null ? "O botão do jogo" : table.piece("s." + u[0]).name + ", " + table.piece("e." + u[1]).name; }
     private void lines(String t, float x, float y, float w, float size, int max) { List<String> l = Intro.lines(a, t, size, w); for (int i = 0; i < Math.min(max, l.size()); i++) a.text(l.get(i), x, y + i * size * 1.25f, size, Art.INK, -1, false, false); }
@@ -96,6 +96,15 @@ final class ButtonsScreen {
         g.close(ox + full, top + 4, true, this::back);
         bench(ox, y0, lw, h, t);
         shelf(rx, up ? y0 + h + 8 : y0, rw, up ? UP_H - 50 - h - 14 : h, up);
+    }
+    /** Os quatro primeiros botões de agora, para a página da pessoa: no meio de uma faixa. */
+    void sample(float x, float y, float w, float h) {
+        float step = w / 4, pw = Math.min(step - 6, h / 0.75f), py = y + (h - pw * 0.75f) / 2;
+        for (int l = 0; l < 4; l++) {
+            Bitmap own = a.skins.get("GEM" + l);
+            float px = x + l * step + (step - pw) / 2;
+            if (own != null) a.image(own, px, py, pw, pw * 0.75f, 255); else a.spr("GEM" + l, px, py, pw, pw * 0.75f);
+        }
     }
     private void bench(float x0, float y0, float lw, float h, final long t) {
         a.paper(x0, y0, lw, h);

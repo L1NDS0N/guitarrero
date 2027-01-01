@@ -9,7 +9,8 @@ import javax.imageio.ImageIO;
 
 /** A Feira (issue 31): a escolha em Opções, a cena com ela e de volta ao quintal, o peso de cada uma e as fotos, pintadas como a placa de vídeo pinta. */
 final class FairCheck {
-    private static BufferedImage sheet;
+    private static final BufferedImage[] sheets = new BufferedImage[Yard.PLACES.length];
+    static int place;                                        // de quem é a folha, como a cena pediu
     private static float[][] flat(BufferedImage i) {         // a folha com a cor já vezes a transparência, como sobe para a placa
         int w = i.getWidth(), h = i.getHeight();
         int[] px = i.getRGB(0, 0, w, h, null, 0, w);
@@ -21,7 +22,8 @@ final class FairCheck {
 
     /** As contas de GlStage.yard, ponto por ponto. */
     static synchronized BufferedImage paint(int figures, int width, BufferedImage atlas, int w, int h) {
-        try { if (sheet == null) sheet = ImageIO.read(new File(Check.assets, "../teste/feira.png")); } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        BufferedImage sheet;
+        try { if (sheets[place] == null) sheets[place] = ImageIO.read(new File(Check.assets, "../teste/" + (place == 2 ? "encruzilhada" : "feira") + ".png")); sheet = sheets[place]; } catch (java.io.IOException e) { throw new RuntimeException(e); }
         float[] out = new float[w * h * 3], v = new float[32];
         ByteBuffer m = Cena.M;
         int at = Cena.vtx_at(), there = Cena.fair();
@@ -98,6 +100,16 @@ final class FairCheck {
                 double there = cost(p); int n = Cena.list();
                 Cena.venue(0); cost(p); double here = cost(p); int k = Cena.list(); Cena.venue(1); there = Math.min(there, cost(p));
                 System.out.printf("  ..   conta por quadro: Feira %.3f ms e %d figuras, quintal %.3f ms e %d%n", there, n, here, k);
+            }
+            p.g.yard.place = 2; p.step(16);                 // a Encruzilhada, com a mesma partida: fogo azul, almas e velas
+            Check.must(Cena.fair() > 40 && p.figures < 2600, "figuras da Encruzilhada: " + Cena.fair() + " de " + p.figures);
+            for (int i = 0; i < 160; i++) p.step(16);
+            p.shot("encruzilhada-partida-" + vw);
+            p.g.rules.sp = 1000; p.g.key(Game.Key.STAR); for (int k = 0; k < 150; k++) p.step(16);
+            p.shot("encruzilhada-fogo-" + vw);
+            if (vw == 800) {
+                System.out.printf("  ..   conta por quadro: Encruzilhada %.3f ms e %d figuras%n", cost(p), Cena.list());
+                for (int k = 0; k < 260; k++) { Cena.draw(1, 0, k * 90, 2 | 4, 0); if (k == 60 || k == 259) { p.figures = Cena.list(); ImageIO.write(paint(p.figures, 854, p.g.a.atlas.img, 1600, 720), "png", new File("build/shots/android/encruzilhada-susto-" + k + ".png")); } }
             }
             p.g.yard.place = 0; p.step(16);
             Check.must(Cena.fair() == 0, "não voltou ao quintal");

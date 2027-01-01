@@ -17,7 +17,7 @@ static int tugged(void), omen(void), howled(void);
 #define pets_tug() tugged()
 #define hat_at hat_at_body
 #define legend_howl() howled()
-// O lugar em volta (issue 31): na Feira, o céu, o chão, as plantas, os olhos no breu e a lenha dão a vez a feira.c.
+// O lugar em volta (issue 31): na Feira, o céu, o chão, as plantas, os olhos no breu e a lenha dão a vez a feira.c; na Encruzilhada, o céu, o chão e as plantas, a encruzilhada.c.
 static int fair_sky(int hor), fair_ground(void), fair_yard(void), fair_eyes(void), fair_fire(void);
 static void dye(void), campfire(void);     // a cor que as luas dão à fogueira (issue 164): dye tinge a luz antes de tudo, campfire faz a chama
 #define sky(x)      SKY_##x)
@@ -82,6 +82,7 @@ void *memset(void *d, int c, unsigned long n) { uint8_t *p = d; while (n--) *p++
 void *memcpy(void *d, const void *s, unsigned long n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 
 #include "feira.c"
+#include "encruzilhada.c"
 
 /* ---------------------------------------------------------------- a cor da fogueira */
 
@@ -242,7 +243,7 @@ static void track(void) {
 	if (zoom == 4096) return;
 	Spot m = at_home(0);
 	DVECTOR o;
-	if (look) project(0, -150 - (outdoors ? FAIR_RIM : 0), FIRE_Z, &o); else project(m.x, -330, m.z, &o);
+	if (look) project(0, -150 - (outdoors == 1 ? FAIR_RIM : 0), FIRE_Z, &o); else project(m.x, -330, m.z, &o);
 	int x = o.vx + OX * SUB, y = o.vy;
 	eye_x = far ? x : ease(eye_x, x, 4); eye_y = far ? y : ease(eye_y, y, 4);      // de um plano direto para o outro, o olhar anda sem salto
 }
@@ -377,7 +378,7 @@ static void leave(const MATRIX *m) {
 		if (cur < NBAND) A.side = A.x < 0 ? -1100 : 1100;    // a fogueira fica do lado de dentro
 		if (whose(cur) >= 0 && !S->dead && A.k < 3100) A.k = 3100;       // a luz do duo não some com o fogo baixo
 		if (circle) A.k += 900;                               // na conversa, todo mundo se vê
-		if (outdoors && !S->dead) A.k += 420;                 // e a dos lampiões da Feira
+		if (outdoors == 1 && !S->dead) A.k += 420;                 // e a dos lampiões da Feira
 		return;
 	}
 	for (; from < np; from++) own[from] = cur;
@@ -521,7 +522,7 @@ void draw(int dt, int mult, int beat, int f, int lamp) {
 	lens_k = zoom / 4096.f; lens_x = zoom == 4096 ? 0 : eye_x / (float) SUB; lens_y = zoom == 4096 ? 0 : eye_y / (float) SUB;
 }
 int list(void) { return gfx_list(); }      // figuras do quadro, para o WebGL
-int fair(void) { return others; }          // quantas delas, as primeiras, são da folha da Feira (feira.webp)
+int fair(void) { return others; }          // quantas delas, as primeiras, são da folha do cenário escolhido (feira.webp ou encruzilhada.webp)
 void flame(int k) { burn = clampi(k, 0, 4); }        // a cor da fogueira, antes de draw: 0 a de sempre, e as de fuel
-void venue(int n) { outdoors = n == 1; }   // o cenário: 0 o quintal, 1 a Feira
+void venue(int n) { outdoors = n < 0 || n > 2 ? 0 : n; }   // o cenário: 0 o quintal, 1 a Feira, 2 a Encruzilhada
 void paint(void) { gfx_end(); }           // ou o quadro pintado, em out

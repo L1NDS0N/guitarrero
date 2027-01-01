@@ -49,10 +49,10 @@ async function yard(w) {
     v() { const q = c.list(); return new Float32Array(c.memory.buffer, c.vtx_at(), q * 32).slice(); } };
 }
 const wide = v => v[8] - v[0];                              // o céu, a primeira figura, vai de beira a beira
-for (const w of [683, 854, 1000]) for (const part of [0, 1, 2, 3, 4, 'fogueira', 'feira']) {
+for (const w of [683, 854, 1000]) for (const part of [0, 1, 2, 3, 4, 'fogueira', 'feira', 'encruzilhada']) {
   const p = await yard(w), q = await yard(w);
   const fire = typeof part === 'string';
-  for (const { c } of [p, q]) if (fire) { c.gaze(1); c.venue(part === 'feira' ? 1 : 0); } else c.lead(part, 1);
+  for (const { c } of [p, q]) if (fire) { c.gaze(1); c.venue(['fogueira', 'feira', 'encruzilhada'].indexOf(part)); } else c.lead(part, 1);
   p.step(60); q.step(60); q.c.closeup(4096);
   p.c.closeup(4096 + NEAR);
   let spot = null, far = 0;

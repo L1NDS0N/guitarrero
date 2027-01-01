@@ -5,7 +5,7 @@ import java.nio.ByteBuffer;
 /** Quem pinta os botões da Oficina (#208, #210), com o motor de shared/oficina convertido em Tinta.java. Igual a web/js/pintor.js, conferido ponto a ponto. Uma linha de execução só: quem abre é quem fecha. */
 final class Pintor {
     static final int[] LANES = {0x12b03a, 0xde201e, 0xf6be0e, 0x1e5cec, 0xf4700c, 0x922cdc, 0x46cdff};      // as seis pistas e o Fogo Assombrado
-    static final int NEON = 1, VITRAL = 2, WAVES = 10, WAVE = 128;
+    static final int NEON = 1, VITRAL = 2, LAMBE = 9, PRANCHA = 18, VHS = 19, WAVES = 10, WAVE = 128;
     private static final int SIDE = 220, RAY = 110;
     static final int[][] FACE = {{157, 78}, {157, 147}};    // miolo inclinado e de cima: tools/oficina_art.py
     private static final int[] ORDER = {0, 1, 2, 3, 4, 7, 5, 6, 8, 9};
@@ -70,6 +70,11 @@ final class Pintor {
         }
         Tinta.scene(w, h, (float) (p.r * k), (float) (p.cx * k), (float) (p.cy * k), 1);
         for (int i = 0; i < n; i++) { Oficina.Sticker a = list.get(i); Tinta.stick(at[i], (float) (a.x / 100.0), (float) (a.y / 100.0), (float) (a.size / 100.0), (float) (a.turn * Math.PI / 180)); }
+        // Cartaz, prancha e VHS têm letras: as do maior adesivo
+        int top = -1;
+        for (int i = 0; i < n; i++) if (top < 0 || list.get(i).size > list.get(top).size) top = i;
+        String text = top < 0 || style != LAMBE && style != PRANCHA && style != VHS ? "" : style == PRANCHA ? beasts.get(top).latin : beasts.get(top).cry;
+        if (!text.isEmpty()) { int to = Tinta.words(text.length()); for (int i = 0; i < text.length(); i++) Tinta.M.put(to + i, (byte) text.charAt(i)); }
         Tinta.paint(style, 0, 0);
         if (p == CABINET) Tinta.grille((float) (CLOTH[0] * k), (float) (CLOTH[1] * k), (float) (CLOTH[2] * k), (float) (CLOTH[3] * k), (float) (CLOTH[4] * k), (float) (CLOTH[5] * k), (float) (CLOTH[6] * k), style == NEON ? 1 : 0);
         return cut(Tinta.out_at(), w, h);

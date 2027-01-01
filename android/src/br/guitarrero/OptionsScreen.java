@@ -19,7 +19,7 @@ final class OptionsScreen {
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"arrow", "Notas com seta", "Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades."},
         {"rever", "Rever a apresentação", "As boas-vindas e o treino, desde o começo. Nada do que você já tem se perde."},
-        {"place", "Cenário", "O quintal de casa, com a fogueira e as lendas, ou a feira na praça, com barracas e lampiões."},
+        {"place", "Cenário", "O quintal, a feira na praça ou a encruzilhada à meia-noite, com o cruzeiro e as almas."},
         {"theme", "Música do menu", "A viola e o violão que tocam no menu. Na partida eles se calam."},
         {"clicks", "Sons do menu", "Um toque de corda ao passar, abrir, voltar e trocar um ajuste. Na partida, nenhum."},
         {"cam", "Câmera do quintal", "Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada."},

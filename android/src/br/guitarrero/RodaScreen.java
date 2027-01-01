@@ -39,7 +39,7 @@ final class RodaScreen {
         if (!g.host.load("folk", "").equals("1")) { ask(RULE, "Entrar na conversa", () -> { p.agree(false); join(); }); return; }      // só para a conversa: na lista de jogadores a pessoa segue escondida até querer
         if (p.data.id != null && !p.data.chat) { ask("Seu chat está desligado.", "Ligar o chat e entrar", () -> { wan.send(Online.msg("me-set", "chat", true)); p.data.chat = true; join(); }); return; }
         want = true;
-        Cena.ring(1); Cena.glow(-1);
+        Cena.ring(1); Cena.glow(-1); g.yard.inside = true;
         say(p.data.id != null ? "" : "Chamando o servidor... Se ele estava dormindo, leva até um minuto.", 90000);
         wan.connect();
         if (p.data.id != null) wan.send(Online.msg("yard-in"));
@@ -49,7 +49,7 @@ final class RodaScreen {
         if (!want) return;
         want = writing = dots = false; who = last = null; set("");
         if (wan.open()) wan.send(Online.msg("yard-out"));
-        data.clear(); Cena.ring(0); said = "";
+        data.clear(); Cena.ring(0); g.yard.inside = false; said = "";
     }
     /** Voltar: fecha o cartão, o aviso ou o campo antes de sair. Falso: não havia nada disso. */
     boolean back() {

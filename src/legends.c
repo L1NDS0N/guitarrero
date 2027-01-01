@@ -51,8 +51,8 @@ int legend_glow(int x) {
 
 static void arrive(const SceneState *s) {
 	// terreiro ou telhado ocupado, ou é ele no duelo: vem outra, e esse fica para a próxima
-	if (outdoors && pets_stage()) return;
-	int k = outdoors ? SACI : bag_pick(&bag, NLEG, (pets_stage() || s->split) << SACI | (pets_roof() || s->boss) << LOBO | (s->boss != 0) << MULA);
+	if (outdoors == 1 && pets_stage()) return;
+	int k = outdoors == 1 ? SACI : bag_pick(&bag, NLEG, (outdoors != 0) << CURUPIRA | (pets_stage() || s->split) << SACI | (outdoors || pets_roof() || s->boss) << LOBO | (s->boss != 0) << MULA);
 	int side = leg[k].side ? leg[k].side : dice(&bag, 2) ? 1 : -1, out = k == SACI ? 1380 * (WIDE ? 27 * view_w / 683 : 20) / 32 + 200 : EDGE + leg[k].w;
 	gh.kind = k; gh.on = 1; gh.heel = gh.again = gh.y = 0; gh.gale = 4096; hush = 260;
 	gh.w = (Walk) {.p = plays[k], .x = side * (k == LOBO ? 1500 : out), .z = leg[k].z, .dir = -side, .side = side, .pace = 4096, .len = -1};

@@ -856,7 +856,7 @@ final class Game implements Rules.Events {
     private void showLyrics() {
         Library.Chart c = chart;
         if (worded() && c != null && c.lyrics == null) findLyrics();
-        board.lyrics = worded() && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList();
+        board.words(worded() && c != null && c.lyrics != null ? c.lyrics : java.util.Collections.<Lyrics.Line>emptyList(), c == null ? null : c.melody);
         sings = c == null ? new long[0][] : Acts.voices(c.voice, board.lyrics);
         try { leads = c == null ? new long[0][] : Acts.vocals(c.vocals, c.notes.getJSONArray(3), board.lyrics); } catch (JSONException e) { leads = new long[0][]; }      // notas sem Expert: sem solo vocal
         views = c == null ? new long[0][] : Lens.shots(c.beats, c.bar, c.solos, leads, c.climax);

@@ -36,7 +36,7 @@ static void defaults(void) {
 	memset(&save, 0, sizeof(save));
 	memcpy(save.magic, "GSRT", 4);
 	save.version = 1;
-	save.own[0] = save.own[1] = save.own[2] = 1;
+	save.own[0] = save.own[1] = save.own[2] = save.own_pins = 1;
 }
 
 static void header(void) {

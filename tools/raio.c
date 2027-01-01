@@ -201,7 +201,7 @@ static float cobble(float x, float z, float *tone) {
 	return (1 - step(.80f, 1.04f, r + .10f * fbm(x * .05f, z * .05f, 6, 3))) * (.8f + .4f * j) + .16f * fbm(x * .07f, z * .07f, 2, 4);
 }
 
-// Cor e relevo de cada material. kind: 0 madeira pintada, 1 pano, 2 barro e reboco, 3 estampa, 4 lâmpada, 5 chão, 6 casca lustrosa, 7 folha, 8 madeira crua, 9 longe (serra)
+// Cor e relevo de cada material. kind: 0 madeira pintada, 1 pano, 2 barro e reboco, 3 estampa, 4 lâmpada, 5 chão, 6 casca lustrosa, 7 folha, 8 madeira crua, 9 longe (serra), 10 terra batida
 static V surface(const Tri *q, const Hit *h, V p, V *n) {
 	const Vert *a = &vt[q->a], *b = &vt[q->b], *c = &vt[q->c]; const Mat *m = &mt[q->mat];
 	float w = 1 - h->u - h->v, u = a->u * w + b->u * h->u + c->u * h->v, v = a->v * w + b->v * h->u + c->v * h->v;
@@ -229,6 +229,18 @@ static V surface(const Tri *q, const Hit *h, V p, V *n) {
 		k = lerp(k, V(.38f, .27f, .11f), step(.66f, .72f, s) * .55f);
 		break;
 	}
+	case 10: {                                                 // a cor do lugar vem dos vértices: estrada clara, mato escuro; aqui, o grão, os torrões e as pedrinhas
+		float e = 2.f, gr = fbm(p.x * .016f, p.z * .016f, 8, 6), far = step(1200, 7000, p.z), hh[3];
+		for (int i = 0; i < 3; i++) {
+			float x = p.x + (i == 1) * e, z = p.z + (i == 2) * e, cx = floorf(x / 34), cz = floorf(z / 34), r = hash(cx, cz, 3), b = 0;
+			if (r > .80f) { float q = 3 + 8 * (r - .8f) * 5, u = x - (cx + .3f + .4f * hash(cx, cz, 5)) * 34, w = z - (cz + .3f + .4f * hash(cx, cz, 7)) * 34; b = sqrtf(fmaxf(0, 1 - (u * u + w * w) / (q * q))) * q; }
+			hh[i] = b * 1.1f + 16 * fbm(x * .02f, z * .02f, 2, 5) + 5 * fbm(x * .11f, z * .11f, 6, 3);
+			if (!i && b > .5f) k = lerp(k, V(.30f, .25f, .21f), .7f);
+		}
+		k = mul(k, .45f + 1.1f * gr);
+		g = mul(V((hh[0] - hh[1]) / e, 0, (hh[0] - hh[2]) / e), 1.3f * (1 - far * .75f));
+		break;
+	}
 	case 6: { float r = fbm(p.x * .12f, p.y * .12f, p.z * .12f, 4); k = mul(k, .75f + .5f * r); break; }
 	case 7: { float r = fbm(p.x * .06f, p.y * .06f, p.z * .06f, 4); k = mul(k, .35f + 1.3f * r); break; }
 	}
@@ -245,7 +257,7 @@ static V bounce(V n, uint32_t *s) {
 static V direct(V p, V n, V eye, V col, const Mat *m, int mode, uint32_t *s) {
 	float sum = 0, pw = 0; int pick = -1;
 	for (int i = 0; i < nl; i++) {
-		if (mode == 1 && lm[i].group || mode == 2 && !lm[i].group) continue;
+		if (mode < 3 && lm[i].group != (mode + 2) % 3) continue;         // 0 lâmpada, 1 fogo, 2 lua, que entra na luz do céu
 		V d = sub(lm[i].p, p); float r2 = dot(d, d) + 400, c = dot(d, n) / sqrtf(r2);
 		if (c < 0) c = -c * m->thin; else c += .02f;
 		float w = c * (lm[i].c.x + lm[i].c.y + lm[i].c.z) / r2;
@@ -281,15 +293,19 @@ static V shade(V o, V d, int mode, int want, uint32_t *s, float *alpha) {
 		if (want > 0 && !b && q->tag != want) { *alpha = 0; break; }
 		V p = add(o, mul(d, h.t)), n, c = surface(q, &h, p, &n);
 		if (m->kind == 4) { if (mode == 1 || mode == 3) if (!b) sum = add(sum, had(k, m->emit)); break; }
-		if (m->kind == 9) { if (mode == 0 || PALCO) sum = add(sum, had(k, c)); break; }
+		if (m->kind == 9) { if (mode == 0 || PALCO && mode == 3) sum = add(sum, had(k, c)); break; }
 		V geo = unit(cross(sub(vt[q->b].p, vt[q->a].p), sub(vt[q->c].p, vt[q->a].p)));
 		if (dot(geo, d) > 0) geo = mul(geo, -1);
 		if (dot(n, geo) < 0) n = mul(n, -1);
 		V eye = mul(d, -1), light = V(0, 0, 0);
-		if (mode != 0) light = direct(p, n, eye, c, m, mode, s);
+		light = direct(p, n, eye, c, m, mode, s);
 		if (!b && mode != 3) {                                 // o ar da tardinha: o longe clareia na cor do horizonte
 			float f = 1 - expf(-fmaxf(0, h.t - 2500) / 21000);
+#ifdef NOITE
+			if (mode == 0) sum = add(sum, mul(V(.036f, .040f, .095f), f));
+#else
 			if (mode == 0) sum = add(sum, mul(lerp(V(.105f, .062f, .10f), V(.40f, .16f, .11f), expf(-(d.x + .3f) * (d.x + .3f) * 3)), f));
+#endif
 			k = mul(k, 1 - f);
 		}
 		sum = add(sum, had(k, light));

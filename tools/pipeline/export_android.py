@@ -93,7 +93,7 @@ def main(out):
     (out / "gen/br/guitarrero/Cena.bin").replace(a / "cena.bin")
     run([sys.executable, ROOT / "tools/wasm2java.py", WEB / "assets/oficina/simples.wasm", out / "gen/br/guitarrero/Tinta.java", "br.guitarrero", "solta"])      # quem pinta os botões
     (out / "gen/br/guitarrero/Tinta.bin").replace(a / "tinta.bin")
-    far = [WEB / "assets/feira.webp", *sorted((WEB / "assets/oficina").glob("*.webp"))]      # o que só serve a quem escolhe: a Feira e os botões da Oficina, 1,5 MB, baixado na primeira vez (Nets.java)
+    far = [WEB / "assets/feira.webp", WEB / "assets/encruzilhada.webp", *sorted((WEB / "assets/oficina").glob("*.webp"))]      # o que só serve a quem escolhe: a Feira, a Encruzilhada e os botões da Oficina, 2 MB, baixado na primeira vez (Nets.java)
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()       # de onde o aplicativo baixa quando o site já tem outra versão
     (a / "arquivos.json").write_text(json.dumps({"commit": commit} | {str(f.relative_to(WEB / "assets")): {"size": f.stat().st_size, "sha": hashlib.sha256(f.read_bytes()).hexdigest()} for f in far}))
     for f in ("GermaniaOne-Regular.ttf", "Sancreek-Regular.ttf"):

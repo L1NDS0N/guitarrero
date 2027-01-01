@@ -49,5 +49,5 @@ if a.songs or a.contos is not None:
     raw[at:at + 512] = s
     a.card.write_bytes(raw)
 n, contos = struct.unpack_from("<HI", s, 6)
-print(f"contos={contos} itens={list(s[12:15])} uso={list(s[15:18])} chefes={list(s[20:22])} musicas={n} "
+print(f"contos={contos} itens={list(s[12:15])} uso={list(s[15:18])} botoes={list(s[442:444])} chefes={list(s[20:22])} musicas={n} "
       f"estrelas={[list(s[26 + 4 * i:28 + 4 * i]) for i in range(n)]}")

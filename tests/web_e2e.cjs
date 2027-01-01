@@ -41,10 +41,10 @@ function data() {                                           // notas válidas e 
     cat.lanes.forEach((w, k) => { for (let l = 0; l < w; l++) assert(ch.notes[3].some(n => n[3 + k] >> l & 1), `${s.id}: pista ${l + 1} de ${w} nunca usada`); });
   }
   const sum = require('node:crypto').createHash('sha256');
-  for (const f of ['src/scene.c', 'src/pets.c', 'src/legends.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c', 'shared/cena/numeros.c', 'shared/cena/roda.c', 'shared/cena/feira.c', 'shared/cena/feira_gen.h']) sum.update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of ['src/scene.c', 'src/pets.c', 'src/legends.c', 'src/scene_int.h', 'src/scene.h', 'shared/cena/gpu.c', 'shared/cena/web.c', 'shared/cena/numeros.c', 'shared/cena/roda.c', 'shared/cena/feira.c', 'shared/cena/feira_gen.h', 'shared/cena/encruzilhada.c', 'shared/cena/encruzilhada_gen.h']) sum.update(fs.readFileSync(path.join(ROOT, f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/cena.sum'), 'utf8').trim(), sum.digest('hex'), 'cenário da web velho: rode tools/build_cena.sh');
   const ink = require('node:crypto').createHash('sha256');
-  for (const f of ['tinta.c', 'estilos.c']) ink.update(fs.readFileSync(path.join(ROOT, 'shared/oficina', f)));
+  for (const f of ['tinta.c', 'estilos.c', 'letras_gen.h']) ink.update(fs.readFileSync(path.join(ROOT, 'shared/oficina', f)));
   assert.strictEqual(fs.readFileSync(path.join(WEB, 'assets/oficina/tinta.sum'), 'utf8').trim(), ink.digest('hex'), 'motor da Oficina velho: rode tools/build_oficina.sh');
   const ls = d => fs.readdirSync(path.join(ROOT, d)).sort().map(f => `${d}/${f}`), pak = require('node:crypto').createHash('sha256');
   for (const f of [...ls('src').filter(f => f.endsWith('.c')), ...ls('src').filter(f => f.endsWith('.h')), 'CMakeLists.txt', 'shared/phrases.json', 'tools/common.py', 'tools/build_phrases.py', 'tools/build_sfx.py', ...ls('assets/sfx'), ...ls('web/assets/gritos'), 'web/assets/taca.mp3', 'web/assets/azul.mp3', 'web/assets/TEX.PAK']) pak.update(fs.readFileSync(path.join(ROOT, f)));
@@ -4257,6 +4257,18 @@ const cases = {
     p.errors.push(...q.errors, ...no.errors, ...yes.errors);
     return [p, 'inclinar e setas ondulam, sacudir e tocar quebram a garrafa, e o iPhone pergunta num toque'];
   },
+  async encruzilhada() {                                    // o terceiro cenário (#31): da Feira para ele e dele para o quintal, cada um com a sua folha
+    const p = await open('?nitido&auto', { viewport: { width: 800, height: 360 } }), says = () => p.locator('#op-cenario b').textContent();
+    const came = n => p.waitForFunction(n => performance.getEntriesByType('resource').some(r => r.name.includes(n) && r.responseEnd), n);
+    await p.click('#itens .abrir-opcoes'); await subject(p, 'aparelho');
+    await p.click('#op-cenario'); await came('feira.webp'); await p.click('#op-cenario'); assert.strictEqual(await says(), 'Encruzilhada'); await came('encruzilhada.webp');
+    await p.waitForTimeout(1500); await p.click('#fechar-opcoes'); await shot(p, 'encruzilhada-menu');
+    await begin(p, 'Coco do Lobisomem', 'Médio', 4); await p.waitForFunction(() => guitarrero.play.now > 9000, null, { timeout: 60000 }); await shot(p, 'encruzilhada-partida');
+    await p.waitForFunction(() => guitarrero.play.now > 22000, null, { timeout: 60000 }); await shot(p, 'encruzilhada-almas');
+    await p.reload(); await p.waitForFunction(() => window.guitarrero?.screen === 'menu'); assert.strictEqual(await says(), 'Encruzilhada', 'a escolha não ficou');
+    await p.click('#itens .abrir-opcoes'); await subject(p, 'aparelho'); await p.click('#op-cenario'); assert.strictEqual(await says(), 'Quintal');
+    return [p, 'cada lugar com a sua folha, a escolha fica, e volta ao quintal'];
+  },
   async feira() {                                           // o segundo cenário (#31): a folha dele só vem quando a pessoa escolhe, e a escolha fica
     const p = await open('?nitido&auto', { viewport: { width: 800, height: 360 } }), came = q => q.evaluate(() => performance.getEntriesByType('resource').filter(r => /feira\.webp/.test(r.name)).length), says = () => p.locator('#op-cenario b').textContent();
     assert.strictEqual(await came(p), 0, 'a folha da Feira veio sem ninguém pedir');
@@ -4332,6 +4344,9 @@ const cases = {
     // Cantoria: com o microfone negado e a letra desligada, a letra e as faixas passam, sem placar nem recorde
     const kept = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.guitarrero).best));
     await step(p, 'instrumento'); await p.tap('#com-voz'); await p.tap('#cantar-livre'); await p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 20000 }); await at(p, 9000); await both('livre');
+    // A sílaba de agora em brasa (#10), e as já cantadas, douradas: ela anda para a direita dentro do verso
+    const glow = () => p.evaluate(() => { const c = document.querySelector('#jogo'), y = Math.round(c.height * 0.46), w = c.width, d = c.getContext('2d').getImageData(0, y, w, Math.round(c.height * 0.09)).data, xs = []; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 122 && d[i + 2] === 26) xs.push(i / 4 % w); return { n: xs.length, x: xs.reduce((a, b) => a + b, 0) / xs.length / w, line: guitarrero.lyric }; });
+    await at(p, 10300); const early = await glow(); await at(p, 12800); const late = await glow(); assert(early.n > 20 && late.n > 20 && early.line === late.line && late.x > early.x + 0.05, `sílaba acesa: ${JSON.stringify([early, late])}`);
     const free = await p.evaluate(() => [guitarrero.play.hits, guitarrero.play.misses, guitarrero.play.score, guitarrero.play.free]); assert.deepStrictEqual(free, [0, 0, 0, true]); assert.strictEqual(await live(), 0);
     await p.tap('#botao-pausa'); assert.match(await p.textContent('#pausa-parte'), /Cantoria/); await p.tap('#voltar');
     await p.waitForFunction(() => guitarrero.screen === 'fim', null, { timeout: 90000 }); await p.waitForTimeout(900); await both('livre-fim');

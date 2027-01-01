@@ -69,7 +69,7 @@ final class Folk {
     }
 
     void open() { g.go(Game.Screen.YARD); }
-    String name() { return g.yard.place == 1 ? Yard.PLACES[1] : texts.optString("open"); }
+    String name() { return g.yard.place > 0 ? Yard.PLACES[g.yard.place] : texts.optString("open"); }
     String sub() { return texts.optString("sub"); }
     /** A tela Quintal: só o cenário, a volta e o que fazer. */
     void draw(float vw) {

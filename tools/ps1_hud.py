@@ -21,6 +21,8 @@ GONE = ("SIGN", "METER", "BOTTLE", "GLASS", "ROTULO", "BICA", "WOOD", "FRET", "G
 RAW = json.loads((ROOT / "assets/raw/hud3d.json").read_text())
 BOARD = json.loads((ROOT / "assets/raw/ps1_board.json").read_text())
 BOARD_SHEET = Image.open(ROOT / "assets/raw/ps1_board.webp").convert("RGBA")
+PINS = json.loads((ROOT / "assets/raw/ps1_pins.json").read_text())
+PINS_SHEET = Image.open(ROOT / "assets/raw/ps1_pins.webp").convert("RGBA")
 SHEET = Image.open(ROOT / "assets/raw/hud3d.webp").convert("RGBA")
 # Cada conjunto: pontos da tela por ponto da folha (o pixel é estreito: 1,6 na horizontal) e o ponto da folha que é a origem no jogo
 SETS = {"S": (.255, .170, (280, 262.1)), "J": (.262, .1637, (220, 155.7)), "Z": (.270, .1688, (290, 460))}
@@ -274,22 +276,53 @@ class Hole:
         raise SystemExit(f"VRAM cheia: não coube {w}x{h} da HUD")
 
 
+def colors(name, im, kw):
+    """A peça em cores contadas: (pontos, paleta completa, bits)."""
+    q, got = Vram(), {}                                            # só para reduzir as cores do mesmo jeito
+    q.add_indexed = lambda n, idx, pal, bpp, small=False: got.update(idx=idx, pal=pal, bpp=bpp)
+    q.add(name, im, **kw)
+    n = 16 if got["bpp"] == 4 else 256
+    return got["idx"], (list(got["pal"]) + [0] * n)[:n], got["bpp"]
+
+
+def tim(pal, bpp, cx, cy, x, y, ww, hh, data):
+    n = len(pal)
+    return (struct.pack("<II", 0x10, 8 | (bpp == 8)) + struct.pack("<I4H", 12 + n * 2, cx, cy, n, 1) + struct.pack(f"<{n}H", *pal)
+            + struct.pack("<I4H", 12 + len(data), x, y, ww, hh) + data)
+
+
+def skins(where):
+    """Os botões da Barraca do Seu Zé (ps1_pins.py): cada jogo é um pacote que entra no lugar exato dos pinos e das ondas da casa."""
+    out = []
+    for k in range(len({n.split(".")[0] for n in PINS})):
+        tims = []
+        for i in range(6):
+            for n, src in ((f"GEM{i}", f"GEM{i}"), (f"GEM_SP{i}", f"GEM_SP{i}"), (f"WAVE{i}", f"WAVE{i}"), (f"WAVE_SP{i}", f"WAVE{i}")):
+                x, y, w, h = PINS[f"{k}.{src}"]
+                im = PINS_SHEET.crop((x, y, x + w, y + h))
+                for name, size, kw in ((n, (47, 23, .6), {}), (n + "_S", (23, 11, .4), {})) if n[0] == "G" else ((n, (47, 23, .35), {"additive": True}),):
+                    idx, pal, bpp = colors(name, shrink(im, size[0], size[1], crisp=size[2]), kw)
+                    px, py, ww, hh, cx, cy = where[name]
+                    full = np.zeros((hh, ww * 4), np.uint8)
+                    full[:idx.shape[0], :idx.shape[1]] = idx
+                    assert bpp == 4
+                    tims.append(tim(pal, 4, cx, cy, px, py, ww, hh, (full[:, ::2] | full[:, 1::2] << 4).tobytes()))
+        out.append(b"TEXP" + struct.pack("<I", len(tims)) + b"".join(tims))
+    print(f"  {len(out)} jogos de botões da Barraca: {sum(map(len, out)) // 1024} KB no executável")
+    return out
+
+
 def pack(V, todo):
     """Encaixa um grupo de peças na VRAM; devolve o pacote de .TIM e a linha de cada peça."""
-    hole, tims, rows, sheet = Hole(V), [], [], []
+    hole, tims, rows, sheet, where = Hole(V), [], [], [], {}
     for name, (im, at, kw) in sorted(todo.items(), key=lambda r: -r[1][0].width * r[1][0].height * (2 if r[1][2].get("bpp") == 8 else 1)):
         im, kw = im.convert("RGBA"), dict(kw)
         snug = kw.pop("snug", False)
-        q = Vram()                                                 # só para reduzir as cores do mesmo jeito
-        got = {}
-        q.add_indexed = lambda n, idx, pal, bpp, small=False: got.update(idx=idx, pal=pal, bpp=bpp)
-        q.add(name, im, **kw)
-        bpp, n = got["bpp"], 16 if got["bpp"] == 4 else 256
-        pal = (list(got["pal"]) + [0] * n)[:n]
-        p, x, y, ww, hh, data = hole.put(got["idx"], bpp, snug)
+        idx, pal, bpp = colors(name, im, kw)
+        p, x, y, ww, hh, data = hole.put(idx, bpp, snug)
         cx, cy = hole.clut(bpp)
-        tims.append(struct.pack("<II", 0x10, 8 | (bpp == 8)) + struct.pack("<I4H", 12 + n * 2, cx, cy, n, 1) + struct.pack(f"<{n}H", *pal)
-                    + struct.pack("<I4H", 12 + len(data), p["x"] + x, p["y"] + y, ww, hh) + data)
+        where[name] = p["x"] + x, p["y"] + y, ww, hh, cx, cy
+        tims.append(tim(pal, bpp, cx, cy, *where[name][:4], data))
         rows.append((name, x * (4 if bpp == 4 else 2), y, im.width, im.height, (bpp == 8) << 7 | (p["y"] >> 8) << 4 | p["x"] >> 6, cy << 6 | cx >> 4, *at))
         sheet.append((name, im))
     rows.sort(key=lambda r: list(todo).index(r[0]))
@@ -297,27 +330,29 @@ def pack(V, todo):
     assert len(pak) % 4 == 0
     free = sum((~b).sum() for b in hole.busy) * 2 / 1024
     print(f"  {len(tims)} peças, {hole.used / 1024:.1f} KB de VRAM, sobram {free:.1f} KB, {len(hole.free4)} paletas de 16 cores e {len(hole.free8)} de 256; {len(pak) // 1024} KB no executável")
-    return pak, rows, sheet
+    return pak, rows, sheet, where
 
 
 def build(V, outdir):
     """Dois pacotes no mesmo lugar da VRAM: a praça só aparece antes da música; com a cortina fechada, a HUD volta por cima."""
     print("  HUD e esteira do PS1, e praça da entrada:")
-    pak, rows, sheet = pack(V, {**pieces(), **board()})
-    pak2, rows2, sheet2 = pack(V, plaza())
+    pak, rows, sheet, where = pack(V, {**pieces(), **board()})
+    pak2, rows2, sheet2, _ = pack(V, plaza())
+    sets = skins(where)
     rows, sheet = rows + rows2, sheet + sheet2
     marks = [(f"{k}_{n.upper()}", *mark(k, n)) for k, ns in MARKS.items() for n in ns]
     H = ["// Gerado por tools/ps1_hud.py. Não edite.", "#pragma once", '#include "assets_gen.h"',
          "typedef struct { Sprite s; int8_t x, y; } HudSpr;      // x, y: canto do desenho, contado da origem do conjunto", "enum {"]
-    H += [f"\tH_{r[0]}," for r in rows] + ["\tH_COUNT", "};", "extern const HudSpr hud_spr[H_COUNT];", "extern const uint32_t hud_pak[], plaza_pak[];"]
+    H += [f"\tH_{r[0]}," for r in rows] + ["\tH_COUNT", "};", "extern const HudSpr hud_spr[H_COUNT];", "extern const uint32_t hud_pak[], plaza_pak[];",
+          f"#define PIN_SETS {len(sets)}", "extern const uint32_t *const pin_paks[PIN_SETS];"]
     H += [f"#define M_{n}_X {x}\n#define M_{n}_Y {y}" for n, x, y in marks]
     (outdir / "hud_gen.h").write_text("\n".join(H) + "\n")
     C = ['#include "hud_gen.h"', "const HudSpr hud_spr[H_COUNT] = {"]
     C += [f"\t{{{{{u}, {v}, {w}, {h}, 0x{t:x}, 0x{c:x}}}, {ax}, {ay}}}, // {n}" for n, u, v, w, h, t, c, ax, ay in rows]
-    for name, p in (("hud_pak", pak), ("plaza_pak", pak2)):
+    for name, p in (("hud_pak", pak), ("plaza_pak", pak2), *((f"pins{i}", p) for i, p in enumerate(sets))):
         words = struct.unpack(f"<{len(p) // 4}I", p)
         C += ["};", f"const uint32_t {name}[] = {{"] + ["\t" + ", ".join(f"0x{w:x}" for w in words[i:i + 16]) + "," for i in range(0, len(words), 16)]
-    (outdir / "hud_gen.c").write_text("\n".join(C + ["};"]) + "\n")
+    (outdir / "hud_gen.c").write_text("\n".join(C + ["};", "const uint32_t *const pin_paks[PIN_SETS] = {" + ", ".join(f"pins{i}" for i in range(len(sets))) + "};"]) + "\n")
 
     im, x, y, row = Image.new("RGBA", (640, 1100), (54, 60, 84, 255)), 0, 0, 0
     for _, s in sheet:

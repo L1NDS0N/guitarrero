@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "play.h"
 #include "audio.h"
+#include "save.h"
 #include "hud_gen.h"
 
 #define LONG_MS 2100
@@ -91,5 +92,5 @@ void entrance(void) {
 #ifdef AUTOPLAY
 	printf("[ENTRADA] cpu=%d gpu=%d\n", prof_cpu, prof_gpu);
 #endif
-	gfx_upload_pak(hud_pak);                   // espera o último quadro da praça; o próximo já é a cortina fechada
+	hud_load(save.pins);                   // espera o último quadro da praça; o próximo já é a cortina fechada
 }

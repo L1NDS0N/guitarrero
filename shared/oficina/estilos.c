@@ -109,14 +109,37 @@ ST rupestre(int c) {
         set(o, 186 * v, 142 * v, 96 * v); mix(o, 214, 186, 146, nz(66, 45, X, Y) * .5f); mix(o, 120, 72, 48, nz(67, 26, X, Y * .37f) * .5f - .35f); w = 1 + nz(73, 14, X, Y) * .1f; mix(o, 126 * w, 34 * w, 20 * w, m * .9f);
         norm(a1, z, i, j, .8f, 0); mul(o, (.25f + lam(-.55f, -.5f, .66f)) * (1 - mn(.45f, mx(0, a3[z] - a1[z]) * 6))); }
 }
+/** Escreve em a, por cima do que há: linhas separadas por \n, com o meio em x e y (raios); tall, a altura da letra; wide, a largura que não pode passar; lean, a subida para a direita.
+    fat: quanto a letra engorda, em linhas, para o contorno. side: -1 encosta na esquerda de x, 0 no meio, 1 na direita. font: 0 cartaz, 1 prancha, 2 fita. */
+static int tipo(int font, int code) { for (int k = 0; k < TIPOS; k++) if (TIPO[k].font == font && TIPO[k].code == code) return k; return -1; }
+ST say(float *a, int font, const u8 *s, int n, float x, float y, float tall, float wide, float lean, int side, float fat) {
+    float most = 0, w = 0, k = tall / 14; int rows = 1; for (int i = 0; i <= n; i++) if (i == n || s[i] == '\n') { most = mx(most, w); w = 0; rows += i < n; } else { int t = tipo(font, s[i]); if (t >= 0) w += TIPO[t].step; }
+    if (most * k > wide) k = wide / most;
+    float px = k * R; int row = 0;
+    for (int i = 0, from = 0; i <= n; i++) if (i == n || s[i] == '\n') {
+        w = 0; for (int e = from; e < i; e++) { int t = tipo(font, s[e]); if (t >= 0) w += TIPO[t].step; }
+        float X0 = CX + x * R - (side < 0 ? 0 : side ? w : w / 2) * px, Y0 = CY - y * R + ((row - (rows - 1) / 2.f) * 19 + 7) * px;      // Y0: o pé das letras
+        for (int e = from; e < i; e++) { int t = tipo(font, s[e]); if (t < 0) continue;
+            int gw = TIPO[t].w; const u8 *g = TINTA + TIPO[t].at; float up = lean * (X0 - CX), x0 = X0 - BEIRA * px, y0 = Y0 - 20 * px - up;
+            for (int j = (int) mx(0, y0); j < H && j < y0 + ALTO * px; j++) for (int q = (int) mx(0, x0); q < W && q < x0 + gw * px; q++) {
+                float u = (q + .5f - x0) / px - .5f, v = (j + .5f - y0) / px - .5f; int p = (int) fl(u), r = (int) fl(v); if (p < 0 || r < 0 || p >= gw - 1 || r >= ALTO - 1) continue; u -= p; v -= r;
+                const u8 *c = g + r * gw + p; float d = ((c[0] * (1 - u) + c[1] * u) * (1 - v) + (c[gw] * (1 - u) + c[gw + 1] * u) * v - 128) * BEIRA / 127;
+                a[j * W + q] = mx(a[j * W + q], soft(d + fat, mx(.25f, 1.2f / px))); }
+            X0 += TIPO[t].step * px; }
+        row++; from = i + 1; }
+}
+static void clean(float *a) { for (int i = 0; i < N; i++) a[i] = 0; }
 ST lambe(int c) {
+    clean(a2); clean(a3); if (!c && many) { int amp = W > H; float y = amp ? -.83f : -.96f, tall = amp ? .3f : .27f; say(a3, 0, word, many, 0, y, tall, 2.3f, .045f, 0, 0); say(a2, 0, word, many, 0, y, tall, 2.3f, .045f, 0, 2.2f); }
     float co = .99875f, si = .04998f, ta = .8253f, tb = .5646f, p = mx(.026f, 3.4f / R), w = mx(.16f, 1.1f / (p * R));
     EACH { AT float v = 1 + nz(81, 3, X, Y) * .08f + nz(82, 40, X, Y) * .12f, d = DD, in = IN; set(o, 26 * v, 25 * v, 27 * v);
         if (!c) { static const float dr[4][3] = {{-.7f, .02f, 1.5f}, {-.3f, .016f, 1.95f}, {.24f, .022f, 1.7f}, {.62f, .016f, 1.35f}}; float s = ex(-pw(hyp(X / 1.1f, Y - .15f) / .98f, 6)) * (1 + nz(83, 1.5f, X, Y) * .12f); for (int k = 0; k < 4; k++) if (Y < -.3f && Y > -dr[k][2]) s = mx(s, soft(dr[k][1] * (1 + .3f * Y / dr[k][2]) - ab(X - dr[k][0]), 1.5f / R)); mix(o, 238, 34, 112, s * .96f); }
         float x = X * co + Y * si, y = Y * co - X * si, e = c ? 9 : mn(mn(x + 1.22f, 1.2f - x), mn(y + 1.3f, 1.4f - y)) + nz(85, 18, X, Y) * .013f, inn; if (e < 0) { float t = mn(e + .03f, 0) / .03f; mul(o, 1 - .5f * ex(-t * t)); }
         mix(o, 250, 246, 236, soft(e, 1.5f / R)); inn = soft(e - .02f - nz(89, 7, X, Y) * .008f, 1.5f / R); v = 1 + nz(88, 60, X, Y) * .05f; mix(o, 228 * v, 220 * v, 200 * v, inn);
         float t = in ? cl((L[z] - .32f) * 1.7f + .2f) : cl(.96f - ex(-d * d * 11) * .55f), k = soft(sq((1 - t) * .62f) - hyp(fr((X * ta + Y * tb) / p) - .5f, fr((Y * ta - X * tb) / p) - .5f), w); k = mx(k, mx(edge[z], rim[z] > .4f && !in)); k = mx(k, soft(.2f - t, .08f)); k *= 1 - cl(nz(89, 2, X, Y) * .5f + nz(90, 3, X * .08f, Y) * .6f - 1.25f); mix(o, 20, 18, 20, k * inn);
-        if (!c) { float b = .07f + ab(Y + 1.02f - X * .045f) - .2f; mix(o, 246, 214, 20, soft(-b, 1.5f / R) * .97f * (1 - cl(nz(91, 2, X, Y) * .5f + nz(92, 3, X, Y) * .3f - 1.2f)) * (ab(X) < 1.32f)); } }
+        if (!c && !many) { float b = .07f + ab(Y + 1.02f - X * .045f) - .2f; mix(o, 246, 214, 20, soft(-b, 1.5f / R) * .97f * (1 - cl(nz(91, 2, X, Y) * .5f + nz(92, 3, X, Y) * .3f - 1.2f)) * (ab(X) < 1.32f)); }
+        if (a2[z] > 0) { mix(o, 20, 18, 20, a2[z]); if (a2[z] > .5f) M[z] = 1; }      // o grito passa por cima da tela do amplificador, como um adesivo
+        if (a3[z] > 0) mix(o, 246, 214, 20, a3[z] * .97f * (1 - cl(nz(91, 2, X, Y) * .5f + nz(92, 3, X, Y) * .3f - 1.2f))); }
 }
 ST linhas(int c) {
     copy(a1, h); blur(a1, .0055f); float st = mx(.0375f, 4.6f / R) * R, th = mx(.01f * R, 1.25f); int n = (int) ((H + .5f * R) / st);
@@ -174,15 +197,17 @@ ST ferro(int c) {
 }
 ST prancha(int c) {
     float s = mx(.0135f, 2.6f / R), w = 1.2f / R; copy(a1, M); blur(a1, .004f);
+    clean(a2); if (!c && many) { if (W > H) { int n = 0; for (int i = 0; i < many; i++) if (word[i] != '\n') word[n++] = word[i]; else if (n && word[n - 1] == '-') n--; else word[n++] = ' '; many = n; say(a2, 1, word, many, -1.42f, -1.17f, .085f, 1.6f, 0, -1, 0); } else say(a2, 1, word, many, -.87f, -1.62f, .105f, .66f, 0, 0, 0); }
     EACH { AT float in = IN, v = 1 + nz(31, 70, X, Y) * .035f + nz(32, 2, X, Y) * .018f, bx = mn(i, W - i) / R, by = mn(j, H - j) / R; set(o, 232 * v, 218 * v, 184 * v); mix(o, 170, 120, 66, mn(.7f, mx(0, nz(33, 50, X, Y) * .4f - .45f + cl(mx(.325f - bx, .5f - by) * 1.6f))));
         float k = 0, d = DD; if (in) { float t[3]; tint(t, z); for (int e = 0; e < 3; e++) t[e] = mn(255, t[e] * 1.15f + 40); mix(o, t[0], t[1], t[2], a1[z] * (.55f + nz(35, 20, X, Y) * .06f)); cell(X, Y, s, 4, .45f); float r = sq(cl(.95f - L[at(cpx, cpy)] * 1.5f)) * s * .73f; k = mx(soft(r - ca, w), edge[z] * .95f); }
         else { k = soft(tri((X + Y) * 32 * mn(1, R / 210)) - .62f, .4f) * ex(-d * d * 69) * (X > 0 || Y < -.3f) * .6f; if (rim[z] > .55f) k = 1; }
-        if (!c) { float f = mn(bx, by) - .135f; k = mx(k, mx(soft(.004f - ab(f), w), soft(.0025f - ab(f - .03f), w) * .8f)); } mix(o, 44, 30, 24, k); }
+        if (!c) { float f = mn(bx, by) - .135f; k = mx(k, mx(soft(.004f - ab(f), w), soft(.0025f - ab(f - .03f), w) * .8f)); } mix(o, 44, 30, 24, mx(k, a2[z] * .9f)); }
 }
 ST vhs(int c) {
-    static P3 f0 = {14, 6, 44};
+    static P3 f0 = {14, 6, 44}; clean(a1);
+    if (!c && many) { static const u8 play[] = "PLAY", at[] = "SP 0:13:06"; int amp = W > H; say(a1, 2, play, 4, amp ? -1.5f : -1.24f, amp ? -1.165f : -1.96f, amp ? .095f : .13f, 1, 0, -1, 0); say(a1, 2, at, 10, amp ? 1.5f : 1.24f, amp ? -1.165f : -1.96f, amp ? .095f : .13f, 1.2f, 0, 1, 0); }
     EACH { AT float d = hyp(X, Y - .25f); if (IN) { put(o, f0); mix(o, 90, 30, 190, L[z] * 2.4f); mix(o, 80, 250, 250, (L[z] - .42f) * 1.9f); mix(o, 255, 40, 60, red[z]); }
-        else { set(o, 20, 8, 60); mix(o, 255, 60, 130, (2.2f - Y) / 3.4f); mix(o, 255, 170, 60, (-Y - .1f) / 1.4f); float su = soft(1.12f - d, 1.6f / R), y = .6f - Y, t = cl((1.1f - Y) / 2); if (y > 0) su *= 1 - soft(tri(Y * 7) - (.98f - mn(y, 1.8f) * .42f), 24 / R); mix(o, 255, 220 - 170 * t, 90 + 50 * t, su); if (rim[z] > .3f) set(o, 255, 60, 170); } }
+        else { set(o, 20, 8, 60); mix(o, 255, 60, 130, (2.2f - Y) / 3.4f); mix(o, 255, 170, 60, (-Y - .1f) / 1.4f); float su = soft(1.12f - d, 1.6f / R), y = .6f - Y, t = cl((1.1f - Y) / 2); if (y > 0) su *= 1 - soft(tri(Y * 7) - (.98f - mn(y, 1.8f) * .42f), 24 / R); mix(o, 255, 220 - 170 * t, 90 + 50 * t, su); if (rim[z] > .3f) set(o, 255, 60, 170); } mix(o, 240, 240, 240, a1[z]); }
     float *t[3] = {a1, a2, a3}; for (int i = 0; i < N; i++) for (int k = 0; k < 3; k++) t[k][i] = C[i * 3 + k];
     EACH { AT float y = Y * 1.f; int s = (int) (nz(3, 9, 0, Y) * .012f * R + (c ? 0 : ab(y - 1.05f) < .032f ? .15f : ab(y - .09f) < .02f ? -.115f : ab(y + .74f) < .055f ? .225f : ab(y + 1.63f) < .015f ? -.175f : 0) * R), sh = (int) (.028f * R + .5f); if (sh < 1) sh = 1;
         for (int k = 0; k < 3; k++) { int x = i + s + (k - 1) * sh; o[k] = t[k][j * W + (x < 0 ? 0 : x >= W ? W - 1 : x)]; } mul(o, j & 1 ? 1.08f : .84f); float n = nz(5, 1.4f, X, Y) * 9; if (!c && (ab(y - 1.05f) < .05f || ab(y + .74f) < .075f) && rnd(i, j, 6) > .44f) n += 60 * (1 + rnd(j / 2, 0, 7)); add(o, 1, 1, 1, n); }

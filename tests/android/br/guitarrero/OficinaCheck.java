@@ -86,7 +86,7 @@ final class OficinaCheck {
                 for (int k = 0; k < 4; k++) same(i, "pintura " + k, o.getJSONArray("paints").getJSONArray(i).getString(k), sum(all[k]));
             }
             JSONArray whole = o.getJSONArray("wholes");
-            Oficina.Piece z = new Oficina.Piece(); z.w = o.getInt("w"); z.h = o.getInt("h");
+            Oficina.Piece z = new Oficina.Piece(); z.w = o.getInt("w"); z.h = o.getInt("h"); z.cry = "CARNIÇA"; z.latin = "Bos\ntaurus";
             byte[] planes = Pintor.relief(px, o.getInt("wide"), z.w, z.h);
             for (int i = 0; i < whole.length(); i++) {
                 JSONArray k = whole.getJSONArray(i);

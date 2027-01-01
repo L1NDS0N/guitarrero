@@ -379,7 +379,7 @@ async function load(song) {
 // Não segura a música: a letra entra quando chegar
 let lyrics = null, leads = [], sings = [], jaw = null, views = [];     // leads: onde é solo vocal; sings: onde há voz; jaw: o quanto a boca abre; views: quando a câmera chega perto
 const lens = now => lensOf(shown.still || tall() ? 0 : opt.cam, views, now);
-const sung = l => { setLyrics(l); leads = vocals(chart, l); sings = voices(chart, l); jaw = mouth(chart); views = shots(chart, leads); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
+const sung = l => { setLyrics(l, chart?.melody); leads = vocals(chart, l); sings = voices(chart, l); jaw = mouth(chart); views = shots(chart, leads); }, within = (list, now) => list.some(([a, b]) => now >= a && now < b);
 const lyricsApi = (local && new URLSearchParams(location.search).get('letras')) || LYRICS;
 async function findLyrics(song) {
   const ch = chart, found = await lyricsFor(lyricsApi, song, ch, cat.lead_ms);

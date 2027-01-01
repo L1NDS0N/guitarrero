@@ -1,6 +1,7 @@
 // A Feira (issue 31), no lugar do quintal: a praça vem pintada de tools/feira.py em três luzes, a do céu, a das lâmpadas e a do fogo, que se somam aqui.
 // O multiplicador acende a feira, o fogo clareia o chão e as barracas na cor dele, e a gente, as bandeirinhas e as lâmpadas se mexem com a música.
 #include "feira_gen.h"
+static int way_sky(void), way_yard(void);      // a Encruzilhada, em encruzilhada.c
 
 static int lamps, glee;            // quanto as lâmpadas estão acesas, e quanto a gente se anima, 0..4096
 
@@ -18,7 +19,7 @@ static int blend(int a, int b, int k) { return a + ((b - a) * k >> 12); }
 static int fair_sky(int hor) {
 	static const int16_t on[5] = {700, 2500, 3000, 3600, 4096};
 	(void) hor;
-	if (!outdoors) return 0;
+	if (outdoors != 1) return way_sky();
 	extra = fair_at;
 	int to = S->dead ? on[0] : S->haunt ? 4096 : on[clampi(S->mult, 1, 4)], up = clampi((S->mult - 1) * 1100, 0, 3300) + (S->star ? 800 : 0);
 	lamps = ease(lamps, to, 4);
@@ -35,11 +36,11 @@ static int fair_sky(int hor) {
 }
 
 static int fair_ground(void) { return outdoors; }
-static int fair_eyes(void) { return outdoors; }
+static int fair_eyes(void) { return outdoors == 1; }
 
 // A gente, as bandeirinhas e o clarão de cada lâmpada
 static int fair_yard(void) {
-	if (!outdoors) return 0;
+	if (outdoors != 1) return way_yard();
 	Rgb c = RGB(blend(66, 128, lamps), blend(62, 128, lamps), blend(72, 128, lamps));
 	if (star_mix) c = RGB(blend(c.r, 74, star_mix), blend(c.g, 104, star_mix), blend(c.b, 150, star_mix));
 	for (int i = 0; i < FAIR_FOLK; i++) {
@@ -75,7 +76,7 @@ static int fair_yard(void) {
 
 // As chamas de sempre, menores e erguidas até a borda do tacho: atrás delas há céu claro e casa branca
 static int fair_fire(void) {
-	if (!outdoors) return 0;
+	if (outdoors != 1) return 0;
 	MATRIX m = cam;
 	int lv = fire_lvl;
 	Rgb was = tint;

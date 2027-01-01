@@ -51,6 +51,31 @@ typedef struct {
 } Hud;
 static Hud hud[2];
 
+static void spr_at(int z, int id, int x, int y, int w, int h, Rgb c) {
+	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
+	quad_spr(z, &hud_spr[id].s, p, c, 0);
+}
+
+/* A HUD na VRAM, com os botões da Barraca (tools/ps1_pins.py) por cima dos da casa; pins 0: os da casa. */
+void hud_load(int pins) {
+	gfx_upload_pak(hud_pak);
+	if (pins > 0 && pins <= PIN_SETS) gfx_upload_pak(pin_paks[pins - 1]);
+}
+
+/* Os seis botões em duas fileiras, com a onda pulsando num de cada vez: a vitrine da Barraca. */
+void hud_pins(int z, int x, int y, int t) {
+	static const Rgb ink[6] = {{40, 128, 50}, {128, 40, 36}, {128, 112, 30}, {40, 70, 128}, {128, 76, 24}, {110, 44, 128}};
+	int on = t / 40 % 6, k = 128 - t % 40 * 3;
+	for (int i = 0; i < 6; i++) {
+		int px = x + i % 3 * 62, py = y + i / 3 * 32;
+		spr_at(z, H_GEM0 + 2 * i, px, py, 47, 23, WHITE);
+		if (i == on) {
+			DVECTOR p[4] = {{px - 8, py - 6}, {px + 55, py - 6}, {px - 8, py + 29}, {px + 55, py + 29}};
+			quad_spr(z + 1, &hud_spr[H_WAVE0 + i].s, p, rgb_scale(ink[i], k * 32), F_ADD);
+		}
+	}
+}
+
 void hud_reset(void) {
 	for (int i = 0; i < 2; i++) hud[i] = (Hud) {.needle = ROCK_MAX * 8, .logs = 3, .sang_at = -SING_GAP, .coin = {{-FALL}, {-FALL}}, .pour_at = -9999, .face = SULKY, .arm = SULK};
 }
@@ -109,11 +134,6 @@ static void draw_scale(Player *p, Hud *h, int x, int y) {
 }
 
 /* ---------------------------------------------------------------- medalhÃ£o do multiplicador, botija e placas */
-
-static void spr_at(int z, int id, int x, int y, int w, int h, Rgb c) {
-	DVECTOR p[4] = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
-	quad_spr(z, &hud_spr[id].s, p, c, 0);
-}
 
 static void jar_step(Hud *h, const Player *p) {
 	static const uint8_t star[5] = {0, 50, 70, 85, 95};          // ouro pelas notas acertadas, nos degraus das estrelas

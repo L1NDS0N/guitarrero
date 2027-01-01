@@ -6,7 +6,7 @@
 #endif
 #if WIDE
 extern int view_w;                    // largura da tela, na conta de 240 linhas: 683 em 16:9, 854 em 20:9
-extern int outdoors;                  // a cena é na Feira (shared/cena/feira.c), sem a casa, a cerca nem o mato: só vem quem não precisa deles
+extern int outdoors;                  // 1: a cena é na Feira (shared/cena/feira.c); 2: na Encruzilhada (encruzilhada.c). Sem a casa e a cerca, só vem quem não precisa delas
 #else
 #define outdoors 0
 #define view_w 683

@@ -16,7 +16,8 @@ typedef struct {               // gravado no Memory Card, m√∫ltiplo de 128 bytes
 	struct { uint16_t hash; uint8_t stars[2]; } rec[SAVE_RECS];   // estrelas: 0 = n√£o venceu
 	uint8_t  silent;               // jogar sem ouvir: tamb√©m era enchimento
 	uint8_t  no_tricks;            // manobras do manche, idem
-	uint8_t  pad2[66];
+	uint8_t  own_pins, pins;       // botıes da esteira: comprados (bits; o 0, da casa, È de todos) e em uso, idem
+	uint8_t  pad2[64];
 	uint32_t sum;
 } Save;
 _Static_assert(sizeof(Save) == 512, "Save");

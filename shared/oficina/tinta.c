@@ -46,10 +46,11 @@ static __attribute__((noinline)) void line(float *f, int n, int st) {
 }
 static __attribute__((noinline)) void far(float *f) { for (int x = 0; x < W; x++) line(f + x, H, W); for (int y = 0; y < H; y++) line(f + y * W, W, 1); }
 
+static int many;
 EX(fig_at) u8 *fig_at(int s, int w, int hh) { fw[s] = w; fh[s] = hh; return fig[s]; }
 EX(out_at) u8 *out_at(void) { return out; }
 EX(scene) void scene(int w, int hh, float r, float cx, float cy, float coarse) {
-    W = w; H = hh; N = w * hh; R = r; CX = cx; CY = cy; q = coarse;
+    W = w; H = hh; N = w * hh; R = r; CX = cx; CY = cy; q = coarse; many = 0;
     for (int i = 0; i < N; i++) h[i] = M[i] = edge[i] = red[i] = horn[i] = L[i] = 0;
 }
 static inline float get(u8 *p, int w, int hh, float x, float y) {
@@ -133,6 +134,8 @@ static __attribute__((noinline)) void vitral(int c, float cr, float cg, float cb
     blur(a2, .0075f);
     EACH { AT float gx, gy, s = 1 - a2[z], f = a3[z] + .25f * s * a3[z]; for (int k = 0; k < 3; k++) o[k] *= f; slope(a2, z, i, j, &gx, &gy); gx *= -.05f; gy *= -.05f; float l = mx(0, (-.5f * gx - .6f * gy + .48f) / sq(gx * gx + gy * gy + .64f) / .985f), v = .2f + 1.3f * l; mix(o, 66 * v, 64 * v, 70 * v, a1[z]); }
 }
+#include "letras_gen.h"
+static u8 word[64];                                         // o que o cartaz e a prancha dizem; many 0, sem letras, também no VHS
 #include "estilos.c"
 /** Tela do alto-falante: tecido e o cone por baixo, menos onde há adesivo. */
 EX(grille) void grille(float x0, float y0, float x1, float y1, float sx, float sy, float sr, int lit) {
@@ -162,6 +165,8 @@ EX(wave) void wave(int kind, float t, int rgb) {
         }
         for (int q = 0; q < 3; q++) o[q] = (u8) mn(255, c[q]); o[3] = (u8) (cl(a) * 255); }
 }
+/** Onde escrever n letras (Latin-1), entre scene e paint. */
+EX(words) u8 *words(int n) { many = n < 64 ? n : 64; return word; }
 EX(paint) void paint(int style, int lane, int rgb) {
     ck++;
     float r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255; ready();

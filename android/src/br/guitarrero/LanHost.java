@@ -35,6 +35,7 @@ final class LanHost {
         default String title(String id) { return ""; }       // para a lista de salas em jogo
         int notes(String id, int diff, String part);
         boolean plays(String id, String part);              // tem notas deste instrumento
+        default int melody(String id) { return 0; }         // trechos da melodia, para cantar
     }
 
     private static final String[] WORDS = ("FOGO SACI LOBO MULA LUAR BOTO IARA CUCA FOLE BODE GALO COCO XOTE ONCA TATU SAPO CIPO MATA RODA " +
@@ -84,6 +85,7 @@ final class LanHost {
         long lastCast, joked;
         double swing;
         ScheduledFuture<?> gone;
+        int lag;                                            // de quem canta: o atraso do microfone
         Boolean crowd;                                      // deixa assistirem; null: aplicativo antigo, que não sabe da plateia
         Crowd.Log log;
         boolean view;                                       // quer ver a esteira da outra pessoa
@@ -97,6 +99,7 @@ final class LanHost {
         String code, phase = "sala", mode = "dupla";
         int lanes = 4, pos, size = 2, next;
         String arrows = "cada", hands = "cada";            // setas: cada pessoa com as suas Opções, todas com, ou todas sem; no celular: livre, só os polegares ou a mão na câmera
+        boolean hear;                                       // a voz de quem canta vai para todos
         boolean same;                                       // mesma dificuldade: vale a de quem manda na sala
         List<JSONObject> list = new ArrayList<>();
         JSONObject now() { return list.get(pos); }
@@ -457,7 +460,7 @@ final class LanHost {
             if (p.conn == null) continue;
             JSONArray ps = new JSONArray();
             for (Player q : r.players) ps.put(player(r, q));
-            p.conn.send(Online.msg("room", "cup", r.cup != null, "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "three", three(r), "size", r.size, "arrows", r.arrows, "hands", r.hands, "sizes", new JSONArray(sizes(r)), "players", ps));
+            p.conn.send(Online.msg("room", "cup", r.cup != null, "room", r.code, "you", i, "key", p.key, "phase", r.phase, "song", r.song(), "list", new JSONArray(r.list), "pos", r.pos, "mode", r.mode, "lanes", r.lanes, "same", r.same, "three", three(r), "size", r.size, "arrows", r.arrows, "hands", r.hands, "hear", r.hear, "sizes", new JSONArray(sizes(r)), "players", ps));
         }
     }
     /** Relógio da sala: a hora do aparelho ao abrir e, daí em diante, só o tempo que passou. Acertar a hora do celular não dá salto. */
@@ -465,9 +468,11 @@ final class LanHost {
     long time() { return zero + (System.nanoTime() - born) / 1000000; }
     private JSONObject card(JSONObject c) { return c == null ? null : Card.clean(c, songs.has(c.optString("id"))); }
     private int length(Room r) { return Card.own(r.now()) ? r.now().optInt("ms") : songs.length(r.song()); }
-    private int notes(Room r, Player p) { return Card.own(r.now()) ? r.now().optJSONArray("notes").optInt(p.diff) : songs.notes(r.song(), p.diff, part(r, p)); }
+    /** Trechos da melodia da música de agora; 0: não há o que cantar. */
+    private int sung(Room r) { return Card.own(r.now()) ? r.now().optInt("voz") : songs.melody(r.song()); }
+    private int notes(Room r, Player p) { return part(r, p).equals("voz") ? sung(r) : Card.own(r.now()) ? r.now().optJSONArray("notes").optInt(p.diff) : songs.notes(r.song(), p.diff, part(r, p)); }
     /** O que a pessoa toca nesta música: a escolha dela fica guardada para a próxima que tiver aquele instrumento. */
-    private String part(Room r, Player p) { return !Card.own(r.now()) && songs.plays(r.song(), p.part) ? p.part : "guitarra"; }
+    private String part(Room r, Player p) { return p.part.equals("voz") && sung(r) > 0 ? "voz" : !Card.own(r.now()) && songs.plays(r.song(), p.part) ? p.part : "guitarra"; }
     private void list(Room r, List<JSONObject> l, int pos) {
         r.list = l; r.pos = pos;
         java.util.Set<String> ids = new java.util.HashSet<>();
@@ -475,7 +480,7 @@ final class LanHost {
         for (Player q : r.players) { q.have.retainAll(ids); q.total = 0; }
     }
     private JSONObject player(Room r, Player q) {
-        JSONObject o = Online.msg("p", "n", q.n, "name", q.name, "pic", q.pic, "wear", q.wear.isEmpty() ? null : new JSONArray(q.wear), "diff", q.diff, "part", part(r, q), "ready", q.ready, "way", q.way, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
+        JSONObject o = Online.msg("p", "n", q.n, "name", q.name, "pic", q.pic, "wear", q.wear.isEmpty() ? null : new JSONArray(q.wear), "diff", q.diff, "part", part(r, q), "lag", q.lag, "ready", q.ready, "way", q.way, "online", q.conn != null, "have", new JSONArray(q.have), "total", q.total);
         o.remove("t");
         return o;
     }
@@ -484,7 +489,7 @@ final class LanHost {
     /* ---------------------------------------------- plateia: o mesmo que server/rooms.js e server/crowd.js */
 
     /** Aberta só se todo mundo que joga sabe dela e deixa: aplicativo antigo não tem como ver nem fechar. */
-    private static boolean open(Room r) { if (r.size > 2 || r.cup != null) return false; for (Player p : r.players) if (p.crowd != Boolean.TRUE) return false; return true; }
+    private boolean open(Room r) { if (r.size > 2 || r.cup != null) return false; for (Player p : r.players) if (p.crowd != Boolean.TRUE || part(r, p).equals("voz")) return false; return true; }
     private void watch(Conn c, String code) {
         if (c.tries >= 5) { c.close(); return; }
         Room r = room;
@@ -549,7 +554,7 @@ final class LanHost {
         if (p.crowd != null && p.conn != null) p.conn.send(Online.msg("stands", "n", r.seats.size(), "open", open(r), "on", p.crowd, "next", p.log == null ? 0 : p.log.next(), "view", seen(r, p)));
     }
     /** A outra pessoa da sala quer ver a esteira desta. Vale mesmo com a plateia fechada: é só para quem joga junto. */
-    private static boolean seen(Room r, Player p) { Player q = r.size == 2 ? other(r, p) : null; return q != null && q.view; }
+    private boolean seen(Room r, Player p) { Player q = r.size == 2 && !part(r, p).equals("voz") ? other(r, p) : null; return q != null && q.view; }
     /** Entrega à pessoa p, na hora, o que falta da partida da outra. */
     private static void peer(Room r, Player p) {
         Player q = r.size == 2 ? other(r, p) : null;
@@ -643,6 +648,7 @@ final class LanHost {
                 for (String s : ARROWS) if (s.equals(m.optString("arrows"))) r.arrows = s;
                 for (String s : HANDS) if (s.equals(m.optString("hands"))) r.hands = s;
                 if (m.opt("same") instanceof Boolean) r.same = m.optBoolean("same");
+                if (m.opt("hear") instanceof Boolean) r.hear = m.optBoolean("hear");
                 for (Player q : r.players) q.ready = false;     // mudou o combinado: todo mundo confirma de novo
                 update(r);
                 return;
@@ -711,6 +717,7 @@ final class LanHost {
                 if (!r.phase.equals("sala")) return;
                 if (m.optBoolean("on") && Card.own(r.now())) for (Player q : r.players) if (!q.have.contains(r.song())) { c.err("falta", r.size == 2 ? "A música ainda não está nos dois aparelhos." : "A música ainda não está em todos os aparelhos."); return; }
                 p.ready = m.optBoolean("on");
+                if (in(m, "lag", 0, 1000)) p.lag = m.optInt("lag");     // o atraso medido do microfone de quem canta
                 update(r);
                 boolean all = r.players.size() > 1;                // quem está na sala e pronto; não espera encher
                 for (Player q : r.players) all &= q.ready && q.conn != null;
@@ -761,7 +768,7 @@ final class LanHost {
 
     private void send(Room r, Player p) {
         if (p.conn == null) return;
-        JSONObject m = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode, "arrows", r.arrows, "hands", r.hands, "part", part(r, p));
+        JSONObject m = Online.msg("load", "song", r.song(), "diff", p.diff, "lanes", r.lanes, "mode", r.mode, "arrows", r.arrows, "hands", r.hands, "hear", r.hear, "part", part(r, p));
         if (r.cast.size() > 2) try {
             JSONArray who = new JSONArray();
             for (Player q : r.cast) { JSONObject o = Online.msg("p", "n", q.n, "name", q.name, "pic", q.pic); o.remove("t"); who.put(o); }

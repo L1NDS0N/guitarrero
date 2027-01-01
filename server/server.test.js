@@ -251,6 +251,24 @@ test('mensagem inválida ou em excesso derruba a conexão', async () => {
   assert.strictEqual((await new Promise(ok => b.ws.once('close', ok))), 4008);
 });
 
+test('cantar na sala: só com melodia, placar com o teto de quem canta, sem plateia, e quem ouve sabe o atraso', async () => {
+  const x = 'd'.repeat(64), y = 'e'.repeat(64), own = { id: `x${x.slice(0, 12)}${y.slice(0, 12)}`, title: 'Minha', artist: '', ms: 60000, size: 1e6, notes: [10, 20, 30, 40], voz: 12, file: x, chart: y };
+  const a = await client(), b = await client(), room = (p, ok) => p.get('room', ok);
+  a.say({ t: 'create', name: 'Ana', v: 3 }); const code = (await a.get('room')).room; b.say({ t: 'join', name: 'Bia', room: code, v: 3 }); await room(b, m => m.players.length === 2);
+  b.say({ t: 'part', part: 'voz' }); a.say({ t: 'set', hear: true });
+  assert.strictEqual((await room(a, m => m.hear)).players[1].part, 'guitarra', 'as músicas de teste não têm melodia');
+  for (const voz of [0, 1.5, '3', 1e5]) { a.say({ t: 'list', list: [{ ...own, voz }] }); assert.strictEqual((await room(a, m => m.song === own.id)).list[0].voz, undefined); }
+  a.say({ t: 'list', list: [own] }); assert.strictEqual((await room(a, m => m.list[0].voz === 12)).players[1].part, 'voz');
+  b.say({ t: 'set', hear: false }); for (const p of [a, b]) { p.say({ t: 'stands', on: true }); p.say({ t: 'have', ids: [own.id] }); }
+  await room(a, m => m.players.every(p => p.have.length)); b.say({ t: 'ready', on: true, lag: 230 }); a.say({ t: 'ready', on: true, lag: 5000 });
+  const la = await a.get('load'), lb = await b.get('load'); assert.deepStrictEqual([la.part, lb.part, la.hear, lb.hear], ['guitarra', 'voz', true, true], 'só quem abriu a sala muda quem ouve');
+  const now = await room(a, m => m.phase !== 'sala'); assert.deepStrictEqual(now.players.map(p => p.lag), [undefined, 230]);
+  a.say({ t: 'loaded' }); b.say({ t: 'loaded' }); await a.get('go');
+  b.say({ t: 'state', score: 50, combo: 13, mult: 1, rock: 500, swing: 0 }); b.say({ t: 'state', score: 60, combo: 12, mult: 1, rock: 500, swing: 0 });
+  assert.strictEqual((await a.get('state')).score, 60, 'sequência maior que a melodia não passa');
+  a.ws.close(); b.ws.close();
+});
+
 test('ligação direta em sala grande: de duas em duas, pelo número de cada pessoa, e na sala pública só entre quem aceitou', async () => {
   const people = [], enter = async m => { const p = await client(); people.push(p); p.say({ name: `Pessoa ${people.length}`, v: 3, ...m }); p.room = await p.get('room'); return p; };
   const a = await enter({ t: 'create' });

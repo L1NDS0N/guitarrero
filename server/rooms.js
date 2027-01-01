@@ -3,7 +3,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { Quota } from './accounts.js';
 import { SEATS, ALL, PACE, CHEERS, CALM, SUM, Log, feed } from './crowd.js';
 import { EVERY, clean as meme } from './memes.js';
-import { songs, board, has, validResult, limit, card, cardLimit, LANES, LIST, int } from './songs.js';
+import { songs, board, has, validResult, limit, card, cardLimit, sung, sungLimit, LANES, LIST, int } from './songs.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXZ', MODES = ['dupla', 'duelo'], POWERS = ['breu', 'corda', 'susto'];
 const PARTS = ['guitarra', 'baixo', 'bateria', 'teclado', 'voz'];      // os de web/js/band.js
@@ -28,7 +28,7 @@ export class Rooms {
 
   /** Sala nova: a de sempre, a do torneio e a do desafio só mudam o que passam aqui. */
   #fresh(o) {
-    const r = { code: o.code ?? newCode(this.all), id: randomBytes(6).toString('hex'), open: false, met: false, next: 0, size: 2, arrows: 'cada', hands: 'cada', phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null, cheers: null, ...o };
+    const r = { code: o.code ?? newCode(this.all), id: randomBytes(6).toString('hex'), open: false, met: false, next: 0, size: 2, arrows: 'cada', hands: 'cada', hear: false, phase: 'sala', list: [{ id: songs.keys().next().value }], pos: 0, mode: 'dupla', lanes: 4, same: false, players: [], timer: null, seats: [], pump: null, cheers: null, ...o };
     this.all.set(r.code, r);
     return r;
   }
@@ -125,17 +125,17 @@ export class Rooms {
   #three(r) { return r.players.every(p => p.v > 1); }         // versão antiga não sabe desenhar 3 trilhas
   #sizes(r) { return r.mode === 'desafio' ? [2] : SIZES.filter(n => n === 2 ? r.players.length < 3 : n >= r.players.length && r.players.every(p => p.v > 2)); }      // versão antiga só conhece sala de duas
   /** O que a pessoa toca nesta música: a escolha dela fica guardada para a próxima que tiver aquele instrumento. */
-  #part(r, p) { const { id, file } = r.list[r.pos]; return !file && has(id, p.part) ? p.part : 'guitarra'; }
+  #part(r, p) { const c = r.list[r.pos], { id, file } = c; return p.part === 'voz' && sung(c) ? 'voz' : !file && has(id, p.part) ? p.part : 'guitarra'; }
   #update(r) {
     if (r.same) for (const p of r.players) p.diff = r.players[0].diff;      // mesma dificuldade: vale a de quem manda na sala
     this.#show(r);
-    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same, open: r.open, met: r.met, size: r.size, arrows: r.arrows, hands: r.hands, sizes: this.#sizes(r), three: this.#three(r), ...(r.cup && { cup: true }),
-      players: r.players.map(q => ({ n: q.n, id: q.id, name: q.name, pic: q.pic, wear: q.wear, diff: q.diff, part: this.#part(r, q), ready: q.ready, near: q.near, way: q.way, online: !!q.conn, have: q.have, total: q.total })) }));
+    r.players.forEach((p, i) => p.conn?.send({ t: 'room', room: r.code, you: i, key: p.key, phase: r.phase, song: r.list[r.pos].id, list: r.list, pos: r.pos, mode: r.mode, lanes: r.lanes, same: r.same, open: r.open, met: r.met, size: r.size, arrows: r.arrows, hands: r.hands, hear: r.hear, sizes: this.#sizes(r), three: this.#three(r), ...(r.cup && { cup: true }),
+      players: r.players.map(q => ({ n: q.n, id: q.id, name: q.name, pic: q.pic, wear: q.wear, diff: q.diff, part: this.#part(r, q), lag: q.lag, ready: q.ready, near: q.near, way: q.way, online: !!q.conn, have: q.have, total: q.total })) }));
   }
   /** A música da vez: do projeto, ou a ficha de uma do Estúdio. */
   #now(r, p) {
     const c = r.list[r.pos], own = !!c.file;
-    return { id: c.id, own, ms: own ? c.ms : songs.get(c.id).length_ms, top: p && (own ? cardLimit(c, p.diff, r.lanes) : limit(c.id, p.diff, r.lanes, this.#part(r, p))) };
+    return { id: c.id, own, ms: own ? c.ms : songs.get(c.id).length_ms, top: p && (this.#part(r, p) === 'voz' ? sungLimit(sung(c)) : own ? cardLimit(c, p.diff, r.lanes) : limit(c.id, p.diff, r.lanes, this.#part(r, p))) };
   }
   #list(r, list, pos = 0) {
     r.list = list; r.pos = pos;
@@ -180,7 +180,7 @@ export class Rooms {
   /* ---------------------------------------------- plateia (crowd.js) */
 
   /** Aberta só se todo mundo que joga sabe dela e deixa: aplicativo antigo não tem como ver nem fechar. */
-  #open(r) { return r.size === 2 && !r.cup && r.players.every(p => p.crowd === true); }
+  #open(r) { return r.size === 2 && !r.cup && r.players.every(p => p.crowd === true && this.#part(r, p) !== 'voz'); }      // quem canta não anota a partida para a plateia
   /** Assiste por um toque na lista: só enquanto a sala for pública. */
   look(conn, id) {
     const r = [...this.all.values()].find(q => q.id === id);
@@ -240,7 +240,7 @@ export class Rooms {
   #count(r) { for (const p of r.players) this.#tell(r, p); }
   #tell(r, p) { if (p.crowd !== undefined) p.conn?.send({ t: 'stands', n: r.seats.length, open: this.#open(r), on: p.crowd, next: p.log?.next ?? 0, view: this.#seen(r, p) }); }
   /** A outra pessoa da sala quer ver a esteira desta. Vale mesmo com a plateia fechada: é só para quem joga junto. */
-  #seen(r, p) { return r.size === 2 && !!this.#other(r, p)?.view; }
+  #seen(r, p) { return r.size === 2 && this.#part(r, p) !== 'voz' && !!this.#other(r, p)?.view; }
   /** Entrega à pessoa p, na hora, o que falta da partida da outra. */
   #peer(r, p) { const q = r.size === 2 && this.#other(r, p); if (q && p.view && p.conn && r.phase === 'tocando') feed(p.conn, [q], r.at, p.seen); }
   /** De vez em quando, depois do que é de quem joga; quem está com a ligação lenta recebe o resto na volta seguinte. */
@@ -278,6 +278,7 @@ export class Rooms {
         if (this.#sizes(r).includes(m.size) && m.size !== r.size) { r.size = m.size; if (m.size > 2) this.#clear(r, 'fechada'); this.#count(r); }
         if (ARROWS.includes(m.arrows)) r.arrows = m.arrows;
         if (HANDS.includes(m.hands)) r.hands = m.hands;
+        if (typeof m.hear === 'boolean') r.hear = m.hear;
         if (typeof m.same === 'boolean' && r.mode !== 'desafio') r.same = m.same;
         if (typeof m.open === 'boolean' && r.mode !== 'desafio') {              // não muda a partida: ninguém precisa confirmar de novo
           r.open = m.open;
@@ -330,6 +331,7 @@ export class Rooms {
         if (r.phase !== 'sala') return;
         if (m.on === true && this.#now(r).own && !r.players.every(q => q.have.includes(r.list[r.pos].id))) return conn.err('falta', r.size === 2 ? 'A música ainda não está nos dois aparelhos.' : 'A música ainda não está em todos os aparelhos.');
         p.ready = m.on === true;
+        if (int(m.lag, 0, 1000)) p.lag = m.lag;         // o atraso medido do microfone de quem canta
         this.#update(r);
         if (r.players.length > 1 && r.players.every(q => q.ready && q.conn)) this.#load(r);       // quem está na sala e pronto; não espera encher
         return;
@@ -358,7 +360,7 @@ export class Rooms {
     }
   }
 
-  #send(r, p) { p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode, arrows: r.arrows, hands: r.hands, part: this.#part(r, p), ...(r.cast.length > 2 && { you: r.cast.indexOf(p), players: r.cast.map(q => ({ n: q.n, name: q.name, pic: q.pic })) }) }); }
+  #send(r, p) { p.conn?.send({ t: 'load', song: r.list[r.pos].id, diff: p.diff, lanes: r.lanes, mode: r.mode, arrows: r.arrows, hands: r.hands, hear: r.hear, part: this.#part(r, p), ...(r.cast.length > 2 && { you: r.cast.indexOf(p), players: r.cast.map(q => ({ n: q.n, name: q.name, pic: q.pic })) }) }); }
   #load(r) {
     r.phase = 'carregando';
     r.left = [];
@@ -428,7 +430,7 @@ export class Rooms {
     const { id, own, ms, top } = this.#now(r, p), where = { song: id, diff: p.diff, lanes: r.lanes, part: this.#part(r, p) }, failed = m.failed === true;
     if (!validResult(m, where, top) || (!failed && Date.now() < r.at + ms - 2500)) return p.conn?.err('placar', 'O placar não bate com a música.');
     p.result = { score: m.score, hits: m.hits, best: m.best, pct: Math.floor(m.hits * 100 / top.notes), failed };
-    if (!own && !failed && r.mode === 'dupla' && p.way !== 'mao') this.saveScore({ ...where, song: board(where), name: p.name, score: m.score, hits: m.hits, best: m.best }).catch(e => console.error('ranking:', e.message));
+    if (!own && !failed && r.mode === 'dupla' && p.way !== 'mao' && where.part !== 'voz') this.saveScore({ ...where, song: board(where), name: p.name, score: m.score, hits: m.hits, best: m.best }).catch(e => console.error('ranking:', e.message));
     if (!this.#over(r)) this.#crowd(r);
   }
   /** Acabou? Quando todos terminaram ou, no duelo, quando sobra um só com a fogueira acesa. */

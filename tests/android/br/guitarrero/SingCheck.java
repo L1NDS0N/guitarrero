@@ -16,6 +16,61 @@ final class SingCheck {
     static void must(boolean ok, String what) { Check.must(ok, what); }
     private static final Rules.Events QUIET = new Rules.Events() { public void hit() { } public void miss() { } public void star() { } public void say(String s) { } public void phrase(String k) { } public void cast(String s) { } };
 
+    /** Cantar na sala da Wi-Fi (#76): o microfone abre só no Pronto e na partida, a voz vai para a página da voz quando é para todos, e quem ouve toca um tico atrás. */
+    static void room() throws Exception {
+        File was = Check.assets;
+        Check.assets = new File(was.getParentFile(), "assets");
+        Ear e = new Ear();
+        Check.Phone a = phone(800, e, new HashMap<>(Map.of("canto/alto-falante", "180")));
+        a.web = true; a.join(); Check.plank(a, 1); a.typed = "Ana"; Check.nick(a); Check.host(a);
+        a.until(() -> a.g.roomCode() != null, 16, "abrir a sala"); a.step(16);
+        Online o = new Online("ws://127.0.0.1:" + a.g.lanPort());
+        try {
+            o.enter(Online.msg("join", "v", 3, "name", "Bia", "pic", "saci", "room", a.g.roomCode()), "Bia");
+            Check.next(o, "room", 5000); a.until(() -> a.g.roomText().contains("Bia"), 16, "a outra pessoa"); a.step(16);
+            a.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); a.step(16);
+            Check.on(a, "Guitarra"); a.step(16); Check.on(a, "Cantar"); a.until(() -> a.g.roomText().contains("\"part\":\"voz\""), 16, "escolher cantar"); a.step(16);
+            must(Check.has(a, "Só quem canta") && !new JSONObject(a.g.roomText()).getBoolean("hear"), "sem pedir, a voz não sai do aparelho"); a.shot("cantar-sala-ajustes");
+            Check.on(a, "Todo mundo"); a.until(() -> a.g.roomText().contains("\"hear\":true"), 16, "para todos"); a.step(16);
+            Check.on(a, "Fechar"); a.step(16); a.shot("cantar-sala"); must(e.opened == 0, "a sala abriu o microfone sem o Pronto");
+            // Negado: diz por quê e não fica pronto
+            e.no = true; Check.on(a, "Pronto"); a.step(16); a.step(16); e.no = false; must(!a.g.iReady() && a.g.notice().contains("negado"), "microfone negado: " + a.g.notice());
+            Check.on(a, "Pronto"); a.step(16); a.shot("cantar-sala-ligando"); must(e.to != null && !a.g.iReady(), "pronto sem ouvir o microfone");
+            e.to.block(new float[441], 441, 44100); a.until(() -> a.g.iReady(), 16, "pronto"); must(e.to == null, "o microfone ficou aberto na sala");
+            must(new JSONObject(a.g.roomText()).getJSONArray("players").getJSONObject(0).getInt("lag") == 180 + Talk.PIPE, "o atraso medido vai para a sala: " + a.g.roomText());
+            o.send(Online.msg("ready", "on", true));
+            JSONObject l = Check.next(o, "load", 8000); must(l.getBoolean("hear") && l.getString("part").equals("guitarra"), "combinado: " + l); o.send(Online.msg("loaded"));
+            for (long end = System.currentTimeMillis() + 15000; System.currentTimeMillis() < end && a.g.screen != Game.Screen.PLAY; Thread.sleep(8)) { a.step(8); if (e.to != null) e.to.block(new float[441], 441, 44100); }
+            must(a.g.screen == Game.Screen.PLAY && a.g.singing() && a.g.rules.lanes == 2 && a.g.board.mate.rival == null, "a partida é na voz: " + a.g.screen);
+            a.until(() -> a.snd.on, 8, "a música tocar");
+            Singer s = new Singer(a.g.chart.melody, 180); a.pcm = 0;
+            go(a, e, s, 9000); a.shot("cantar-sala-partida");
+            must(a.g.rules.hits > 12 && a.pcm > 200, "cantando: " + a.g.rules.hits + ", pedaços de voz " + a.pcm);
+            o.send(Online.msg("cast", "power", "breu"));
+            e.to.fail("Não achei um microfone livre neste aparelho."); e.to = null; a.step(16); a.step(16); must(a.g.screen == Game.Screen.PLAY, "sem microfone, a partida segue: " + a.g.screen);
+            o.leave(); a.until(() -> a.g.screen != Game.Screen.PLAY, 12, "a outra pessoa saiu"); a.step(16); must(e.to == null, "o microfone ficou aberto no fim");
+        } finally { o.close(); a.g.close(); }
+        // Do outro lado: quem ouve toca Sync.LEAD atrás, e a página da voz sabe quanto a voz espera
+        Ear x = new Ear();
+        Check.Phone b = phone(800, x, new HashMap<>());
+        b.web = true; b.join(); Check.plank(b, 1); b.typed = "Ana"; Check.nick(b); Check.host(b);
+        b.until(() -> b.g.roomCode() != null, 16, "abrir a sala"); b.step(16);
+        Online z = new Online("ws://127.0.0.1:" + b.g.lanPort());
+        try {
+            z.enter(Online.msg("join", "v", 3, "name", "Bia", "pic", "saci", "room", b.g.roomCode()), "Bia"); Check.next(z, "room", 5000);
+            b.until(() -> b.g.roomText().contains("Bia"), 16, "a outra pessoa"); b.g.talk.said("{\"t\":\"pronto\",\"ok\":true}"); b.step(16);
+            z.send(Online.msg("part", "part", "voz")); b.until(() -> b.g.roomText().contains("\"part\":\"voz\""), 16, "a outra pessoa canta"); b.step(16);
+            Check.on(b, "Guitarra"); b.step(16); Check.on(b, "Todo mundo"); b.until(() -> b.g.roomText().contains("\"hear\":true"), 16, "para todos"); b.step(16); Check.on(b, "Fechar"); b.step(16); b.shot("cantar-sala-ouve");
+            z.send(Online.msg("ready", "on", true, "lag", 150)); b.g.auto = true; Check.on(b, "Pronto");
+            Check.next(z, "load", 8000); z.send(Online.msg("loaded")); b.until(() -> b.g.screen == Game.Screen.PLAY, 8, "começar"); long at = Check.next(z, "go", 9000).getLong("at");
+            must(b.g.starts() == at + Sync.LEAD, "quem ouve começa " + (b.g.starts() - at) + " ms depois");
+            must(x.opened == 0 && b.g.board.mate.rival == null, "quem ouve não abre o microfone, e a voz não vira esteira");
+            JSONObject hold = null; for (JSONObject k : b.said) if (k.optString("k").equals("hold")) hold = k;
+            must(hold != null && hold.getJSONArray("l").getJSONArray(0).getInt(1) == Sync.LEAD - 150, "a folga da voz: " + hold);
+        } finally { z.close(); b.g.close(); Check.assets = was; }
+        System.out.println("  ok   cantar na sala: " + a.pcm + " pedaços de voz, quem ouve " + Sync.LEAD + " ms atrás, e o microfone só no Pronto e na partida");
+    }
+
     static void all(File script) throws Exception {
         String same = same(new JSONObject(new String(Files.readAllBytes(script.toPath()), "UTF-8")));
         String played = play();

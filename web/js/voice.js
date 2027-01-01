@@ -119,6 +119,9 @@ export class Voice {
     if (!r) $('#voz').close();
   }
   pad(down) { if (!!down !== !!this.padDown) { this.padDown = down; this.stuck = false; this.talk?.press(!!down); } }
+  /** Cantar na sala: a trilha de quem canta e, em quem ouve, a folga de cada um (rtc.js). */
+  sing(track) { return this.talk?.sing(track); }
+  hold(spares) { this.talk?.hold(spares); }
   signal(m) { this.talk?.signal(m); }
   state(s) { return !!this.talk?.state(s); }
 }

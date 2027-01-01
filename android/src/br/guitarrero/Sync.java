@@ -93,6 +93,10 @@ final class Sync {
         }
     }
 
+    /** Cantar na sala: quem ouve a voz toca isto atrás de quem canta, e ela chega na hora certa da música (sync.js). */
+    static final int LEAD = 400;
+    static int behind(boolean hear, String part, java.util.List<String> others) { return hear && !part.equals("voz") && others.contains("voz") ? LEAD : 0; }
+
     static String pack(long... m) {
         StringBuilder b = new StringBuilder();
         for (long v : m) b.append(b.length() > 0 ? "," : "").append(v);

@@ -28,6 +28,7 @@ final class SingScreen {
         public void block(float[] pcm, int n, int rate) {
             live = true;
             Sing s = sing;
+            if (on) g.talk.voice(pcm, n, rate);
             if (!on || s == null) return;
             if (g.snd.playing() && !over) s.listen(pcm, n, rate, g.snd.position()); else s.rest();
         }
@@ -36,6 +37,10 @@ final class SingScreen {
     /** robot: canta sozinho, sem microfone. */
     void listen(boolean robot) { live = robot |= free; on = true; over = false; if (!robot) mic.open(into, !phones(mic.out())); }
     boolean live() { return live; }
+    /** Na sala, sem microfone a partida segue: a voz fica muda. */
+    void mute() { live = true; }
+    /** O atraso da voz nesta saída, em ms: o medido ou, sem medir, o palpite. */
+    int lag() { String ms = late(); return ms.isEmpty() ? Sing.GUESS + g.offset() : Integer.parseInt(ms); }
     void shut() {
         if (!on) return;
         on = live = false;
@@ -44,8 +49,7 @@ final class SingScreen {
         if (s != null) s.rest();
     }
     void play(Library.Chart c, int diff) {
-        String ms = late(), out = mic.out();
-        sing = new Sing(c.melody, diff, ms.isEmpty() ? Sing.GUESS + g.offset() : Integer.parseInt(ms), phones(out) ? Sing.QUIET : Sing.LEAK);
+        sing = new Sing(c.melody, diff, lag(), phones(mic.out()) ? Sing.QUIET : Sing.LEAK);
         range = Sing.range(c.melody); by = Coro.second(c.melody, c.raw);
     }
     private boolean second() { return !g.host.load("coro", "1").equals("0"); }
@@ -83,6 +87,8 @@ final class SingScreen {
         for (int t = (int) Math.ceil(range[0] / 2) * 2; t < range[1]; t += 2) a.rect(x0, y(t, one), x1 - x0, 1, 0x17f3deab);
         a.rect(x0, top, here - x0, high, 0x1affe9c0);
         a.rect(here - 1, top, 2, high, 0xbfffe9c0);
+        if (play.breu > 0) a.rect(here + 26, top, x1 - here - 26, high, (int) (245 * Math.min(1, play.breu / 500f)) << 24 | 0x06040e);      // feitiço do duelo: só se vê a sílaba de agora
+        shake = play.susto > 0 ? (float) Math.sin(now / 45) * 5 : 0;
         Sing s = sing;
         synchronized (s) {                                  // o microfone escreve noutra linha
             for (int i = 0; i < s.notes.length; i++) {
@@ -114,7 +120,8 @@ final class SingScreen {
             if (was && s.heard() - end < 60) { a.glow(px, py, good ? 20 : 12, good ? 0xffc85a : 0xff7850, 0.8f); a.circle(px, py, 3.4f, 0xffffffff); }
         }
     }
-    private float y(float tall, float one) { return top + high - 6 - (Math.max(range[0], Math.min(range[1], tall)) - range[0]) * one; }
+    private float shake;                                    // o susto do Lobisomem
+    private float y(float tall, float one) { return shake + top + high - 6 - (Math.max(range[0], Math.min(range[1], tall)) - range[0]) * one; }
     private void bar(float l, float r, float y, float h, float x0, float x1, int color) {
         l = Math.max(x0, l); r = Math.min(x1, r);
         if (r > l) a.round(l, y - h / 2, r - l, h, Math.min(h / 2, (r - l) / 2), color);

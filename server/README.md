@@ -69,7 +69,7 @@ Mensagens JSON com o tipo em `t`, até 2 KB e 40 por segundo. A exceção é `rt
 | `way {way}` | com o que a pessoa toca agora: `toque`, `manche`, `mao` (câmera, fora do ranking) ou `outro` (teclado, guitarra e MIDI, em que não há seta); aparece em `players` |
 | `near {on}` | em sala aberta pela lista: aceito a ligação direta (voz e envio de músicas). Só abre quando as duas pessoas aceitam |
 | `set {song?, mode?, lanes?, same?, open?}` | só quem criou; `open` troca entre pública e privada; `lanes` 3 só se os dois jogos têm `v: 2`; `same` deixa a dificuldade igual à dela para os dois; `mode` é `dupla` ou `duelo` |
-| `diff {diff}`, `part {part}`, `ready {on}`, `loaded` | dificuldade e instrumento de cada um, pronto, música carregada |
+| `diff {diff}`, `part {part}`, `ready {on, lag?}`, `loaded` | dificuldade e instrumento de cada um, pronto, música carregada. `part` `voz` é cantar no microfone, só em música com melodia (`voz` na ficha: quantos trechos); `lag`, o atraso medido do microfone, em ms. Com `set {hear: true}` a voz vai para todos, pela ligação direta: quem ouve começa 400 ms depois (`LEAD`, `sync.js`), e a voz espera o que sobrar dessa folga. Quem canta não tem plateia, esteira na tela dos outros nem ranking |
 | `state {n, at, score, combo, mult, rock, swing}` | 10 vezes por segundo, ou 5 com a ligação direta; `n` é a ordem, `at` o tempo da música em ms (os dois opcionais) e `swing` é quanto a pessoa puxou o ponteiro até agora |
 | `cast {power}` | `breu`, `corda` ou `susto`, só no duelo |
 | `end {score, hits, misses, best, failed}` | fim da música |

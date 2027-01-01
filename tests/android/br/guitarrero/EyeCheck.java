@@ -115,8 +115,42 @@ final class EyeCheck {
     }
     private static void until(Check.Phone p, java.util.function.BooleanSupplier ok, String what) throws Exception { for (int i = 0; i < 400 && !ok.getAsBoolean(); i++) live(p, 30); must(ok.getAsBoolean(), what + ", ficou em " + p.g.screen + " " + p.logs); }
 
+    /** O que fecha mal: um leitor que demora mais do que se espera por ele, e um que fica sem memória. */
+    static void rough(File scenes) throws Exception {
+        final Olho.Shot one = new Fake(scenes).scenes.get(Fake.OPEN);
+        for (final boolean slow : new boolean[] {true, false}) {
+            final java.util.concurrent.atomic.AtomicInteger busy = new java.util.concurrent.atomic.AtomicInteger(), shut = new java.util.concurrent.atomic.AtomicInteger(), bad = new java.util.concurrent.atomic.AtomicInteger(), wild = new java.util.concurrent.atomic.AtomicInteger();
+            final Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((t, e) -> wild.incrementAndGet());
+            Eyes e = new Eyes(new Eyes.Lens() {
+                public void open(Eyes to, int fps, int w, int h) {
+                    Olho.Shot s = new Olho.Shot() {
+                        @Override double wide() {
+                            if (!Thread.currentThread().getName().startsWith("mao-")) return super.wide();
+                            if (!slow) throw new OutOfMemoryError("de mentira");
+                            busy.incrementAndGet();
+                            long end = System.nanoTime() + 5000000000L; while (System.nanoTime() < end) Thread.yield();      // conta nativa não se interrompe
+                            busy.decrementAndGet(); return super.wide();
+                        }
+                    };
+                    s.y = one.y; s.u = one.u; s.v = one.v; s.w = one.w; s.h = one.h; s.stride = one.stride; s.us = one.us; s.gap = one.gap; s.turn = one.turn; s.t = System.nanoTime() / 1e6;
+                    to.shot(s);
+                }
+                public void close() { if (busy.get() > 0) bad.incrementAndGet(); shut.incrementAndGet(); }
+            }, () -> { }, () -> { });
+            e.open(Files.readAllBytes(new File("web/assets/mao/mao.net").toPath()), new int[] {0, 0, 0});
+            for (int i = 0; i < 500 && (slow ? busy.get() < 2 : e.why == null); i++) Thread.sleep(10);
+            must(slow ? busy.get() == 2 : "motor".equals(e.why), "leitor " + (slow ? "lento" : "sem memória") + ": " + busy + " " + e.why);
+            e.close();
+            for (int i = 0; i < 800 && shut.get() == 0; i++) Thread.sleep(10);
+            Thread.setDefaultUncaughtExceptionHandler(was);
+            must(shut.get() == 1 && bad.get() == 0 && wild.get() == 0, "a câmera fechou " + shut + "x, " + bad + " com a imagem em uso; " + wild + " quedas");
+        }
+    }
+
     /** A tela "Tocar com gestos" dentro do jogo (#278): ligar, experimentar, acertar o tempo e os dedos, a escolinha, e daí à partida, sempre com a mesma câmera e sem a página. */
     static void tune(File scenes) throws Exception {
+        rough(scenes);
         for (float vw : new float[] {640, 800}) {
             final Fake cam = new Fake(scenes);
             Map<String, String> prefs = new HashMap<>();

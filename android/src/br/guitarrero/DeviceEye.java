@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 final class DeviceEye implements Eyes.Lens {
     private static final String TAG = "Guitarrero";
     private static final int TRIES = 8;                     // a câmera pode estar sendo solta por quem a usava
+    private static final int LINGER = 10000;                // ms que a thread fica depois de fechar: o Android ainda manda avisos da câmera, e um que chega a uma thread morta derruba o jogo ou deixa a câmera presa
     private final MainActivity act;
     private final CameraManager all;
     private HandlerThread thread;
@@ -140,6 +141,6 @@ final class DeviceEye implements Eyes.Lens {
         final CountDownLatch end = new CountDownLatch(1);
         on.post(() -> { shut = true; drop(); if (reader != null) reader.close(); reader = null; end.countDown(); });
         try { end.await(2, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        thread.quitSafely();
+        on.postDelayed(thread::quitSafely, LINGER);
     }
 }

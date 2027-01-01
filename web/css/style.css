@@ -660,6 +660,7 @@ body:not([data-tela="jogo"]) #balao { bottom: auto; top: max(10px, env(safe-area
 .ajuste b.sim { color: var(--cal); background: var(--lacre); }
 .ajuste b:empty { min-width: 0; padding-block: 0; background: none; font-size: calc(var(--u) * 24); color: var(--urucum); }
 .ajuste b:empty::before { content: "›"; }
+.ajuste[aria-disabled] { cursor: default; } .ajuste[aria-disabled] > * { opacity: .5; } .ajuste[aria-disabled] b:empty { visibility: hidden; } .ajuste[aria-disabled][data-escolhido] > * { opacity: 1; }
 .ajuste[data-escolhido] { background: var(--tira) 50% / 100% 92% no-repeat !important; }
 .ajuste[data-escolhido] > span { color: var(--cal); paint-order: stroke fill; -webkit-text-stroke: calc(var(--u) * 2.4) #140a0c; }
 .ajuste[data-escolhido] b { box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--cal); }

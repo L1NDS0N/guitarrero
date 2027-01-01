@@ -16,6 +16,12 @@ import org.json.JSONObject;
 
 /** "Espaço e limpeza": nada fora da lista some, desistir não apaga, com algo andando não apaga, e falha no meio não deixa música sem som. */
 final class CleanCheck {
+    /** Os ajustes à vista em Opções. */
+    private static String lists(Check.Phone p) {
+        StringBuilder s = new StringBuilder();
+        for (String k : ("split slide tie moon arrow pins sample rever bar lyrics chords tint strings calm up theme cry clicks buzz hum wide rival vroom tuner take memes memeOut botoes pads moves gest shake lean hand eye graficos place cam silent cloud space bells rom about").split(" ")) if (p.g.panel.find(p.vw, k) != null) s.append(k).append(' ');
+        return s.toString();
+    }
     private static final String A = "aaaaaaaaaaaaaaaa", HASH = A + A + A + A, SUM = "450a1b49cb86";
     private static void must(boolean ok, String what) { Check.must(ok, what); }
     private static void write(File f, int n) throws IOException { f.getParentFile().mkdirs(); Files.write(f.toPath(), new byte[n]); }
@@ -132,13 +138,20 @@ final class CleanCheck {
         p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.STUDIO, "volta a Minhas músicas"); p.step(16);
         for (Library.Song s : p.g.lib.songs) must(!s.id.equals("meu-ab") && !s.id.equals("meu-c"), "a lista de músicas ainda tem a apagada");
 
-        // Por Opções, no menu; na pausa o botão não aparece
+        // Por Opções, no menu; na pausa aparece apagado e não abre
         p.g.key(Game.Key.BACK); p.step(16); Check.openOptions(p);
         Check.option(p, "space"); p.step(16); must(p.g.screen == Game.Screen.SPACE, "abrir por Opções"); press(p, 739, 27); must(p.g.screen == Game.Screen.OPTIONS, "volta a Opções");
         p.g.go(Game.Screen.MENU); p.g.open("coco-do-lobisomem", 1, 5, 1); p.until(() -> p.g.screen == Game.Screen.PLAY, 16, "tocar");
         p.g.pause(); p.step(16); press(p, 300, 37 + 14 + 162 + 16); must(p.g.screen == Game.Screen.OPTIONS, "opções na pausa, ficou em " + p.g.screen);
-        for (String k : new String[] {"space", "cloud", "tuner", "hand", "rever"}) must(p.g.panel.find(800, k) == null, k + " durante uma partida");
+        for (String k : new String[] {"rever", "about", "bells", "space"}) { Check.option(p, k); p.step(16); must(p.g.screen == Game.Screen.OPTIONS && !p.g.hand.adjusting, k + " abriu durante uma partida: " + p.g.screen); p.tap(700, 268); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, k + " abriu no botão grande: " + p.g.screen); }
         p.shot("opcoes-na-pausa");
+        String paused = lists(p);
+        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.PAUSE, "de volta à pausa: " + p.g.screen);
+        p.g.toMenu(); p.step(16); Check.openOptions(p); must(lists(p).equals(paused), "a lista do Início e a da pausa: " + lists(p) + " e " + paused);
+        p.g.key(Game.Key.BACK); p.step(16); p.g.key(Game.Key.BACK); p.step(16); p.g.go(Game.Screen.SONGS); Check.on(p, "Opções"); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, "Opções na escolha da música: " + p.g.screen);
+        must(lists(p).equals(paused), "a lista na escolha da música: " + lists(p)); p.shot("opcoes-na-escolha");
+        Check.option(p, "about"); p.step(16); must(p.g.screen == Game.Screen.ABOUT, "a atualização, pela escolha da música: " + p.g.screen);
+        p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.OPTIONS, "de Sobre a Opções"); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.SONGS, "e à escolha da música: " + p.g.screen);
 
         crash();
         narrow();

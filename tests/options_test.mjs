@@ -1,7 +1,7 @@
 // Opções (#45): assuntos, nomes, legendas e desenhos iguais na web e no Android. Lê os dois códigos, sem navegador nem aparelho.
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { SUBJECTS, OTHERS, PICTURES, NOW, LATER, LATE, QUIET } from '../web/js/options.js';
+import { SUBJECTS, OTHERS, PICTURES, NOW, LATER, LATE, QUIET, OUTSIDE, SHUT } from '../web/js/options.js';
 
 const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), java = read('android/src/br/guitarrero/OptionsScreen.java'), game = read('android/src/br/guitarrero/Game.java');
 const lists = s => [...s.matchAll(/\{("[^{}]*")\}/g)].map(m => JSON.parse(`[${m[1]}]`)), part = (s, name) => { const a = s.indexOf(`${name} = `); assert(a > 0, name); return s.slice(a, s.indexOf(';\n', a)).replace(/;\s+\/\/.*$/, ''); };
@@ -12,6 +12,7 @@ assert.deepStrictEqual(lists(part(java, 'SUBJECTS')), SUBJECTS.map(([, name, l])
 assert.deepStrictEqual(lists(part(java, 'OTHERS')), OTHERS);
 const names = (from, to) => [...java.slice(java.indexOf(from), java.indexOf(to, java.indexOf(from))).matchAll(/"(\w+)"/g)].map(m => m[1]);
 assert.deepStrictEqual(names('PICTURES = ', ';'), PICTURES); assert.deepStrictEqual(names('LATE = ', 'QUIET'), LATE); assert.deepStrictEqual(names('QUIET = ', ';'), QUIET);
+assert.deepStrictEqual(names('OUTSIDE = ', ';'), OUTSIDE); assert(java.includes(`"${SHUT}"`));
 assert(java.includes(`"${NOW}"`) && java.includes(`"${LATER}"`));
 const { TOOLS } = await import('../web/js/vida.js'); assert.deepStrictEqual(lists(part(read('android/src/br/guitarrero/LifeScreen.java'), 'TOOLS')), TOOLS, 'Personalizar, na página da pessoa');
 const keys = SUBJECTS.flatMap(s => s[2]);

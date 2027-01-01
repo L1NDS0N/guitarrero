@@ -1792,6 +1792,8 @@ final class Game implements Rules.Events {
     private void openOptions() { before = screen; go(Screen.OPTIONS); panel.open(); if (before == Screen.MENU) tips.offer("opcoes"); }
     void leaveOptions() { go(before); if (fromMenu()) focus = mainAt; }
     boolean fromMenu() { return before == Screen.MENU; }
+    /** Há uma partida na pausa, ou uma sala aberta: o que troca de tela espera. */
+    boolean busyPlaying() { return before == Screen.PAUSE || room != null; }
     boolean rooms() { return wan != null || wifi(); }
     boolean opt(int i) { return i == 0 ? board.showBar : i == 1 ? lyricsOn : i == 2 ? board.showChords : i == 3 ? board.tint : i == 4 ? board.strings : i == 5 ? feel.lights : i == 6 ? feel.on : i == 7 ? feel.hum : i == 8 ? thumbs : i == 9 ? cry : i == 10 ? calm : i == 11 ? onPins : i == 12 ? upOn : i == 13 ? wide : i == 14 ? talk.rooms : i == 15 ? block.take : i == 16 ? memes.in : i == 17 ? memes.out : i == 18 ? tricks : i == 19 ? slides : i == 20 ? tiesOn : i == 21 ? moonsOn : i == 22 ? gestures : sampleOn; }
     private void opt(int i, boolean v) {

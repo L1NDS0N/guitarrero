@@ -2729,10 +2729,13 @@ const cases = {
     assert.strictEqual(await at(), 'op-tema'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'cry'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'op-cliques'); await p.keyboard.press('ArrowDown'); assert.strictEqual(await at(), 'buzz'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).buzz, false);
     await p.keyboard.press('ArrowRight'); assert.strictEqual(await at(), 'opcoes-mudar'); await p.keyboard.press('Enter'); assert.strictEqual((await kept()).buzz, true); await shot(p, 'opcoes-teclado');
     await p.keyboard.press('Escape'); assert.strictEqual(await at(), 'assunto-som'); await p.keyboard.press('Escape'); assert(!await p.locator('#opcoes').evaluate(e => e.open), 'Esc no assunto fecha');
-    // Na pausa, o que só abre pelo menu some, e em Aparelho ficam só os Gráficos
+    // A lista é a mesma no Início e na pausa; o que troca de tela fica apagado, diz por quê e não abre
+    const all = () => p.evaluate(() => [...document.querySelectorAll('#opcoes .ajuste:not([hidden])')].map(e => e.firstChild.textContent));
+    await p.tap('#itens .abrir-opcoes'); const home = await all(); await p.tap('#fechar-opcoes');
     await begin(p, 'Coco do Lobisomem', 'Médio', 4); await p.tap('#botao-pausa'); await p.tap('[data-in=pausa] .abrir-opcoes');
-    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#opcoes [role=tab]:not([hidden])')].map(e => e.textContent)), ['Jogo', 'Tela', 'Som', 'Salas e voz', 'Controle', 'Aparelho']); await shot(p, 'opcoes-na-pausa');
-    return [p, 'seis tamanhos de tela, um toque muda, setas e Esc por passos, e a pausa mostra só o que pode'];
+    assert.deepStrictEqual(await p.evaluate(() => [...document.querySelectorAll('#opcoes [role=tab]:not([hidden])')].map(e => e.textContent)), ['Jogo', 'Tela', 'Som', 'Salas e voz', 'Controle', 'Aparelho']);
+    assert.deepStrictEqual(await all(), home, 'a mesma lista na pausa'); await p.tap('#assunto-aparelho'); await p.tap('#abrir-rom', { force: true }); assert(!await p.locator('#rom').evaluate(e => e.open), 'apagado não abre'); assert.match(await p.textContent('#opcoes-quando'), /^Só fora da música/); await shot(p, 'opcoes-na-pausa');
+    return [p, 'seis tamanhos de tela, um toque muda, setas e Esc por passos, e a pausa com a mesma lista do Início'];
   },
   async semouvir() {                                        // luz e vibração na batida, palavra e vibração longa no erro
     const p = await open('?');
@@ -2953,7 +2956,7 @@ const cases = {
     await subject(p, 'aparelho'); assert.match(await p.textContent('#abrir-nuvem'), /^Meu progresso/, 'fechar volta para Opções'); await shot(p, 'limpeza-em-opcoes'); await p.click('#opcoes .abrir-limpeza'); await p.waitForSelector('#limpeza .soma'); await press('Apagar recordes'); await shot(p, 'limpeza-conta'); await press('Abrir Meu progresso');
     assert(await p.locator('#nuvem').evaluate(e => e.open)); await p.click('#fechar-nuvem'); await p.click('#fechar-opcoes');
     await begin(p, 'Coco do Lobisomem', 'Fácil', 4); await at(p, 500); await p.keyboard.press('Escape'); await p.click('[data-in=pausa] .abrir-opcoes');
-    await subject(p, 'aparelho'); assert(await p.locator('#graficos').isVisible()); for (const q of ['#abrir-nuvem', '#opcoes .abrir-limpeza']) assert(await p.locator(q).isHidden(), 'limpeza e conta durante uma partida');
+    await subject(p, 'aparelho'); assert(await p.locator('#graficos').isVisible()); for (const [q, d] of [['#abrir-nuvem', '#nuvem'], ['#opcoes .abrir-limpeza', '#limpeza']]) { await p.click(q, { force: true }); assert(!await p.locator(d).evaluate(e => e.open), 'limpeza e conta durante uma partida'); assert.match(await p.textContent('#opcoes-quando'), /^Só fora da música/); assert(await p.locator('#opcoes-mudar').isHidden()); }
     return [p, 'só some o que foi marcado; desistir, conta ligada e partida não apagam'];
   },
   async 'edição'() {                                        // contas do editor, sem tela; Edit.java repete o roteiro
@@ -4278,7 +4281,7 @@ const cases = {
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); assert.strictEqual(await live(), 0, 'em segundo plano');
     await p.click('#afinar-fechar'); await p.click('#fechar-opcoes');
     // Na partida, a tela não abre
-    await begin(p, 'Coco do Lobisomem', 'Médio', 5); await p.click('#botao-pausa'); await p.click('[data-in=pausa] .abrir-opcoes'); assert(await p.locator('#abrir-afinar').evaluate(e => e.hidden), 'o microfone é só pelo menu');
+    await begin(p, 'Coco do Lobisomem', 'Médio', 5); await p.click('#botao-pausa'); await p.click('[data-in=pausa] .abrir-opcoes'); await p.click('#assunto-salas'); await p.click('#abrir-afinar', { force: true }); assert(!await p.locator('#afinar').evaluate(e => e.open), 'o microfone é só fora da música');
     return [p, nums];
   },
   async 'cantar'() {                                        // a música da casa, com alguém cantando a melodia uma oitava abaixo, 200 ms atrasado; o microfone só fica aberto durante a música

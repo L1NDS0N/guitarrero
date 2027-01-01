@@ -1132,7 +1132,7 @@ final class Game implements Rules.Events {
         boolean mid = won && !had;
         int opened = rules.failed() || auto ? -1 : mid ? story.win(campanha.list().size(), campanha.at()) : story.win(0, 0);
         final int scene = mid && ahead != null ? -1 : opened;     // no meio da campanha a cena passa antes da próxima música; fora dali, a música vencida abre a cena seguinte, ou chama para a primeira (#168)
-        if (scene >= 0) tips.ask("treino", story.T.optString(scene == 0 ? "invite" : "news"), scene == 0 ? story.T.optString("about") : story.name(scene), story.T.optString("watch"), story.T.optString("later"), () -> story.play(scene, () -> back(Screen.END)));
+        if (scene >= 0) tips.ask("treino", story.T.optString(scene == 0 ? "invite" : "news"), scene == 0 ? story.T.optString("about") : story.news(scene), story.T.optString("watch"), story.T.optString("later"), () -> story.play(scene, () -> back(Screen.END)));
         final JSONObject help = auto || scene >= 0 ? null : drills.advise(rules);
         if (help != null) tips.ask("treino", help.optString("stuck"), drills.T.optString("invite"), drills.T.optString("try"), drills.T.optString("later"), () -> drills.open(Screen.END, help.optString("id")));
         host.log("END " + song.id + " " + rules.hits + "/" + rules.notes.length + " misses " + rules.misses + " score " + rules.score);

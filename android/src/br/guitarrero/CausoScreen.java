@@ -17,11 +17,12 @@ final class CausoScreen {
     private static final String INVITE = "cv.causo";        // o convite para a primeira cena já foi feito: fica junto das dicas vistas
     private static final int VERSE = -196, NIGHT = 0x0b0a18, PLAIN = 0xfff6e2b0, MAIN = 0xffbe2a16;
     final JSONObject T;
-    private final JSONArray scenes;
+    private final JSONArray scenes, chapters;
     private final Map<String, int[]> dolls = new HashMap<>();
     private final Game g;
     private final Art a;
     Causo c;                                                // a cena que está passando; null: a lista
+    int page;                                               // o capítulo que a lista mostra
     private int k, step, light;                             // light: a cor da luz do palco, 0xrrggbb
     private Game.Screen from = Game.Screen.MENU;
     private Runnable done;
@@ -33,7 +34,7 @@ final class CausoScreen {
     boolean plain;                                          // os desenhos não vieram, e a pessoa quis seguir só com o texto
 
     CausoScreen(Game g, Art a, JSONObject T, JSONObject dolls) {
-        this.g = g; this.a = a; this.T = T; scenes = T.optJSONArray("scenes");
+        this.g = g; this.a = a; this.T = T; scenes = T.optJSONArray("scenes"); chapters = T.optJSONArray("chapters");
         for (Iterator<String> i = dolls.keys(); i.hasNext(); ) {
             String n = i.next();
             JSONArray p = dolls.optJSONArray(n);
@@ -55,10 +56,15 @@ final class CausoScreen {
     void open(Game.Screen from) {
         this.from = from; done = null; stop();
         g.go(Game.Screen.STORY);
-        final int me = run;
+        turn(page < 0 ? k / Causo.PART : (step >> 1) / Causo.PART);
+    }
+    /** Passa para outro capítulo da lista; as miniaturas são só as dele. */
+    private void turn(int to) {
+        page = Math.min(chapters.length() - 1, Math.max(0, to)); small = new Bitmap[0];
+        final int me = ++run, first = page * Causo.PART;
         fetch(() -> {
-            Bitmap[] l = new Bitmap[scenes.length()];
-            for (int i = 0; i < l.length && me == run; i++) { try { l[i] = g.host.story(scenes.optJSONObject(i).optString("place"), 4); } catch (IOException | OutOfMemoryError e) { g.host.log("história: " + e); } if (me == run) small = l.clone(); }
+            Bitmap[] l = new Bitmap[Causo.PART];
+            for (int i = 0; i < l.length && me == run; i++) { try { l[i] = g.host.story(scenes.optJSONObject(first + i).optString("place"), 4); } catch (IOException | OutOfMemoryError e) { g.host.log("história: " + e); } if (me == run) small = l.clone(); }
         });
     }
     void back() {
@@ -85,14 +91,16 @@ final class CausoScreen {
         return 0;
     }
     /** A cena que passa antes da música i de n da campanha, ou -1. */
-    int before(int n, int i) { return Causo.before(step, scenes.length(), n, i); }
-    String name(int k) { return (k + 1) + ". " + scenes.optJSONObject(k).optString("name"); }
+    int before(int n, int i) { return Causo.before(step, n, i); }
+    /** O que dizer no convite: na primeira cena de um capítulo, o nome dele. */
+    String news(int k) { return k % Causo.PART == 0 ? chapters.optString(k / Causo.PART) : name(k); }
+    String name(int k) { return (k % Causo.PART + 1) + ". " + scenes.optJSONObject(k).optString("name"); }
     private void stop() { c = null; run++; back = sheet = null; failed = false; }
     private void end() {
         Runnable then = done;
         save(Causo.watched(step, k));
         stop();
-        if (then != null) then.run(); else open(from);
+        if (then != null) then.run(); else { page = -1; open(from); }
     }
     private void fetch(Runnable r) { Thread t = new Thread(r, "historia"); t.setDaemon(true); t.start(); }
     private void load() {
@@ -214,12 +222,13 @@ final class CausoScreen {
         float top = -g.lift(), full = 360 + 2 * g.lift();
         a.rect(0, top, vw, full, 0xe00d0a16);
         float gy = up ? top + 10 : 8;
-        String[] title = a.wrap(T.optString("chapter"), up ? 20 : 25, vw - (up ? 116 : 210));
+        String[] title = a.wrap(chapters.optString(page), up ? 20 : 25, vw - 224);
         for (int i = 0; i < title.length; i++) a.text(title[i], up ? 104 : vw / 2, gy + 24 + (i - (title.length - 1) / 2f) * 24, up ? 20 : 25, Art.CREAM, up ? -1 : 0, true, true);
-        int n = scenes.length();
+        int n = Causo.PART;
         float gap = 9, all = up ? vw - 20 : Math.min(780, vw - 24), w = up ? all : (all - gap * (n - 1)) / n, h = up ? Math.min(120, (full - 90 - gap * n) / n) : 210, x0 = (vw - all) / 2, y0 = up ? top + 72 : 90;
-        for (int i = 0; i < n; i++) card(i, x0 + (up ? 0 : i * (w + gap)), y0 + (up ? i * (h + gap) : 0), w, h);
+        for (int i = 0; i < n; i++) card(page * n + i, x0 + (up ? 0 : i * (w + gap)), y0 + (up ? i * (h + gap) : 0), w, h);
         g.loose(T.optString("back"), up ? 10 : 14, gy, 84, Buttons.LEAST, false, false, this::back);
+        for (int i = 0; i < 2; i++) { final int to = page + 2 * i - 1; final float x = vw - (up ? 10 : 14) - 102 + i * 54; if (to < 0 || to >= chapters.length()) g.off(i == 0 ? "‹" : "›", x, gy, 48, Buttons.LEAST); else g.loose(i == 0 ? "‹" : "›", x, gy, 48, Buttons.LEAST, false, false, () -> turn(to)); }
     }
     private void card(final int i, float x, float y, float w, float h) {
         boolean can = Causo.open(step, i), seen = Causo.seen(step, i), fresh = can && !seen;
@@ -231,7 +240,7 @@ final class CausoScreen {
         a.round(x, y, w, h, 6, fresh ? 0xffffb070 : Art.INK);
         a.rect(x + 2, y + 2, w - 4, h - 4, 0xff1a1420);
         Bitmap[] l = small;
-        Bitmap b = i < l.length ? l[i] : null;
+        Bitmap b = i % Causo.PART < l.length ? l[i % Causo.PART] : null;
         float foot = g.upright() ? 46 : 74, ph = h - 4 - foot;
         if (b != null) {                                    // enche o alto do cartão, sem esticar
             float z = Math.max((w - 4) / b.getWidth(), ph / b.getHeight());

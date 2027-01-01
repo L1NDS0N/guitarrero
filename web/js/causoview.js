@@ -1,6 +1,6 @@
 // As telas da história da carreira (#168): a lista das cenas do capítulo e a cena, com palco e bonecos no canvas e as falas em HTML.
 // Igual a CausoScreen.java; as contas são de causo.js e os textos, de shared/causo.json. Os desenhos (tools/causo.py e palcos.py) só são baixados quando a história é aberta.
-import { Causo, DROP, before, open, seen, sway, tidy, watched, won } from './causo.js';
+import { Causo, DROP, PART, before, open, seen, sway, tidy, watched, won } from './causo.js';
 import { H, W, side, tall } from './art.js';
 
 export const FOOT = 268, TALL = 214, UP = 236;              // onde o palco acaba e as falas começam; altura de um boneco; em pé, o que as falas ocupam embaixo
@@ -11,7 +11,7 @@ const el = (tag, cls = '', text = '') => { const e = document.createElement(tag)
 const button = (text, cls, go) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; return b; };
 
 export class Historia {
-  #home; #T; #dolls; #files; #list; #box; #scene = null; #k = 0; #from = 'menu'; #done = null; #last = 0; #art = null; #failed = false; #parts = {}; #run = 0; #was = '';
+  #home; #T; #dolls; #files; #list; #box; #scene = null; #k = 0; #from = 'menu'; #done = null; #last = 0; #art = null; #failed = false; #parts = {}; #run = 0; #was = ''; #page = 0;
 
   /** home: { T, dolls, files, opt, store, show, calm() }. T, dolls e files são de causo.json, causo-bonecos.json e causo-arquivos.json. */
   constructor(home) {
@@ -27,7 +27,7 @@ export class Historia {
   get #n() { return this.#T.scenes.length; }
 
   /** A lista. from: a tela para onde o Voltar leva. */
-  open(from = 'menu') { this.#from = from; this.#done = null; this.#stop(); this.#home.show('historia'); this.#draw(); }
+  open(from = 'menu') { this.#from = from; this.#done = null; this.#stop(); this.#home.show('historia'); this.#turn(Math.floor((this.step >> 1) / PART)); }
   back() {
     if (this.#scene) return this.#end();
     this.#home.show(this.#from);
@@ -41,20 +41,23 @@ export class Historia {
   /** Venceu uma música. Devolve o que dizer no resultado e a cena que abriu, ou null. Quem ainda não viu nenhuma é chamado para a primeira, uma vez só. n e at: o tamanho da campanha e onde ela está. */
   win(n = 0, at = 0) {
     const to = won(this.step, this.#n, n, at);
-    if (to !== this.step) { this.#save(to); return { k: to / 2, title: this.#T.news, text: `${to / 2 + 1}. ${this.#T.scenes[to / 2].name}` }; }
+    if (to !== this.step) { this.#save(to); return { k: to / 2, title: this.#T.news, text: to / 2 % PART ? this.#name(to / 2) : this.#T.chapters[to / 2 / PART] }; }
     if (this.step || this.#home.opt.tips.includes(INVITE)) return null;
     this.#home.opt.tips = [...this.#home.opt.tips, INVITE]; this.#home.store();
     return { k: 0, title: this.#T.invite, text: this.#T.about };
   }
   /** A cena que passa antes da música i de n da campanha, ou -1. */
-  before(n, i) { return before(this.step, this.#n, n, i); }
+  before(n, i) { return before(this.step, n, i); }
+  #name(k) { return `${k % PART + 1}. ${this.#T.scenes[k].name}`; }
+  /** Passa para outro capítulo da lista. */
+  #turn(page) { this.#page = Math.min(this.#T.chapters.length - 1, Math.max(0, page)); this.#draw(); }
   #save(step) { this.#home.opt.causo = step; this.#home.store(); }
   #stop() { this.#scene = null; this.#art = null; this.#run++; }
   #end() {
     const done = this.#done;
     this.#save(watched(this.step, this.#k));
     this.#stop(); this.#done = null;
-    if (done) done(); else { this.#home.show('historia'); this.#draw(); }
+    if (done) done(); else { this.#home.show('historia'); this.#turn(Math.floor(this.#k / PART)); }
   }
 
   /* ------------------------------------------------ os desenhos */
@@ -147,10 +150,10 @@ export class Historia {
     this.#was = key;
     const type = e => { const rest = el('i', 'por-vir', text.slice(n)); rest.setAttribute('aria-hidden', 'true'); e.replaceChildren(text.slice(0, n), rest); };      // o que falta já ocupa o lugar dele: a linha não pula
     const fresh = !wait && !bad, verse = fresh && !!x.verse, last = s.at === s.scene.steps.length - 1;
-    p.folheto.hidden = !verse; p.titulo.hidden = verse || !this.#art; p.titulo.textContent = `${this.#k + 1}. ${s.scene.name}`;      // só em pé, no escuro em cima do palco
+    p.folheto.hidden = !verse; p.titulo.hidden = verse || !this.#art; p.titulo.textContent = this.#name(this.#k);      // só em pé, no escuro em cima do palco
     p.nome.textContent = !fresh ? s.scene.name : verse ? T.cast.pitoco : x.who ? T.cast[x.who] : '';
     p.nome.hidden = !p.nome.textContent;
-    if (verse) { p.texto.textContent = `${this.#k + 1}. ${s.scene.name}`; type(p.folheto); } else type(p.texto);
+    if (verse) { p.texto.textContent = this.#name(this.#k); type(p.folheto); } else type(p.texto);
     p.fala.classList.toggle('som', fresh && !!x.note);
     p.antes.hidden = wait || fresh && !s.at; p.antes.textContent = bad ? T.text : '‹'; p.antes.classList.toggle('longo', bad);
     if (bad) p.antes.removeAttribute('aria-label'); else p.antes.setAttribute('aria-label', T.before);
@@ -162,13 +165,16 @@ export class Historia {
   #draw() {
     const T = this.#T, row = el('ol', 'cenas'), step = this.step;
     for (const [k, s] of T.scenes.entries()) {
+      if (Math.floor(k / PART) !== this.#page) continue;
       const li = el('li'), can = open(step, k), b = button('', '', () => this.play(k)), state = can ? seen(step, k) ? T.again : T.watch : step >= 2 * k - 1 ? T.locked : T.first;
       b.disabled = !can; b.dataset.cena = s.id; b.style.setProperty('--foto', `url(${new URL(this.#file(s.place), document.baseURI)})`);
       if (can && !seen(step, k)) b.className = 'nova';
-      b.append(el('strong', '', `${k + 1}. ${s.name}`), el('span', '', state));
+      b.append(el('strong', '', this.#name(k)), el('span', '', state));
       li.append(b); row.append(li);
     }
-    this.#list.replaceChildren(button(T.back, 'volta voltar', () => this.back()), el('h2', '', T.chapter), row);
+    const pages = el('div', 'capitulos'), turn = (by, sign, name) => { const b = button(sign, 'volta', () => { this.#turn(this.#page + by); this.#list.querySelector(`.capitulos button:nth-child(${by < 0 ? 1 : 2})`).focus({ preventScroll: true }); }); b.setAttribute('aria-label', name); if (!T.chapters[this.#page + by]) b.setAttribute('aria-disabled', true); return b; };
+    pages.append(turn(-1, '‹', T.prior), turn(1, '›', T.following));
+    this.#list.replaceChildren(button(T.back, 'volta voltar', () => this.back()), el('h2', '', T.chapters[this.#page]), pages, row);
     (row.querySelector('.nova') ?? row.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
   }
 

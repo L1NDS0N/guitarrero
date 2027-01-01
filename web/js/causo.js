@@ -2,6 +2,7 @@
 // Igual a Causo.java, conferido por tests/causo_test.mjs. Textos e marcação em shared/causo.json; a tela é causoview.js.
 
 const TYPE = 34, STOP = 260, BREATH = 120, FLAP = 105, READ = 26, REST = 700;      // ms por letra; por ponto final; por vírgula; por abrir e fechar do queixo; e para ler com calma, por letra e por fala
+export const PART = 5;                                      // cenas por capítulo (#33)
 export const DROP = 420;                                    // o boneco desce pelas cordas ao entrar
 
 /* ------------------------------------------------ o que já foi aberto: um número só, que só cresce */
@@ -11,12 +12,12 @@ export const open = (step, k) => step >= 2 * k;
 export const seen = (step, k) => step > 2 * k;
 /** Depois de assistir (ou pular) a cena k. */
 export const watched = (step, k) => (step === 2 * k ? step + 1 : step);
-/** Na campanha (#167) as cenas se espalham pela lista: antes de qual das n músicas vem a cena k; n: depois da última. */
-export const place = (k, scenes, n) => Math.floor((k * n + (scenes - 1 >> 1)) / (scenes - 1));
+/** Na campanha (#167) as cenas de cada capítulo se espalham pela lista: antes de qual das n músicas vem a cena k; n: depois da última. */
+export const place = (k, n) => Math.floor((k % PART * n + (PART - 1 >> 1)) / (PART - 1));
 /** Venceu uma música: abre a cena seguinte, se a pessoa já viu todas as abertas. Na campanha de n músicas, parada na de número at, só se já é o lugar dela. */
-export const won = (step, scenes, n = 0, at = 0) => (step % 2 && step < 2 * scenes - 1 && (!n || place(step + 1 >> 1, scenes, n) <= at) ? step + 1 : step);
+export const won = (step, scenes, n = 0, at = 0) => (step % 2 && step < 2 * scenes - 1 && (!n || place(step + 1 >> 1, n) <= at) ? step + 1 : step);
 /** A cena aberta e ainda não vista que passa antes da música i de n da campanha, ou -1. */
-export const before = (step, scenes, n, i) => (step % 2 || place(step >> 1, scenes, n) > i ? -1 : step >> 1);
+export const before = (step, n, i) => (step % 2 || place(step >> 1, n) > i ? -1 : step >> 1);
 
 const words = s => s.say ?? s.note ?? s.verse.join('\n');
 const pause = ch => ('.!?:'.includes(ch) ? STOP : ',;\n'.includes(ch) ? BREATH : 0);

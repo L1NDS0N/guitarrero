@@ -32,8 +32,8 @@ final class CausoCheck {
                 for (int j = 0; j < 3; j++) must(Math.abs(sway[j] - w.getJSONArray(8).getDouble(j)) < 1e-6, at + "balanço " + j);
             }
         }
-        for (int i = 0; i < all.getJSONArray("steps").length(); i++) { JSONArray v = all.getJSONArray("steps").getJSONArray(i); int t = Causo.tidy(v.getInt(0), 5); must(t == v.getInt(1) && Causo.won(t, 5, 0, 0) == v.getInt(2) && Causo.watched(t, 2) == v.getInt(3), "progresso " + v); }
-        for (int i = 0; i < all.getJSONArray("tour").length(); i++) { JSONArray v = all.getJSONArray("tour").getJSONArray(i); must(Causo.won(v.getInt(1), 5, v.getInt(0), v.getInt(2)) == v.getInt(3) && Causo.before(v.getInt(1), 5, v.getInt(0), v.getInt(2)) == v.getInt(4), "na campanha " + v); }
+        for (int i = 0; i < all.getJSONArray("steps").length(); i++) { JSONArray v = all.getJSONArray("steps").getJSONArray(i); int t = Causo.tidy(v.getInt(0), scenes.length()); must(t == v.getInt(1) && Causo.won(t, scenes.length(), 0, 0) == v.getInt(2) && Causo.watched(t, 2) == v.getInt(3), "progresso " + v); }
+        for (int i = 0; i < all.getJSONArray("tour").length(); i++) { JSONArray v = all.getJSONArray("tour").getJSONArray(i); must(Causo.won(v.getInt(1), scenes.length(), v.getInt(0), v.getInt(2)) == v.getInt(3) && Causo.before(v.getInt(1), v.getInt(0), v.getInt(2)) == v.getInt(4), "na campanha " + v); }
         System.out.println("  ok   história: igual à da web em " + scenes.length() + " cenas, " + n + " quadros");
     }
 
@@ -63,7 +63,8 @@ final class CausoCheck {
             p.prefs.put("tips", "li.x");
             must(p.g.story.win(0, 0) == 0 && p.g.story.step() == 0 && p.prefs.get("tips").equals("li.x cv.causo"), "a primeira vitória chama para a primeira cena, e não abre a segunda: " + p.prefs.get("tips"));
             must(p.g.story.win(0, 0) < 0 && p.g.story.step() == 0, "o convite não volta");
-            for (int k = 0; k < 5; k++) {
+            final int all = p.g.story.T.optJSONArray("scenes").length();
+            for (int k = 0; k < all; k++) {
                 must(p.g.story.step() == 2 * k, "a cena " + (k + 1) + " espera: " + p.g.story.step());
                 p.g.story.play(k, null); must(p.g.screen == Game.Screen.SCENE, "abre a cena");
                 wait(p); must(p.g.story.ready(), "desenhos da cena " + (k + 1));
@@ -81,10 +82,12 @@ final class CausoCheck {
                 }
                 must(p.g.screen == Game.Screen.STORY && p.g.story.step() == 2 * k + 1, "a cena acabou: " + p.g.screen + " " + p.g.story.step());
                 must(p.prefs.get("causo").equals("" + (2 * k + 1)), "progresso guardado");
-                if (k < 4) must(p.g.story.win(0, 0) == k + 1, "a vitória abre a cena " + (k + 2));
+                must(p.g.story.page == k / 5, "a lista no capítulo da cena " + (k + 1) + ": " + p.g.story.page);
+                if (k < all - 1) must(p.g.story.win(0, 0) == k + 1, "a vitória abre a cena " + (k + 2));
             }
             p.step(16); for (int i = 0; i < 40; i++) { Thread.sleep(10); p.step(16); } p.shot(name + "-lista-fim");
-            p.g.story.play(1, null); wait(p); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.STORY && p.g.story.step() == 9, "rever e pular não muda o progresso");
+            p.g.story.play(1, null); wait(p); p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.STORY && p.g.story.step() == 2 * all - 1 && p.g.story.page == 0, "rever e pular não muda o progresso");
+            p.shot(name + "-lista-1"); PedalCheck.press(p, "›"); p.step(16); must(p.g.story.page == 1, "a seta passa de capítulo"); PedalCheck.press(p, "‹"); p.step(16); must(p.g.story.page == 0, "e volta");
             p.g.key(Game.Key.BACK); p.step(16); must(p.g.screen == Game.Screen.MENU, "volta ao menu");
         }
         // Quem nunca abriu a história: no resultado da primeira vitória vem o convite; dispensado, não volta; aceito, passa a cena 1 e volta ao resultado
@@ -112,6 +115,6 @@ final class CausoCheck {
         p.g.story.play(0, null); wait(p); p.offline = false; p.g.key(Game.Key.OK); p.step(16); wait(p); must(p.g.story.ready(), "tentar de novo");
         p.full = true; p.g.story.play(0, null); wait(p); must(p.g.story.failed && !p.g.story.ready(), "sem memória, avisa em vez de fechar o jogo");
         p.g.key(Game.Key.LEFT); p.step(16); must(p.g.story.plain, "sem memória, a história segue só com o texto");
-        System.out.println("  ok   história: cinco cenas deitado e em pé, vitórias, rever, pular, sem internet e sem memória");
+        System.out.println("  ok   história: as cenas dos dois capítulos, deitado e em pé, vitórias, rever, pular, sem internet e sem memória");
     }
 }

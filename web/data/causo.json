@@ -1,6 +1,8 @@
 {
   "title": "A história",
-  "chapter": "Capítulo 1: A calçada",
+  "chapters": ["Capítulo 1: A calçada", "Capítulo 2: O homem do Sul"],
+  "prior": "Capítulo anterior",
+  "following": "Próximo capítulo",
   "open": "História",
   "watch": "Assistir",
   "again": "Ver de novo",
@@ -22,7 +24,7 @@
   "narrator": "Pitoco",
   "cast": {
     "pitoco": "Pitoco, já velho", "zefinha": "Zefinha", "nenzinha": "Nenzinha", "seuze": "Seu Zé", "tiao": "Tião Trovoada", "biu": "Biu do Metal", "dorinha": "Dorinha do Coco",
-    "mundinho": "Seu Mundinho", "tonho": "Tonho Tilintim", "rosa": "Rosa do Ó", "vo": "Vó Bastiana", "alma": "A alma", "repente": "Repente, o papagaio", "doutor": "Doutor, o jumento"
+    "mundinho": "Seu Mundinho", "tonho": "Tonho Tilintim", "rosa": "Rosa do Ó", "vo": "Vó Bastiana", "alma": "A alma", "repente": "Repente, o papagaio", "doutor": "Doutor, o jumento", "astolfo": "Dr. Astolfo"
   },
   "scenes": [
     {
@@ -126,6 +128,109 @@
         {"who": "zefinha", "say": "Pior, Nenzinha. Ele trouxe uma câmera."},
         {"verse": ["Aqui se fecha a primeira", "folha deste meu caderno.", "O homem que vem do Sul", "vem de gravata e de terno.", "Procura seca e tristeza:", "vai topar com nosso inverno."]},
         {"note": "(No sertão, inverno é tempo de chuva e de fartura.)"}
+      ]
+    },
+    {
+      "id": "chegada", "name": "A chegada", "place": "atolado", "light": [226, 206, 214],
+      "steps": [
+        {"verse": ["O carro entrou pela rua", "e atolou de fazer dó.", "Desceu um homem suado,", "de gravata e paletó,", "e perguntou pela seca", "com lama no mocotó."]},
+        {"on": {"astolfo": [-10], "zefinha": [-200]}, "who": "astolfo", "say": "Boa noite, brava gente! Sou o doutor Astolfo. Vim filmar o povo sofrido da seca."},
+        {"who": "zefinha", "say": "Que seca, doutor? O senhor está atolado."},
+        {"who": "astolfo", "say": "Isto é uma lama provisória. Onde fica o chão rachado?"},
+        {"on": {"nenzinha": [-200], "astolfo": [-10]}, "who": "nenzinha", "say": "Rachado, só o muro de Seu Zé. E ele diz que já veio assim."},
+        {"on": {"astolfo": [-10], "zefinha": [-200]}, "who": "astolfo", "say": "E a fome, minhas senhoras?"},
+        {"who": "zefinha", "say": "A fome passa às sete, quando sai o cuscuz. O senhor janta?"},
+        {"who": "astolfo", "say": "Eu não vim jantar. Vim denunciar."},
+        {"on": {"nenzinha": [-200], "astolfo": [-10]}, "who": "nenzinha", "say": "Pois denuncie de barriga cheia, que a voz sai melhor."},
+        {"on": {"seuze": [-200], "astolfo": [-10]}, "who": "seuze", "say": "Boa noite. Tenho corda, tenho tábua e tenho um jumento que desatola carro."},
+        {"who": "astolfo", "say": "Um jumento! Que maravilha. Ele está bem magro?"},
+        {"on": {"astolfo": [-200], "doutor": [10]}, "who": "doutor", "say": "Ihn-ó!"},
+        {"note": "(Em língua de jumento: magra é a sua educação.)"},
+        {"on": {"seuze": [-200], "astolfo": [-10]}, "who": "seuze", "say": "O nome dele é Doutor. O senhor também é?"},
+        {"who": "astolfo", "say": "Doutor em cinema."},
+        {"on": {"zefinha": [-200], "nenzinha": [0]}, "who": "zefinha", "say": "Então são dois doutores, Nenzinha. Um está na lama, e o outro está puxando."}
+      ]
+    },
+    {
+      "id": "almoco", "name": "O almoço", "place": "almoco", "light": [246, 250, 255],
+      "steps": [
+        {"verse": ["Vó botou mesa comprida", "debaixo do juazeiro:", "tinha queijo, tinha milho,", "tinha bode no braseiro.", "O homem, com o prato cheio,", "filmou só o galinheiro."]},
+        {"on": {"vo": [-130], "astolfo": [90]}, "who": "vo", "say": "Coma, meu filho. Tem cuscuz, queijo, bode, macaxeira e três bolos. É pouco, porque foi de repente."},
+        {"who": "astolfo", "say": "Dona Bastiana, a senhora podia esconder os bolos? Eles estragam a cena."},
+        {"who": "vo", "say": "Bolo meu nunca estragou nada. Quem estraga é visita que não repete."},
+        {"who": "astolfo", "say": "É que o público espera um prato vazio."},
+        {"who": "vo", "say": "Então coma, que o prato esvazia."},
+        {"on": {"tiao": [-200], "astolfo": [0], "biu": [200]}, "who": "tiao", "say": "Doutor, filme a banda! A gente toca forró, xote, baião e roque pesado."},
+        {"who": "astolfo", "say": "Roque? Aqui? Com guitarra?"},
+        {"who": "biu", "say": "Guitarra, baixo e pedal de distorção. O boi já acostumou."},
+        {"who": "astolfo", "say": "Não teriam uma rabeca triste?"},
+        {"on": {"astolfo": [-110], "mundinho": [110]}, "who": "mundinho", "say": "Rabeca a gente tem. Triste é que ela não sabe ser."},
+        {"on": {"rosa": [-110], "astolfo": [110]}, "who": "rosa", "say": "Na capital também me pediram para cantar chorando. Cobrei dobrado e cantei rindo."},
+        {"who": "astolfo", "say": "Minha senhora, sofrimento vende."},
+        {"on": {"dorinha": [-110], "astolfo": [110]}, "who": "dorinha", "say": "Pois venda o seu, doutor. O nosso não está na feira."},
+        {"on": {"astolfo": [0]}, "note": "(O doutor repete o prato. Três vezes.)"}
+      ]
+    },
+    {
+      "id": "camera", "name": "Luz, câmera, tristeza", "place": "filmagem", "light": [246, 250, 255],
+      "steps": [
+        {"verse": ["Ofereceu cinco contos", "por um choro bem chorado.", "Dorinha disse: \"Eu aceito,", "mas só se for ensaiado.\"", "Nunca vi tanta tristeza", "num povo tão mal treinado."]},
+        {"on": {"astolfo": [-110]}, "who": "astolfo", "say": "Silêncio! Cena um: a família olha o horizonte e pede chuva."},
+        {"note": "(Começa a chover.)"},
+        {"who": "astolfo", "say": "Cortem a chuva!"},
+        {"on": {"tonho": [-200], "astolfo": [0]}, "who": "tonho", "say": "Com quê, doutor? Eu só tenho um triângulo."},
+        {"on": {"tiao": [-200], "astolfo": [0]}, "who": "astolfo", "say": "Seu Tião, o senhor perdeu tudo. Diga uma frase curta, com dor."},
+        {"who": "tiao", "say": "Perdi tudo! Perdi a palheta, o pente, o juízo e, no São João passado, perdi um bode que..."},
+        {"who": "astolfo", "say": "Curta, seu Tião!"},
+        {"who": "tiao", "say": "Mas a dor é comprida!"},
+        {"on": {"biu": [-200], "astolfo": [0]}, "who": "astolfo", "say": "O senhor do baixo, faça cara de fome."},
+        {"who": "biu", "say": "Depois do almoço de Vó Bastiana? Só se for cara de sono."},
+        {"on": {"dorinha": [-200], "astolfo": [0]}, "who": "astolfo", "say": "Dona Dorinha, a senhora podia chorar?"},
+        {"who": "dorinha", "say": "Posso. Mostre de novo essa sua gravata."},
+        {"on": {"astolfo": [-110], "repente": [100]}, "who": "repente", "say": "Sofrimento vende! Sofrimento vende! Currupaco!"},
+        {"who": "astolfo", "say": "Quem ensinou isso a ele?"},
+        {"on": {"rosa": [-200], "astolfo": [0]}, "who": "rosa", "say": "O senhor, doutor. No almoço, de boca cheia."}
+      ]
+    },
+    {
+      "id": "horta", "name": "A horta da meia-noite", "place": "buracos", "light": [214, 190, 200],
+      "steps": [
+        {"verse": ["De noite, o doutor ouviu", "um barulho no quintal:", "era pá batendo em pedra,", "era gente em matagal.", "Perguntou o que seria:", "disseram que era normal."]},
+        {"on": {"astolfo": [-110], "tonho": [110, "pa"]}, "who": "astolfo", "say": "Boa noite. Por que a cidade inteira está cavando?"},
+        {"who": "tonho", "say": "Cavando? Quem está cavando? Eu estou é tapando."},
+        {"who": "astolfo", "say": "Tapando o quê?"},
+        {"who": "tonho", "say": "O buraco que eu não cavei."},
+        {"on": {"astolfo": [-110], "dorinha": [110, "pa"]}, "who": "dorinha", "say": "É horta, doutor. Coentro é tímido, só pega de noite."},
+        {"who": "astolfo", "say": "E este buraco de dois metros?"},
+        {"who": "dorinha", "say": "Esse é de macaxeira. A raiz é funda."},
+        {"on": {"astolfo": [-110], "repente": [110]}, "who": "repente", "say": "Botija de ouro! Não conte a ninguém!"},
+        {"who": "astolfo", "say": "Ouro? Que ouro, passarinho?"},
+        {"who": "repente", "say": "Nós dois! Nós dois! Currupaco!"},
+        {"who": "astolfo", "say": "Então é isso. O povo sofrido está sentado em cima de uma fortuna."},
+        {"on": {"seuze": [-110], "astolfo": [110]}, "who": "seuze", "say": "Boa noite, doutor. Vai querer uma pá?"},
+        {"on": {"seuze": [-110], "astolfo": [110, "pa"]}, "who": "astolfo", "say": "O senhor escutou alguma coisa?"},
+        {"who": "seuze", "say": "Eu só vendo, doutor. Escutar é por conta da casa."}
+      ]
+    },
+    {
+      "id": "lencol", "name": "O filme no lençol", "place": "lencol", "light": [214, 194, 200],
+      "steps": [
+        {"verse": ["No lençol de minha avó", "passou a fita, afinal.", "Era para ser tristeza,", "virou riso e carnaval.", "O povo pediu de novo", "a cena do temporal."]},
+        {"on": {"astolfo": [-190]}, "who": "astolfo", "say": "Senhoras e senhores: O Lamento do Chão Rachado."},
+        {"on": {"zefinha": [-200], "nenzinha": [0]}, "who": "zefinha", "say": "E cadê o chão rachado?"},
+        {"who": "nenzinha", "say": "Fugiu da chuva, Zefinha."},
+        {"on": {"zefinha": [-200], "astolfo": [0]}, "who": "astolfo", "say": "Por favor, é um drama!"},
+        {"who": "zefinha", "say": "É mesmo. Olhe a roupa de Tião."},
+        {"on": {"dorinha": [-200], "astolfo": [0]}, "who": "dorinha", "say": "Falta som nessa fita. Banda, no três!"},
+        {"on": {"dorinha": [-200], "tiao": [0], "biu": [200]}, "note": "(A banda toca roque por cima do filme. O lençol treme.)"},
+        {"on": {"rosa": [-200], "astolfo": [0]}, "who": "astolfo", "say": "Pararam de rir. Estão dançando!"},
+        {"who": "rosa", "say": "Então o senhor filmou certo, doutor. Só escreveu o nome errado."},
+        {"on": {"astolfo": [-200], "seuze": [0]}, "who": "astolfo", "say": "Vou ficar mais uns dias. Por causa da arte."},
+        {"who": "seuze", "say": "Da arte. Claro. A pá do senhor já está embrulhada."},
+        {"on": {"tonho": [-190]}, "note": "(Um uivo comprido vem da serra. A banda para.)"},
+        {"who": "tonho", "say": "Eu não ouvi. Juro que não ouvi."},
+        {"on": {"zefinha": [-190]}, "who": "zefinha", "say": "Minha galinha! Sumiu a minha galinha!"},
+        {"verse": ["Aqui se fecha a segunda,", "e a noite ficou comprida.", "Quem uiva pede socorro", "ou vem buscar a comida?", "Só sei que naquela noite", "ninguém achou a dormida."]}
       ]
     }
   ]

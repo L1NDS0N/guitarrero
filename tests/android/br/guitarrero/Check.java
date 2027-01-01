@@ -349,6 +349,8 @@ public final class Check {
         must(p.g.steps.at == Steps.PART, "o passo do instrumento");
     }
     static void openOptions(Phone p) { p.step(16); plank(p, p.g.optionsLine()); must(p.g.screen == Game.Screen.OPTIONS, "abrir as opções, ficou em " + p.g.screen); }
+    /** Da página da pessoa, em Personalizar, a Pedaleira ou Meus botões. */
+    static void custom(Phone p, String name) { p.g.person.open(LifeScreen.CUSTOM); p.step(16); on(p, name); p.step(16); }
     static void option(Phone p, String key) {
         float[] f = subject(p, key);
         press(p, f[2], f[3]);

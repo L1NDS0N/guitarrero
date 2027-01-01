@@ -33,7 +33,13 @@ export function dress(c, pic, x, y, size, wear) {
   }
 }
 
+export const TOOLS = [                                      // o que se personaliza: a tela, o nome e o que é. Igual a LifeScreen.java
+  ['pedaleira', 'Pedaleira', 'Pedais e amplificadores, o som das suas notas longas. Monte, ouça e enfeite.'],
+  ['botoes', 'Meus botões', 'Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando.'],
+];
+
 export class Vida {
+  #screens = {}; #left = '';
   #T; #opt; #store; #cat; #tab = 'jornada'; #news = null;
   constructor(T, opt, store, cat) {
     Object.assign(this, { life: life.fresh(), prize: prize.fresh(), last: [] });
@@ -152,9 +158,17 @@ export class Vida {
     this.box = box; this.changed = changed;
     box.addEventListener('close', () => changed());
   }
+  /** As telas de personalizar, que se abrem daqui e voltam para cá. */
+  custom(screens) {
+    this.#screens = screens;
+    for (const k of Object.keys(screens)) document.getElementById(k).addEventListener('close', () => setTimeout(() => {       // depois dos outros ouvintes, que ainda arrumam a saída dela
+      if (this.#left !== k || document.querySelector('dialog[open]')) return;
+      this.#left = ''; this.open('personalizar'); this.box.querySelector(`#abrir-${k}`).focus();
+    }));
+  }
   open(tab = 'jornada') { this.#tab = tab; this.#draw(); this.box.showModal(); }
   #draw(focus) {
-    const TABS = { jornada: 'Jornada', treino: 'Treino', conquistas: 'Conquistas', estante: 'Estante', rosto: 'Rosto' }, opt = this.#opt;
+    const TABS = { jornada: 'Jornada', treino: 'Treino', conquistas: 'Conquistas', estante: 'Estante', rosto: 'Rosto', personalizar: 'Personalizar' }, opt = this.#opt;
     const name = el('input'), dice = el('button', '', 'Sortear'), done = el('button', 'icone fechar', el('i')), tabs = el('div', 'opcoes', ...Object.entries(TABS).map(([k, t]) => {
       const b = el('button', '', t);
       b.type = 'button'; b.dataset.aba = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === this.#tab); b.setAttribute('aria-pressed', k === this.#tab);
@@ -205,6 +219,14 @@ export class Vida {
     const T = this.#T, n = prize.whole(this.prize, T), k = prize.loose(this.prize, T);
     return [el('p', '', n === T.suvenires.length ? 'A estante está completa!' : `${prize.EACH} fragmentos fazem um suvenir. Eles vêm das metas do dia e das conquistas.`),
       el('ul', 'estante', ...T.suvenires.map((s, i) => el('li', i < n ? '' : 'falta', this.#piece(i, 84), el('b', '', i < n ? s.name : i === n ? `${k} de ${prize.EACH}` : '?'), ...i < n ? [el('small', '', s.text)] : [])))];
+  }
+  _personalizar() {
+    return [el('div', 'oficinas', ...TOOLS.map(([k, name, text]) => {
+      const b = el('button', '', el('span', 'amostra', ...this.#screens[k].sample()), el('b', '', name), el('small', '', text));
+      b.type = 'button'; b.id = `abrir-${k}`; b.setAttribute('aria-haspopup', 'dialog'); b.firstChild.setAttribute('aria-hidden', 'true');
+      b.onclick = () => { this.#left = k; this.box.close(); this.#screens[k].open(); };
+      return b;
+    }))];
   }
   _rosto() {
     const T = this.#T, opt = this.#opt, p = this.prize, SLOT = { cabeca: 'Cabeça', rosto: 'Óculos', orelha: 'Orelha', pescoco: 'Pescoço', aura: 'Aura' };

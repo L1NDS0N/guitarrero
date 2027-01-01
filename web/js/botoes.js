@@ -55,7 +55,7 @@ export class Botoes {
     if (n) this.#save();
     return won.sort((a, b) => b.isNew - a.isNew || of.piece(T, b.id).rar - of.piece(T, a.id).rar).map(w => this.#line(w));
   }
-  #line({ id, isNew }) { const p = of.piece(this.#T, id), kind = { e: 'Estilo', s: 'Selo', a: 'Adesivo' }[id[0]]; return [`${isNew ? `${kind} novo` : `${kind} repetido`}: ${p.name}`, isNew ? `${this.#T.raridades[p.rar]}. Está em Opções, ${id[0] === 'a' ? 'Som, Pedaleira, Enfeitar' : 'Controle, Meus botões'}` : `${this.#T.raridades[p.rar]}. ${this.#T.junta} repetidas viram uma mais rara`]; }
+  #line({ id, isNew }) { const p = of.piece(this.#T, id), kind = { e: 'Estilo', s: 'Selo', a: 'Adesivo' }[id[0]]; return [`${isNew ? `${kind} novo` : `${kind} repetido`}: ${p.name}`, isNew ? `${this.#T.raridades[p.rar]}. Está na sua página, em Personalizar: ${id[0] === 'a' ? 'Pedaleira, Enfeitar' : 'Meus botões'}` : `${this.#T.raridades[p.rar]}. ${this.#T.junta} repetidas viram uma mais rara`]; }
 
   /* ------------------------------------------------ a esteira */
 
@@ -98,6 +98,10 @@ export class Botoes {
   /* ------------------------------------------------ a tela */
 
   setup(box) { this.#box = box; }
+  /** Os quatro primeiros botões de agora, para a página da pessoa. */
+  sample() {
+    return [0, 1, 2, 3].map(l => { const c = el('canvas'), g = c.getContext('2d'), art = skins.get(`GEM${l}`); c.width = 256; c.height = 192; if (art) g.drawImage(art, 0, 0); else this.#home.stock(g, l); return c; });
+  }
   open() { this.#said = ''; this.#draw(); this.#box.showModal(); if (this.#stuck) this.dress(); }
   #use(lane) { return of.worn(this.#o, this.#T, this.#home.got())[lane]; }
   #name(u) { return u ? `${of.piece(this.#T, `s.${u[0]}`).name}, ${of.piece(this.#T, `e.${u[1]}`).name}` : 'O botão do jogo'; }

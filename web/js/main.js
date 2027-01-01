@@ -448,7 +448,7 @@ function drawOptions() {
 }
 function setupOptions() {
   const menu = () => screen === 'menu', onOff = on => [on ? 'Ligado' : 'Desligado', on];
-  const here = { arrow: () => touch, botoes: () => touch && !opt.up && !input.stick, theme: menu, pedals: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, eye: () => !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
+  const here = { arrow: () => touch, botoes: () => touch && !opt.up && !input.stick, theme: menu, moves: () => input.stick, rever: menu, tuner: () => menu() && hears(), rom: menu, space: menu, cloud: () => menu() && !!cloud, hand: () => menu() && !!maos, eye: () => !!maos, place: yardGL, shake: () => motion.able, lean: () => motion.able && motion.on, rival: () => !!voice?.talk, vroom: () => !!voice?.talk, take: () => !!voice?.talk, memes: () => !!memes, memeOut: () => !!memes };       // os outros aparecem sempre
   panel = optionsScreen({
     options: OPTIONS, menu, ready: k => here[k]?.() ?? true, said: k => (k === 'botoes' ? opt.pins && HIDDEN : k === 'shake' ? motion.said : k === 'graficos' && (GRAPHICS[opt.graficos] ? `${GRAPHICS[opt.graficos][1]}.` : `O jogo escolhe conforme o aparelho. Agora: ${GRAPHICS[detail][0]}.`)),
     name: k => (k === 'cloud' && cloud?.on ? 'Meu progresso' : null),
@@ -1889,11 +1889,10 @@ try {
   setup();
   rack = new Pedaleira(await stomps, opt, { store, snd, got: () => vida.prize.got, names: id => vida.prizes([id])[0], lifted: () => own.some(s => s.lifts?.length), parts: PARTS });
   rack.setup($('#pedaleira')); vida.pedals = ids => rack.won(ids);
-  $('#abrir-pedaleira').onclick = () => { $('#opcoes').close(); rack.open(); };
   botoes = new Botoes(await pieces, { got: () => vida.prize.got, names: id => vida.prizes([id])[0], calm: () => opt.calm, stock: (g, l) => spr(g, `GEM${l}`, 0, 0, 256, 192), changed: () => cloud?.touch() });
   rack.decor = new Enfeite(rack.table, botoes, { got: () => vida.prize.got, names: id => vida.prizes([id])[0] }); rack.decor.setup($('#enfeite'));
   botoes.setup($('#botoes')); vida.pieces = (...a) => botoes.finish(...a);
-  $('#abrir-botoes').onclick = () => { $('#opcoes').close(); botoes.open(); };
+  vida.custom({ pedaleira: rack, botoes });
   botoes.dress();
   setupTreino(await drills);
   setupHistoria(...await story);

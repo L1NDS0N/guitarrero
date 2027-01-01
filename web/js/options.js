@@ -4,9 +4,9 @@
 export const SUBJECTS = [                                   // na ordem da tela; assunto sem nada para mostrar some
   ['jogo', 'Jogo', ['split', 'slide', 'tie', 'moon', 'arrow', 'pins', 'sample', 'rever']],
   ['tela', 'Tela', ['bar', 'lyrics', 'chords', 'tint', 'strings', 'calm', 'up']],
-  ['som', 'Som', ['theme', 'cry', 'clicks', 'buzz', 'hum', 'wide', 'pedals']],
+  ['som', 'Som', ['theme', 'cry', 'clicks', 'buzz', 'hum', 'wide']],
   ['salas', 'Salas e voz', ['rival', 'vroom', 'tuner', 'take', 'memes', 'memeOut']],
-  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'gest', 'shake', 'lean', 'hand', 'eye', 'skins']],
+  ['controle', 'Controle', ['botoes', 'pads', 'moves', 'gest', 'shake', 'lean', 'hand', 'eye']],
   ['aparelho', 'Aparelho', ['graficos', 'place', 'cam', 'silent', 'cloud', 'space', 'bells', 'rom', 'about']],
 ];
 export const OTHERS = [                                     // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
@@ -17,8 +17,6 @@ export const OTHERS = [                                     // chave, nome, lege
   ['clicks', 'Sons do menu', 'Um toque de corda ao passar, abrir, voltar e trocar um ajuste. Na partida, nenhum.'],
   ['cam', 'Câmera do quintal', 'Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada.'],
   ['tuner', 'Afinar a voz (teste)', 'Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado.'],
-  ['pedals', 'Pedaleira', 'Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem.'],
-  ['skins', 'Meus botões', 'Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando.'],
   ['botoes', 'Botões na tela', 'Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada.'],
   ['pads', 'Configurar controle', 'Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente.'],
   ['shake', 'Sacudir quebra a garrafa', 'Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa.'],
@@ -40,11 +38,11 @@ export const PICTURES = ['split', 'arrow', 'rever', 'bar', 'lyrics', 'chords', '
 
 const $ = s => document.querySelector(s);
 const PHONE = ['pads', 'bells', 'about'];
-const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', pedals: 'abrir-pedaleira', skins: 'abrir-botoes', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', cam: 'op-camera', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', clicks: 'op-cliques', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'clicks', 'shake', 'lean', 'rival', 'place', 'cam', 'graficos'], CLASS = { hand: 'abrir-mao', eye: 'abrir-olhar', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
+const ID = { rever: 'rever', rom: 'abrir-rom', tuner: 'abrir-afinar', cloud: 'abrir-nuvem', shake: 'op-sacudir', lean: 'op-inclinar', rival: 'op-tela', place: 'op-cenario', cam: 'op-camera', graficos: 'graficos', arrow: 'op-setas', theme: 'op-tema', clicks: 'op-cliques', botoes: 'abrir-arranjo' }, SPIN = ['arrow', 'theme', 'clicks', 'shake', 'lean', 'rival', 'place', 'cam', 'graficos'], CLASS = { hand: 'abrir-mao', eye: 'abrir-olhar', space: 'abrir-limpeza' };       // é por eles que as outras telas acham o seu botão
 
 /** home: options (OPTIONS), ready(k) aparece agora?, state(k) -> [valor, ligado?, como se lê em voz alta] ou null, name(k), said(k) recado no lugar da legenda, act(k), menu() no menu?, tip(). */
 export function optionsScreen(home) {
-  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'olhar', 'nuvem', 'limpeza', 'afinar', 'rom', 'pedaleira', 'botoes'].map(id => $(`#${id}`));
+  const box = $('#opcoes'), exit = $('#fechar-opcoes'), big = $('#opcoes-mudar'), away = ['mao', 'olhar', 'nuvem', 'limpeza', 'afinar', 'rom'].map(id => $(`#${id}`));
   const node = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const known = SUBJECTS.flatMap(s => s[2]), items = new Map([...home.options, ...OTHERS].map(o => [o[0], o])), flips = new Set(home.options.map(o => o[0]));
   const chosen = {}, rows = new Map(), tabs = new Map();

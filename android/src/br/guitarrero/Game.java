@@ -1402,7 +1402,7 @@ final class Game implements Rules.Events {
             case LOBBY: h = Lobby.UP_H + 14; break;
             case CUP: h = CupScreen.UP_H + 14; break;
             case PALS: case PAPO: h = PalsScreen.UP_H + 14; break;
-            case LIFE: h = LifeScreen.UP_H + 14; break;
+            case LIFE: h = LifeScreen.PAGE_H + 14; break;
             case PADS: case CLOUD: w = 590; break;
             case END: if (!match && over == null) h = LifeScreen.UP_H + 14; break;
             default:

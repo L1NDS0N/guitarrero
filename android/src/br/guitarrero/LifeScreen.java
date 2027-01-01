@@ -11,11 +11,15 @@ import org.json.JSONObject;
  *  e onde se guarda. Fica em "life", "prize" e "last". Igual a web/js/vida.js.
  *  Na conta (#97) vão as conquistas, e com elas os adornos; números, histórico e estante são de cada aparelho. */
 final class LifeScreen {
-    private static final String[] TABS = {"Jornada", "Treino", "Conquistas", "Estante", "Rosto"};
+    private static final String[] TABS = {"Jornada", "Treino", "Conquistas", "Estante", "Rosto", "Personalizar"};
+    static final int CUSTOM = 5;                            // a aba de personalizar
+    private static final String[][] TOOLS = {               // o que se personaliza: a tela, o nome e o que é. Igual a web/js/vida.js
+        {"pedaleira", "Pedaleira", "Pedais e amplificadores, o som das suas notas longas. Monte, ouça e enfeite."},
+        {"botoes", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."}};
     private static final int[] RGB = {0xff28e650, 0xffff3232, 0xffffdc28, 0xff3c82ff, 0xffff911e, 0xffba46ff};
     private static final int SOFT = 0xcc2a1510, DIM = 0x332a1510, GOOD = 0xff2f7d32;
     static final float W = 600, UP_W = 428;          // largura da folha: deitada, em pé (uma coluna embaixo da outra)
-    static final float UP_H = 634;
+    static final float UP_H = 634, PAGE_H = UP_H + 36;      // a folha em pé: o resumo da partida; a página, com as abas em duas fileiras
     private float in = W - 32;
     private final Game g;
     private final Art a;
@@ -180,14 +184,29 @@ final class LifeScreen {
     void draw(float vw) {
         boolean tall = g.upright();
         in = (tall ? UP_W : W) - 32;
-        float x = (vw - in) / 2, y = g.card(in + 32, tall ? UP_H : 348, ""), step = (in + 4) / TABS.length;
+        float x = (vw - in) / 2, y = g.card(in + 32, tall ? PAGE_H : 348, ""), step = (in + 4) / TABS.length;
         a.face(g.pic, x + 6, y + 18, 46, prize.wear);
         g.button(g.who(), x + 66, y + 20, in - 66 - 156, 42, false, false, () -> g.host.ask("Seu nome", g.who(), Names.MAX, g::rename));
         g.button("Sortear", x + in - 148, y + 20, 88, 42, false, false, () -> { String[] n = a.names.draw(g.who()); g.rename(n[0]); g.host.save("pic", g.pic = n[1]); });
         g.close(x + in + 4, y + 17, g::toMenu);
-        g.group(TABS, tab, x, y + 74, step * TABS.length - 4, tall ? 40 : 34, k -> { tab = k; page = 0; shown = -1; });
-        float top = y + (tall ? 128 : 118);
-        if (tab == 0) journey(x, top, tall); else if (tab == 1) training(x, top, tall); else if (tab == 2) medals(x, top, tall); else if (tab == 3) shelf(x, top, tall); else wardrobe(x, top, tall);
+        if (!tall) g.group(TABS, tab, x, y + 74, step * TABS.length - 4, 34, this::turn);
+        else for (int i = 0; i < 2; i++) { final int from = i * 3; g.group(java.util.Arrays.copyOfRange(TABS, from, from + 3), tab - from, x, y + 74 + i * 42, in, 40, k -> turn(from + k)); }
+        float top = y + (tall ? 164 : 118);
+        if (tab == 0) journey(x, top, tall); else if (tab == 1) training(x, top, tall); else if (tab == 2) medals(x, top, tall); else if (tab == 3) shelf(x, top, tall); else if (tab == 4) wardrobe(x, top, tall); else custom(x, top, tall);
+    }
+    private void turn(int k) { tab = k; page = 0; shown = -1; }
+    private void custom(float x, float y, boolean tall) {
+        float w = tall ? in : (in - 12) / 2, h = tall ? 230 : 214, top = tall ? 128 : 100;
+        for (int i = 0; i < TOOLS.length; i++) {
+            float bx = tall ? x : x + i * (w + 12), by = tall ? y + i * (h + 12) : y;
+            g.button(null, bx, by, w, h, false, false, i == 0 ? g.rack::open : g.skins::open);
+            g.buttons.get(g.buttons.size() - 1).text = TOOLS[i][1];
+            a.rect(bx + 10, by + 10, w - 20, top, 0xff4a2c1a);
+            if (i == 0) g.rack.sample(bx + 18, by + 18, w - 36, top - 16); else g.skins.sample(bx + 18, by + 18, w - 36, top - 16);
+            a.text(TOOLS[i][1], bx + 14, by + top + 30, 21, Art.INK, -1, false, false);
+            List<String> l = Intro.lines(a, TOOLS[i][2], 14, w - 28);
+            for (int k = 0; k < l.size(); k++) a.text(l.get(k), bx + 14, by + top + 54 + k * 18, 14, Art.INK, -1, false, false);
+        }
     }
     private void bar(float x, float y, float w, long have, long need, boolean got) {
         a.rect(x, y, w, 5, DIM); a.rect(x, y, w * Math.min(have, need) / need, 5, got ? GOOD : Art.RED);

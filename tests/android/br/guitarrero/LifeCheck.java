@@ -109,7 +109,7 @@ final class LifeCheck {
         p.tap(800 - 164 + 20, 30);
         Check.must(p.g.screen == Game.Screen.LIFE, "abrir a página: " + p.g.screen);
         float x = 116, y = 6, step = 568f / v.table.worn.size();
-        for (int i = 0; i < 5; i++) { p.tap(x + i * 114 + 50, y + 90); Check.must(v.tab == i, "aba " + i); if (i == 4) for (int k = 0; k < 2; k++) p.tap(x + 20 + (k == 0 ? 0 : 11 * step), y + 140); p.step(16); p.shot("vida-" + i); }
+        for (int i : new int[] {0, 1, 2, 3, 5, 4}) { p.tap(x + i * 95 + 45, y + 90); Check.must(v.tab == i, "aba " + i); if (i == 4) for (int k = 0; k < 2; k++) p.tap(x + 20 + (k == 0 ? 0 : 11 * step), y + 140); p.step(16); p.shot("vida-" + i); }
         Check.must(v.prize.wear.toString().equals("[palha, lua]") && prefs.get("prize").contains("[\"palha\",\"lua\"]"), "adornos: " + v.prize.wear);
         p.tap(x + 5 * step + 20, y + 140);                 // óculos redondos, ainda presos
         Check.must(v.prize.wear.size() == 2, "adorno preso não entra: " + v.prize.wear);

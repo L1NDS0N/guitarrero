@@ -12,9 +12,9 @@ final class OptionsScreen {
     private static final String[][] SUBJECTS = {            // nome e ajustes, na ordem da tela; assunto sem nada para mostrar some
         {"Jogo", "split", "slide", "tie", "moon", "arrow", "pins", "sample", "rever"},
         {"Tela", "bar", "lyrics", "chords", "tint", "strings", "calm", "up"},
-        {"Som", "theme", "cry", "clicks", "buzz", "hum", "wide", "pedals"},
+        {"Som", "theme", "cry", "clicks", "buzz", "hum", "wide"},
         {"Salas e voz", "rival", "vroom", "tuner", "take", "memes", "memeOut"},
-        {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "eye", "skins"},
+        {"Controle", "botoes", "pads", "moves", "gest", "shake", "lean", "hand", "eye"},
         {"Aparelho", "graficos", "place", "cam", "silent", "cloud", "space", "bells", "rom", "about"}};
     private static final String[][] OTHERS = {              // chave, nome, legenda: os que abrem uma tela ou têm mais de dois valores
         {"arrow", "Notas com seta", "Algumas notas pedem para arrastar o dedo para onde a seta aponta. Escolha em quais dificuldades."},
@@ -24,8 +24,6 @@ final class OptionsScreen {
         {"clicks", "Sons do menu", "Um toque de corda ao passar, abrir, voltar e trocar um ajuste. Na partida, nenhum."},
         {"cam", "Câmera do quintal", "Automática chega perto nos solos e antes do refrão. Com Menos movimento, fica parada."},
         {"tuner", "Afinar a voz (teste)", "Mostra a nota da sua voz e mede o atraso do microfone. Nada é gravado."},
-        {"pedals", "Pedaleira", "Os pedais que mudam o som das suas notas longas. Monte, ouça e troque a ordem."},
-        {"skins", "Meus botões", "Os bichos e os estilos dos botões da esteira. Você ganha as peças jogando."},
         {"botoes", "Botões na tela", "Fliperama, lado a lado ou livre, com cada botão onde você quiser. Com a tela deitada."},
         {"pads", "Configurar controle", "Ensine as cores da sua guitarrinha ou do seu instrumento MIDI, e experimente."},
         {"shake", "Sacudir quebra a garrafa", "Garrafa cheia? Um tranco no aparelho solta o fogo azul. Inclinar ondula a nota longa."},
@@ -70,8 +68,6 @@ final class OptionsScreen {
             case "rever": o.go = g::welcome; break;
             case "arrow": o.flips = true; o.now = Game.HEADS[g.heads()]; o.on = g.heads() > 0; o.verb = "Trocar"; o.go = g::nextHeads; break;
             case "tuner": o.go = () -> g.tuner.open(Game.Screen.OPTIONS); break;
-            case "pedals": o.go = g.rack::open; break;
-            case "skins": o.go = g.skins::open; break;
             case "botoes": o.on = true; o.now = Arrange.NAMES[g.board.kind]; o.go = g.arrange::open; if (g.onPins()) o.help = Arrange.HIDDEN; break;
             case "pads": o.go = () -> g.go(Game.Screen.PADS); break;
             case "shake": o.flips = true; o.now = Game.SHAKE[g.tilt.sense]; o.on = g.tilt.sense > 0; o.verb = "Trocar"; o.go = g::shake; break;
@@ -101,7 +97,7 @@ final class OptionsScreen {
             case "botoes": return !g.upright() && !g.stickInUse();       // em pé se toca nos próprios pinos; com o manche, o lugar é das Manobras
             case "rom": return false;                       // só na web
             case "lean": return g.tilt.sense != Tilt.OFF;
-            case "rever": case "space": case "bells": case "pedals": case "skins": case "about": case "theme": return g.fromMenu();
+            case "rever": case "space": case "bells": case "about": case "theme": return g.fromMenu();
             case "tuner": return g.fromMenu() && g.tuner != null;
             case "hand": return g.fromMenu() && g.hand.able;
             case "eye": return g.hand.able;                 // também na pausa: é na música que se vê o que serve

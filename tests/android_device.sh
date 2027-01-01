@@ -253,7 +253,7 @@ caiu 'configurar controle'
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
 adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
-tabua 6; sleep 2; canto "$assunto" 276; sleep 1; canto "$ajuste" 285; sleep 2; foto olhar; canto -170 151
+tabua 6; sleep 2; canto "$assunto" 276; sleep 1; canto "$ajuste" 317; sleep 2; foto olhar; canto -170 151
 if espera '^MAO câmera' 60 && espera '^FPS.*EYE mão .*câmera [1-9]' 20; then ok "câmera dos gestos: $(log | grep '^MAO câmera' | tail -1);$(log | grep '^FPS.*EYE mão' | tail -1 | sed 's/.*EYE//')"; else no "a câmera dos gestos não abriu"; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |camera' | cut -c1-240 | tail -40; fi
 foto olhar-ligada; canto 176 285; sleep 4; foto olhar-pequena
 caiu 'câmera dos gestos'
@@ -282,7 +282,7 @@ if [ $velho = 0 ]; then
   tabua 6; sleep 2; canto "$assunto" 324; sleep 1; canto "$ajuste" 123; sleep 1      # Opções, Aparelho, Cenário
   espera '^FOLHA aberta: feira' 60 && ok "Feira baixada e aberta" || no "a Feira não chegou"
   sleep 3; foto feira
-  canto "$assunto" 276; sleep 1; canto "$ajuste" 319; sleep 2; foto botoes-abertos        # Controle, Meus botões
+  adb shell input keyevent BACK; sleep 2; canto -66 30 d; sleep 2; canto 238 97; sleep 1; foto personalizar; canto 145 231; sleep 2; foto botoes-abertos        # o rosto, Personalizar, Meus botões
   canto -207 281; sleep 1; canto 61 150                     # Estilo na fileira toda, e a primeira peça
   for _ in $(seq 60); do [ "$(log | grep -c '^OFICINA')" -ge 6 ] && break; sleep 1; done
   [ "$(log | grep -c '^OFICINA')" -ge 6 ] && ok "seis botões pintados" || no "botões: $(log | grep -c '^OFICINA') de 6"

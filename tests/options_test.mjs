@@ -13,6 +13,7 @@ assert.deepStrictEqual(lists(part(java, 'OTHERS')), OTHERS);
 const names = (from, to) => [...java.slice(java.indexOf(from), java.indexOf(to, java.indexOf(from))).matchAll(/"(\w+)"/g)].map(m => m[1]);
 assert.deepStrictEqual(names('PICTURES = ', ';'), PICTURES); assert.deepStrictEqual(names('LATE = ', 'QUIET'), LATE); assert.deepStrictEqual(names('QUIET = ', ';'), QUIET);
 assert(java.includes(`"${NOW}"`) && java.includes(`"${LATER}"`));
+const { TOOLS } = await import('../web/js/vida.js'); assert.deepStrictEqual(lists(part(read('android/src/br/guitarrero/LifeScreen.java'), 'TOOLS')), TOOLS, 'Personalizar, na página da pessoa');
 const keys = SUBJECTS.flatMap(s => s[2]);
 for (const [k, name, help] of [...all, ...OTHERS]) assert(name.length <= 27 && help.length <= 98 && /[.!?]$/.test(help), `${k}: nome ou legenda comprida demais para a tela`);
 assert.strictEqual(new Set(keys).size, keys.length); for (const [k] of OTHERS) assert(keys.includes(k), k); for (const k of PICTURES) assert(keys.includes(k), k);

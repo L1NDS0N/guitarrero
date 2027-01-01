@@ -22,6 +22,7 @@ final class DeviceMix {
     private Blend blend;
     private volatile AudioTrack track;                             // um por largada; quem o solta é a thread que escreve nele
     private float volume = 1;
+    private float speed = 1;                                // na sala, um pouco mais ou menos que 1 (Sync.Chase)
     private double base;                                    // segundos da música no primeiro quadro deste track
     private boolean over;
     private volatile long written;                          // quadros entregues ao track
@@ -49,7 +50,7 @@ final class DeviceMix {
 
     synchronized void start(int ms) {
         stop();
-        base = ms / 1000.0; over = false; written = heard = asked = 0;
+        base = ms / 1000.0; speed = 1; over = false; written = heard = asked = 0;
         if (!blend.seek(base)) try { open(base); } catch (IOException e) { Log.w("Guitarrero", "misturador: " + e); over = true; return; }
         final int rate = blend.mix.rate, out = AudioFormat.CHANNEL_OUT_STEREO, pcm = AudioFormat.ENCODING_PCM_16BIT, size = Math.max(AudioTrack.getMinBufferSize(rate, out, pcm) * 2, rate * AHEAD / 1000 * 4);
         final AudioTrack t = track = new AudioTrack(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
@@ -111,8 +112,15 @@ final class DeviceMix {
             asked = now;
             if (track.getTimestamp(s) && s.framePosition > 0) { heard = s.framePosition; heardAt = s.nanoTime; }
         }
-        double done = heard == 0 ? 0 : Math.min(written, heard + (now - heardAt) / 1e9 * rate) / rate;      // se a saída engasga, não passa do que ela recebeu
+        double done = heard == 0 ? 0 : Math.min(written, heard + (now - heardAt) / 1e9 * rate * speed) / rate;      // se a saída engasga, não passa do que ela recebeu
         return (int) Math.round((base + done) * 1000);
+    }
+    /** Muda a velocidade da saída; a conta dos quadros continua sendo a da música. */
+    synchronized void speed(float v) {
+        if (track == null) return;
+        position(); if (heard != 0) { long now = System.nanoTime(); heard += Math.round((now - heardAt) / 1e9 * blend.mix.rate * speed); heardAt = now; }      // o que passou foi na velocidade de antes
+        if (track.setPlaybackRate(Math.round(blend.mix.rate * v)) != AudioTrack.SUCCESS) throw new IllegalStateException("a saída recusou");
+        speed = v;
     }
     synchronized void volume(float v) { volume = v; if (track != null) track.setVolume(v); }
     void blue(boolean on) { blend.blue(on); }

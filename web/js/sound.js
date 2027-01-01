@@ -308,6 +308,13 @@ export function start(at = 0, delay = 0, speed = 1) {           // delay em ms: 
   swung = [false, 0]; lift.semi = 0;
   lift.node.start(when + Math.max(0, -from - lift.lag) / rate, Math.max(0, from + lift.lag));
 }
+/** Acerta a hora da música com a da sala (Chase, em sync.js): a gravação e a faixa mudam juntas, e o relógio acompanha. */
+export function pace(v) {
+  if (!node || v === rate || ctx.currentTime <= startAt + Math.max(0, silence - offset) / 1000 / rate) return;       // a que ainda não soou já tem hora marcada
+  const t = ctx.currentTime;
+  offset += (t - startAt) * 1000 * rate; startAt = t; rate = v;
+  node.playbackRate.value = v; if (lift?.node) lift.node.playbackRate.value = v;
+}
 export function stop() {
   wide(false); hush();
   try { goNode?.s.stop(); } catch { /* já tinha acabado */ } goNode = null;   // "de novo" ou sair antes do grito: ele não vem atrás

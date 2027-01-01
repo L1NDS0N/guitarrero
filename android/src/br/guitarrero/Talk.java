@@ -2,6 +2,7 @@ package br.guitarrero;
 
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -11,7 +12,7 @@ final class Talk {
     static final String[][] FILTERS = {{"normal", "Normal", "A sua voz, sem efeito"}, {"lobisomem", "Lobisomem", "Bem grave, com rosnado"}, {"saci", "Saci", "Fininha, num sopro de redemoinho"},
         {"papagaio", "Papagaio", "Aguda e rachada"}, {"alma", "Alma penada", "Eco comprido e arrepio"}, {"et", "ET de Quixadá", "Metálica, de outro planeta"},
         {"boitata", "Boitatá", "Grave, ondulando como fogo"}, {"radio", "Rádio de pilha", "Abafada e chiada"}};
-    interface Wire { void run(String json); void close(); }
+    interface Wire { void run(String json); void close(); default void pcm(byte[] b) { } }
     /** Arquivos do bloco, para a página do envio; chamado em outra linha. */
     interface Files { double size(String f); byte[] read(String f, int i); boolean write(String f, int i, byte[] b); boolean finish(String f); boolean notes(String f, String json); }
     interface Out { void send(JSONObject m); }
@@ -23,7 +24,9 @@ final class Talk {
     private final Queue<String> inbox = new ConcurrentLinkedQueue<>();
     final Queue<long[]> states = new ConcurrentLinkedQueue<>();
     private volatile Wire wire;
-    private int you = -1;
+    private JSONArray crew = new JSONArray();                // com quem: you, 0 ou 1, e, em sala grande, n, o número da pessoa
+    /** Na sala grande, de cada pessoa: falando agora e o filtro. */
+    final java.util.Map<Integer, int[]> who = new java.util.concurrent.ConcurrentHashMap<>();
     volatile boolean ok;                                    // o WebView serve para isto
     volatile boolean on, hear;                              // falando daqui; a outra pessoa falando
     volatile String mode = "off";
@@ -57,22 +60,48 @@ final class Talk {
         mute = host.load("vmute", "0").equals("1"); lower = host.load("vduck", "0").equals("1"); clean = host.load("vclean", "1").equals("1");
     }
 
-    /** Na sala, com quem: 0 ou 1; -1: sozinho. */
-    synchronized void room(int you) {
+    /** Na sala de duas, com quem: 0 ou 1; -1: sozinho. */
+    void room(int you) { room(you < 0 ? new JSONArray() : new JSONArray().put(mate(you, -1))); }
+    /** Uma pessoa: you, 0 se é daqui que sai a oferta; n, o número dela na sala, ou -1 na de duas. */
+    static JSONObject mate(int you, int n) {
+        try { JSONObject o = new JSONObject().put("you", you); return n < 0 ? o : o.put("n", n); } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
+    synchronized void room(JSONArray l) {
         if (wire == null) { inbox.clear(); wire = host.wire(this); }
-        if (you == this.you) return;
-        this.you = you;
+        if (l.toString().equals(crew.toString())) return;
+        crew = l;
+        for (Integer n : who.keySet()) { boolean in = false; for (int i = 0; i < l.length(); i++) in |= l.optJSONObject(i).optInt("n", -1) == n; if (!in) who.remove(n); }
         if (ok) peer();
     }
-    private void peer() { run("peer", "you", you < 0 ? JSONObject.NULL : (Object) you); }
+    private void peer() { run("peers", "list", crew); }
+    boolean speaks(int n) { int[] w = who.get(n); return w != null && w[0] == 1; }
+    int filterOf(int n) { int[] w = who.get(n); return w == null ? 0 : w[1]; }
     /** Fecha tudo já, microfone inclusive. */
     synchronized void close() {
         Wire w = wire;
-        run("drop");
+        run("drop"); singing = false;
         wire = null;
-        you = -1; relay = lan = false; news.clear(); served = ok = on = hear = stuck = false; mode = "off"; how = text = mic = trial = ""; meter = other = 0; shown = true;
+        crew = new JSONArray(); who.clear(); relay = lan = false; news.clear(); served = ok = on = hear = stuck = false; mode = "off"; how = text = mic = trial = ""; meter = other = 0; shown = true;
         if (w != null) w.close();
     }
+
+    /* Cantar na sala: o microfone é o de SingScreen, e o som vai aos pedaços para a página, que o manda a todos no lugar da conversa. */
+    static final int PIPE = 60;                             // ms a mais que esse caminho leva
+    private final byte[] pcm = new byte[1764];              // 20 ms a 44,1 kHz, 16 bits
+    private int full;
+    private volatile boolean singing;
+    synchronized void sing(boolean on) { if (on == singing) return; singing = on; full = 0; run("sing", "on", on); }
+    /** Na linha do microfone. */
+    synchronized void voice(float[] s, int n, int rate) {
+        if (!singing || !ok || rate != 44100) return;
+        for (int i = 0; i < n; i++) {
+            int v = Math.round(Math.max(-1, Math.min(1, s[i])) * 32767);
+            pcm[full++] = (byte) v; pcm[full++] = (byte) (v >> 8);
+            if (full == pcm.length) { full = 0; Wire w = wire; if (w != null) w.pcm(pcm.clone()); }
+        }
+    }
+    /** De quem se ouve o canto: [número da pessoa, ou null na sala de duas; folga em ms]. Vazio: ninguém. */
+    void hold(JSONArray l) { run("hold", "l", l); }
 
     void share(boolean on) { set("share", on); }
     void run(String k, Object... kv) {
@@ -141,6 +170,7 @@ final class Talk {
                 case "link": how = m.getString("how"); text = m.getString("text"); break;
                 case "addr": shown = m.getBoolean("shown"); break;
                 case "other": { int f = m.optInt("f"); other = f > 0 && f < FILTERS.length ? f : 0; break; }
+                case "who": { int f = m.optInt("f"); who.put(m.getInt("n"), new int[] {m.getBoolean("on") ? 1 : 0, f > 0 && f < FILTERS.length ? f : 0}); break; }
                 case "trial": trial = m.getString("how"); break;
                 case "mic": mic = m.optString("text"); break;
                 case "meter": meter = Math.max(0, Math.min(1, (m.getInt("db") - LOW) / (float) (HIGH - LOW))); break;

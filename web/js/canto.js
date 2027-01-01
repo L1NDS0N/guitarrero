@@ -24,6 +24,8 @@ export class Canto {
     this.box.addEventListener('close', () => { this.stop?.abort(); this.stop = null; });
   }
   get live() { return !!this.turn; }
+  /** O atraso da voz nesta saída, em ms: o medido ou, sem medir, o palpite. */
+  get late() { return this.home.opt.sing?.[this.out] ?? Math.round(latency()) + GUESS + this.home.opt.offset; }
 
   /** A ficha: o que é, o fone, o atraso, e começar. Sem a melodia, oferece escutar a voz da gravação. */
   async open(song) {
@@ -95,7 +97,7 @@ export class Canto {
   }
   /** Fecha o microfone já. */
   shut() {
-    this.turn = null; this.on = false;
+    this.turn = null; this.on = false; this.home.hush();
     this.got?.getTracks().forEach(t => t.stop()); this.got = null;
     this.from?.disconnect(); this.node?.disconnect(); this.from = this.node = null;
     this.sing?.rest();
@@ -104,7 +106,7 @@ export class Canto {
   /** As notas da música para game.js. */
   notes(chart) { return { ...chart, notes: chart.notes.map(() => sheet(chart.melody, chart.beats, chart.bars)) }; }
   play(chart, diff) {
-    this.sing = new Sing(chart.melody, diff, this.home.opt.sing?.[this.out] ?? Math.round(latency()) + GUESS + this.home.opt.offset, phones(this.out) ? QUIET : LEAK);
+    this.sing = new Sing(chart.melody, diff, this.late, phones(this.out) ? QUIET : LEAK);
     this.range = range(chart.melody); this.by = second(chart.melody, chart.chords ?? []);
   }
   /** all: acabou a música. */
@@ -121,7 +123,7 @@ export class Canto {
   /** As faixas, no lugar da esteira: o tempo corre para a esquerda, e o risco da voz acaba perto da linha de agora. */
   paint(c, play, now, speed) {
     const { sing } = this, [top, high, edge] = frame(this.free), x0 = edge - side(), x1 = W + side() - edge, [lo, hi] = this.range, one = (high - 12) / (hi - lo), ahead = AHEAD / speed, k = (x1 - x0) / (ahead + PAST), here = x0 + PAST * k;
-    const X = ms => here + (ms - now) * k, Y = n => top + high - 6 - (Math.max(lo, Math.min(hi, n)) - lo) * one, thick = Math.max(6, Math.min(11, one * 1.6));
+    const X = ms => here + (ms - now) * k, shake = play.susto ? Math.sin(now / 45) * 5 : 0, Y = n => shake + top + high - 6 - (Math.max(lo, Math.min(hi, n)) - lo) * one, thick = Math.max(6, Math.min(11, one * 1.6));
     const bar = (a, b, y, h, color) => { const l = Math.max(x0, X(a)), r = Math.min(x1, X(b)); if (r > l) { c.fillStyle = color; c.beginPath(); c.roundRect(l, y - h / 2, r - l, h, Math.min(h / 2, (r - l) / 2)); c.fill(); } };
     c.fillStyle = '#1a100e'; c.fillRect(x0 - 3, top - 3, x1 - x0 + 6, high + 6);
     c.fillStyle = '#ba8648'; c.fillRect(x0 - 2, top - 2, x1 - x0 + 4, high + 4);
@@ -137,6 +139,7 @@ export class Canto {
       for (const [a, b] of n.lit) bar(Math.max(a, n.ms + 8), Math.min(b, n.end - 8), y, h, play.spOn || star ? '#bfe9ff' : '#ffe27a');
       if (!n.tall && (n.end - n.ms) * k > 40 && X(n.ms) > x0) { c.font = '13px "Germania One"'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#ffecc4'; c.fillText('fale', X(n.ms) + 10, y); }
     });
+    if (play.breu) { c.fillStyle = `rgba(6,4,14,${0.96 * Math.min(1, play.breu / 500)})`; c.fillRect(here + 26, top, x1 - here - 26, high); }      // feitiço do duelo: só se vê a sílaba de agora
     let was;
     c.lineCap = 'round';
     for (const [width, color, want] of [[5.4, '#140806'], [2.8, '#ff8a5a', false], [2.8, '#fffbe8', true]]) {      // o contorno escuro primeiro, inteiro; depois a linha, fora e dentro da nota

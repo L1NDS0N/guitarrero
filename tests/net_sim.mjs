@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert';
 import { Play } from '../web/js/game.js';
-import { SyncClock, Ghost, pack, unpack } from '../web/js/sync.js';
+import { SyncClock, Ghost, Chase, pack, unpack } from '../web/js/sync.js';
 
 const NETS = {                    // ida em ms: até o servidor, direto; variação média; perda
   boa: { hop: 25, p2p: 12, jit: 3, loss: 0.001 },
@@ -80,7 +80,30 @@ function scores(net) {
   return [out, age];
 }
 
+/** Quatro aparelhos na mesma música: cada um larga com o seu atraso, tem o relógio do som num passo próprio, e um engasga no meio. Maior distância entre dois deles, a cada instante. */
+function together(fix) {
+  const gap = [], late = [];
+  for (let k = 0; k < 60; k++) {
+    const all = Array.from({ length: 4 }, (_, i) => ({ pos: -rnd() * 90 + 10, drift: 1 + (rnd() * 2 - 1) * 60e-6, pace: new Chase(), speed: 1, stall: i === 0 ? 60000 : -1 }));
+    for (let t = 0; t < 120000; t += 16) {
+      for (const a of all) {
+        if (t < a.stall || t >= a.stall + 140) a.pos += 16 * a.drift * a.speed;
+        const slip = a.pos - t + rnd() * 8 - 4;
+        if (fix) a.speed = a.pace.step(t, slip);
+      }
+      const l = all.map(a => a.pos), d = Math.max(...l) - Math.min(...l);
+      (t < 15000 || t >= 60000 && t < 75000 ? late : gap).push(d);
+    }
+  }
+  return [gap, late];
+}
+
 const f = v => v.toFixed(1).padStart(6);
+{
+  const [a] = together(false), [b, late] = together(true);
+  console.log(`quatro músicas juntas, maior distância, mediana e p95: era${f(pct(a, 0.5))} e${f(pct(a, 0.95))} ms; agora${f(pct(b, 0.5))} e${f(pct(b, 0.95))} ms (nos 15 s da largada e do engasgo, p95${f(pct(late, 0.95))})`);
+  assert(pct(b, 0.95) < 25 && pct(b, 0.95) < pct(a, 0.5), 'as músicas não se juntam');
+}
 for (const [name, net] of Object.entries(NETS)) {
   for (const wait of [2000, 300000]) {
     const [o, n] = starts(net, wait);

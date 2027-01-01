@@ -9,6 +9,7 @@ interface Sound extends Gesto.Out {
     void load(String asset, File file, int silence, Lift own) throws IOException;
     void start(int ms);
     void start(int ms, float rate);                                        // rate: 1, ou mais devagar onde slows()
+    default void pace(float rate) { }                                       // na sala: um pouco mais depressa ou mais devagar, sem parar, até a música chegar à hora combinada (Sync.Chase)
     boolean slows();
     void stop();
     boolean playing();

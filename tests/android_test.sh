@@ -87,7 +87,7 @@ if (spins < 8) throw new Error(`só ${spins} luas no toque`);
 console.log(JSON.stringify(out));
 JS
 node --input-type=module - >"$T/sincronismo.json" <<'JS'
-import { SyncClock, Ghost, unpack } from './web/js/sync.js';
+import { SyncClock, Ghost, Chase, glide, unpack } from './web/js/sync.js';
 import { FILTERS } from './web/js/filters.js';
 let seed = 5;
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, c = new SyncClock(), g = new Ghost(), clock = [], ghost = [];
@@ -103,7 +103,14 @@ for (let i = 0, t = -500, score = 0; i < 2000; i++, t += 16) {
   if (m) g.push(unpack(m.join()));
   ghost.push([t, m, g.look(t)]);
 }
-console.log(JSON.stringify({ filters: FILTERS.map(f => [f.id, f.name, f.about]), clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
+const p = new Chase(), pace = [], needle = [];
+for (let i = 0, t = 0, slip = 70, v = 500; i < 4000; i++) {
+  const dt = 12 + rnd() * 10, seen = slip + rnd() * 6 - 3 + (rnd() < 0.02 ? 90 : 0), want = Math.floor(rnd() * 1000);
+  if (i === 1500) slip = -240; if (i === 3000) slip = 10;
+  const speed = p.step(t += dt, seen); pace.push([t, seen, speed]); slip += (speed - 1) * dt;
+  needle.push([v, want, dt, v = glide(v, want, dt)]);
+}
+console.log(JSON.stringify({ pace, needle, filters: FILTERS.map(f => [f.id, f.name, f.about]), clock, ghost, bad: ['', 'x', '1,2,3,4,5', '1,2,3,4,0,5', '1,2,3,4,1,1001', '1,2,3,4,1,-1', '12345678,1,1,1,1,1', '1,2,3,4,1,1000,7'].map(s => [s, unpack(s)]) }));
 JS
 node --input-type=module - >"$T/letras.json" <<'JS'
 import { cut, parseLrc } from './web/js/lyrics.js';
@@ -262,7 +269,7 @@ node tests/motor_test.mjs
 tools/build_nativo.sh aqui "$T"
 # Muitos casos correm no relógio de verdade: todos de uma vez, a máquina engasga e eles estouram o tempo sem defeito nenhum
 bad=0; pids=(); most=$(($(nproc) * 2))
-for k in ${CASO:-treino campanha licoes ritmo torneios jogadores conversa opcoes memes plateia assistir outra quintal camera feira duo voz cantar partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle mao olhar letras regras telas passos previa silabas cliques minhas pinos empe 2 3 4 5 6 oficina historia cenas botoes}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Djava.library.path="$T" -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-treino campanha licoes ritmo torneios jogadores conversa opcoes memes plateia assistir outra quintal camera feira duo voz cantar cantar-sala partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos edicao refazer gerador semouvir largada entrada apresenta controle mao olhar letras regras telas passos previa silabas cliques minhas pinos empe 2 3 4 5 6 oficina historia cenas botoes}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Djava.library.path="$T" -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 if [ -z "${CASO:-}" ] && [ $bad = 0 ]; then      # os sons do menu (#189): entre todos os casos, passou-se por todas as telas que têm botão e som
   silent=$(comm -23 <(sed -nE 's/^ *enum Screen \{ (.*) \}/\1/p' android/src/br/guitarrero/Game.java | tr -d ' ' | tr ',' '\n' | grep -vxE 'PLAY|TRAIN|DRILL|TUNER|WATCH|SCENE' | sort) <(cat "$OUT"/sons-*.txt | sort -u))

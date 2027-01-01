@@ -224,13 +224,13 @@ final class Lan {
                 boolean cup = m.optBoolean("cup");
                 org.json.JSONArray p = m.optJSONArray("players");
                 if (p == null || p.length() < 1 || p.length() > (m.has("size") ? m.optInt("size") : 2) || m.has("size") && !in(m, "size", 2, ROOM) || m.has("sizes") && !sizes(m.optJSONArray("sizes")) || !in(m, "you", 0, p.length() - 1) || !m.optString("room").matches(cup ? "[A-Z]{4}\\*\\d-\\d" : "[A-Z]{4}") || cup && p.length() != 2
-                    || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || m.has("arrows") && !word(m, "arrows", "cada com sem") || m.has("hands") && !word(m, "hands", "cada dedos mao") || !lanes(m) || m.optString("song").length() > 80 || m.has("same") && !(m.opt("same") instanceof Boolean)) return false;
+                    || !word(m, "phase", "sala carregando tocando") || !word(m, "mode", "dupla duelo") || m.has("arrows") && !word(m, "arrows", "cada com sem") || m.has("hear") && !(m.opt("hear") instanceof Boolean) || m.has("hands") && !word(m, "hands", "cada dedos mao") || !lanes(m) || m.optString("song").length() > 80 || m.has("same") && !(m.opt("same") instanceof Boolean)) return false;
                 org.json.JSONArray l = m.optJSONArray("list");
                 if (l == null ? m.has("list") : l.length() < 1 || l.length() > Card.LIST || !in(m, "pos", 0, l.length() - 1)) return false;
                 for (int i = 0; l != null && i < l.length(); i++) if (!card(l.optJSONObject(i))) return false;
                 for (int i = 0; i < p.length(); i++) {
                     JSONObject q = p.optJSONObject(i);
-                    if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean) || !part(q)) return false;
+                    if (q == null || !nick(q.optString("name")) || !in(q, "diff", 0, 3) || q.has("n") && !in(q, "n", 0, 1 << 30) || q.has("lag") && !in(q, "lag", 0, 1000) || !(q.opt("ready") instanceof Boolean) || !(q.opt("online") instanceof Boolean) || !part(q)) return false;
                     if (q.has("way") && !q.isNull("way") && !word(q, "way", "toque manche outro mao")) return false;
                     if (q.has("total") && !in(q, "total", 0, 100000000000000L) || q.has("have") && (q.optJSONArray("have") == null || q.optJSONArray("have").length() > Card.LIST)) return false;
                 }
@@ -253,12 +253,12 @@ final class Lan {
             case "out": return m.optString("why").length() <= 20;
             case "suggest": return nick(m.optString("name")) && card(m.optJSONObject("song"));
             case "turma": return Scores.good(m.optJSONArray("l"), Scores.today());
-            case "load": return room != null && room.optJSONArray("players").length() > 1 && (room.optJSONArray("players").length() == 2 || cast(m)) && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo") && (!m.has("arrows") || word(m, "arrows", "cada com sem")) && (!m.has("hands") || word(m, "hands", "cada dedos mao")) && part(m);
+            case "load": return room != null && (!m.has("hear") || m.opt("hear") instanceof Boolean) && room.optJSONArray("players").length() > 1 && (room.optJSONArray("players").length() == 2 || cast(m)) && in(m, "diff", 0, 3) && lanes(m) && word(m, "mode", "dupla duelo") && (!m.has("arrows") || word(m, "arrows", "cada com sem")) && (!m.has("hands") || word(m, "hands", "cada dedos mao")) && part(m);
             case "go": return m.opt("at") instanceof Number && Math.abs(m.optDouble("at") - now) < 30000;
             case "state": return in(m, "score", 0, 1000000000000L) && in(m, "mult", 1, 1 << 20) && in(m, "rock", 0, 1000) && (!m.has("team") || in(m, "team", 0, 1000))
                 && (!m.has("n") || in(m, "n", 0, 1000000)) && (!m.has("at") || in(m, "at", -10000, 10000000));
             case "ice": return m.opt("turn") == Boolean.FALSE && m.optJSONArray("servers") != null && m.optJSONArray("servers").length() == 0;     // ninguém manda a voz para outro endereço
-            case "rtc": return Signal.clean(m) != null;
+            case "rtc": return Signal.clean(m) != null && (!m.has("from") || in(m, "from", 0, 1 << 30));
             case "team": return in(m, "rock", 0, 1000);
             case "papo-on": return in(m, "others", 0, 7);
             case "papo": return m.has("err") ? m.optString("text").length() <= 160 : in(m, "n", 1, 1 << 30) && nick(m.optString("name")) && !m.optString("text").isEmpty() && Papo.clean(m.optString("text")).equals(m.optString("text"));

@@ -1360,6 +1360,8 @@ const cases = {
     assert(diff < 60, `largada com ${diff} ms de diferença`);
     await b.evaluate(() => guitarrero.net.ws.close());
     await at(b, 14000);
+    // Numa máquina ocupada o robô perde uma nota ou outra: espera a sequência dos dois lados, em vez de olhar um instante qualquer
+    await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.duo.souls.every(s => s.combo > 5), null, { timeout: 12000 }).catch(() => {})));
     const duo = await Promise.all([a, b].map(p => p.evaluate(() => ({ who: guitarrero.duo.who.map(w => `${w.name} ${w.part}`), hues: guitarrero.duo.hues, combo: guitarrero.duo.souls.map(s => s.combo), hit: performance.now() - guitarrero.duo.souls[1].hit }))));
     assert.deepStrictEqual(duo.map(d => d.who), [['Zeca guitarra', 'Maria baixo'], ['Maria baixo', 'Zeca guitarra']], 'cada um com o seu músico, o de cá primeiro');
     assert(duo[0].hues[0] === duo[1].hues[1] && duo.every(d => d.combo[0] > 5 && d.combo[1] > 5 && d.hit < 5000), `o músico da outra pessoa não acompanha: ${JSON.stringify(duo)}`);
@@ -1621,13 +1623,19 @@ const cases = {
     const a = await open('?auto');
     await a.click('#abrir-dupla'); await a.fill('#apelido', 'Zeca'); await a.click('#criar');
     await a.waitForFunction(() => guitarrero.screen === 'sala');
-    const { said, lost, ws, run, got } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') });
+    const { said, lost, ws, run, got, p: page } = await talker(`ws://127.0.0.1:${srv.port}`, { t: 'join', name: 'Chico', room: await a.textContent('#sala-codigo') });
     await got('direta', m => m.how === 'direta');
     assert((await got('endereço', m => m.t === 'addr')).shown);
     await run({ k: 'set', o: { mode: 'auto', level: -60, filter: 1 } });
     await a.waitForFunction(() => guitarrero.voice.talk.says.hear?.includes('true') && guitarrero.voice.mask === 'Lobisomem', null, { timeout: 8000 });      // o filtro também carrega ali
     await run({ k: 'hear', on: true }); await got('gravando', m => m.t === 'trial' && m.how === 'grava'); await run({ k: 'hear', on: false }); await got('parou', m => m.t === 'trial' && m.how === '');
     assert(!said.some(m => m.t === 'hear' && m.on));
+    // Cantando na sala (#76), a voz vem do microfone do jogo, aos pedaços de 20 ms, e chega do outro lado com a folga combinada; no fim, silêncio
+    await run({ k: 'set', o: { mode: 'off' } }); await run({ k: 'sing', on: true }); await a.evaluate(() => guitarrero.voice.hold(new Map([[undefined, 200]])));
+    const loud = () => a.evaluate(async () => { const c = (await import('/js/sound.js')).context(), n = c.createAnalyser(), b = new Float32Array(2048); let top = 0; c.createMediaStreamSource(guitarrero.voice.talk.audio.srcObject).connect(n); for (let i = 0; i < 60; i++) { n.getFloatTimeDomainData(b); top = Math.max(top, ...b.map(Math.abs)); await new Promise(r => setTimeout(r, 20)); } return top; });
+    await page.evaluate(() => { let k = 0; const t0 = performance.now(); window.feed = setInterval(() => { while (k * 20 < performance.now() - t0) { const b = new Int16Array(882).map((_, i) => 12000 * Math.sin(2 * Math.PI * 440 * (k * 882 + i) / 44100)); pcm(btoa(String.fromCharCode(...new Uint8Array(b.buffer)))); k++; } }, 10); });
+    await a.waitForTimeout(1200); const sung = await loud(); assert(sung > 0.15, `a voz de quem canta não chegou: ${sung}`); assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk.receiver.jitterBufferTarget > 100), true);
+    await run({ k: 'sing', on: false }); await page.evaluate(() => clearInterval(feed)); await a.evaluate(() => guitarrero.voice.hold(null)); await a.waitForTimeout(700); assert(await loud() < 0.02, 'a voz continuou depois da música'); assert.strictEqual(await a.evaluate(() => guitarrero.voice.talk.receiver.jitterBufferTarget), null);
     await a.click('#abrir-voz'); await a.locator('#voz [data-modo=ptt]').click(); await a.waitForFunction(() => guitarrero.voice.talk.mic); await a.click('#fechar-voz');
     await a.keyboard.down('v'); await got('fala', m => m.t === 'hear' && m.on); await a.keyboard.up('v');
     await a.evaluate(() => guitarrero.voice.state('7,100,200,3,1,500'));
@@ -2206,10 +2214,14 @@ const cases = {
     await a.waitForFunction(() => /1 de 1: Coco/.test(document.querySelector('#sala-bloco').textContent));
     await a.click('#sala-pronto'); await b.click('#sala-pronto');
     await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo' && guitarrero.now() > 6000, null, { timeout: 30000 })));
+    // a música que foge volta sozinha à hora combinada (#265): aqui, 60 ms de uma vez
+    const near = () => b.waitForFunction(() => Math.abs(guitarrero.match.slip) <= 12, null, { timeout: 20000 });
+    await near(); await b.evaluate(() => { guitarrero.match.at += 60; }); await b.waitForTimeout(100); assert(await b.evaluate(() => guitarrero.match.slip) > 30, 'a música fugiu'); await near();
+    await b.evaluate(() => { guitarrero.match.at -= 60; }); await b.waitForTimeout(100); await near(); await a.waitForFunction(() => Math.abs(guitarrero.match.slip) <= 12, null, { timeout: 20000 });
     const s = await Promise.all([a, b].map(p => p.evaluate(() => ({ off: guitarrero.match.off, slip: guitarrero.match.slip, t: performance.timeOrigin + performance.now() - guitarrero.now(), hits: guitarrero.play.hits, misses: guitarrero.play.misses, first: guitarrero.play.notes[0].t }))));
     assert(s[0].off < -400 && s[1].off === 0 && s.every(m => m.hits > 0 && !m.misses && Math.abs(m.slip) < 60), JSON.stringify(s));
     const together = s[0].t + s[0].off - s[1].t;            // o mesmo trecho da música, na mesma hora
-    assert(Math.abs(together) < 80, `${together} ms`);
+    assert(Math.abs(together) < 40, `${together} ms`);
     assert.deepStrictEqual([...a.errors, ...b.errors], []);
     return [a, `sugestão aceita, só as notas enviadas, gravações com começos a ${-s[0].off} ms tocam a ${Math.round(Math.abs(together))} ms uma da outra`];
   },
@@ -2588,7 +2600,7 @@ const cases = {
     const url = await a.evaluate(() => guitarrero.net.url), room = await a.textContent('#sala-codigo');
     assert.deepStrictEqual(await a.locator('#sala-quantos button').allTextContents(), ['2', '3', '4', '6', '8']);
     await a.locator('#sala-quantos').getByRole('button', { name: '8' }).click(); await a.waitForFunction(() => /Faltam 7/.test(document.querySelector('#sala-gente').textContent));
-    assert(!await a.isVisible('#abrir-voz') && !await a.isVisible('#abrir-bloco'), 'sem ligação direta'); await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
+    assert(await a.isVisible('#abrir-voz') && !await a.isVisible('#abrir-bloco'), 'voz para todos, envio de músicas não'); await a.selectOption('#sala-musica', { label: 'Coco do Lobisomem' });
     for (let i = 1; i < 8; i++) {
       const ws = new WebSocket(url), say = m => ws.readyState === 1 && ws.send(JSON.stringify(m)), one = { ws, say, load: null, crowd: 0 };
       ws.on('message', d => { const m = JSON.parse(d); if (m.t === 'load') { one.load = m; say({ t: 'loaded' }); } if (m.t === 'stands') one.crowd++; if (m.t === 'hurt') one.hurt = m.name; });
@@ -2617,6 +2629,71 @@ const cases = {
     for (const o of all) o.ws.close();
     assert.deepStrictEqual(a.errors, []);
     return [a, 'oito na mesma partida: uma mensagem de placar para todos, saída no meio e colocação'];
+  },
+  async 'voz na turma'() {                                  // três páginas, uma ligação para cada par: quem fala aparece, sala grande não manda música, e quem sai não derruba os outros
+    const all = await Promise.all([open('?auto'), open('?auto'), open('?auto')]), [a, b, c] = all;
+    const enter = async (p, n) => { await p.click('#abrir-duelo'); await p.fill('#apelido', n); }, up = (p, n) => p.waitForFunction(k => { const l = guitarrero.voice.talk.lines; return l.length === k && l.every(x => x.link === 'direta'); }, n, { timeout: 25000 });
+    const seen = (p, who, on) => p.waitForFunction(([n, v]) => [...document.querySelectorAll('#sala-gente li')].some(l => l.textContent.startsWith(n) && l.classList.contains('falando')) === v, [who, on], { timeout: 6000 });
+    await enter(a, 'Zeca'); await a.click('#criar'); await a.waitForFunction(() => guitarrero.screen === 'sala');
+    await a.locator('#sala-quantos').getByRole('button', { name: '4' }).click(); await a.waitForFunction(() => /Faltam 3/.test(document.querySelector('#sala-gente').textContent));
+    const code = await a.textContent('#sala-codigo');
+    for (const [p, n] of [[b, 'Maria'], [c, 'Tonho']]) { await enter(p, n); await p.fill('#codigo', code); await p.getByRole('button', { name: 'Entrar' }).click(); await p.waitForFunction(() => guitarrero.screen === 'sala'); }
+    await Promise.all(all.map(p => up(p, 2)));
+    assert.match(await a.textContent('#sala-voz'), /Voz para todos.*endereço da sua internet/); assert(!await a.isVisible('#abrir-bloco'));
+    assert.deepStrictEqual(await a.evaluate(() => [guitarrero.voice.conf.mode, guitarrero.voice.talk.mic ?? null, guitarrero.voice.talk.state('1')]), ['off', null, false], 'microfone fechado, e o placar pelo servidor');
+    await b.click('#abrir-voz'); await b.locator('#voz [data-modo=ptt]').click(); await b.waitForFunction(() => guitarrero.voice.talk.mic);
+    assert.match(await b.textContent('#voz-ligacao'), /com todo mundo/); await shot(b, 'voz-turma'); await b.click('#fechar-voz');
+    await b.keyboard.down('v'); await Promise.all([seen(a, 'Maria', true), seen(c, 'Maria', true)]); await shot(a, 'voz-turma-sala');
+    assert.strictEqual(await a.locator('#sala-gente .falando').count(), 1, 'só ela fala');
+    await b.keyboard.up('v'); await Promise.all([seen(a, 'Maria', false), seen(c, 'Maria', false)]);
+    // Na partida, o nome de quem fala fica verde; e um sai sem derrubar a ligação dos outros dois
+    for (const p of all) await p.click('#sala-pronto');
+    await Promise.all(all.map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 30000 })));
+    await at(a, 3000); await b.keyboard.down('v'); await a.waitForFunction(() => guitarrero.voice.who.size && guitarrero.mate?.crowd.some(q => q.name === 'Maria' && q.talking), null, { timeout: 6000 }); await shot(a, 'voz-turma-jogo');
+    const kept = await a.evaluateHandle(() => guitarrero.voice.talk.lines[0].pc);
+    await c.close(); await a.waitForTimeout(3000);       // quem caiu ainda pode voltar: a vaga continua dela
+    assert(await a.evaluate(pc => pc.connectionState === 'connected' && guitarrero.voice.talk.lines.some(l => l.pc === pc), kept), 'a ligação dos outros dois segue');
+    await b.keyboard.up('v');
+    assert.deepStrictEqual([...a.errors, ...b.errors], []);
+    return [a, 'três pessoas, uma ligação por par, quem fala aparece na sala e na partida, e quem cai não derruba os outros'];
+  },
+  async 'cantar na sala'() {                                // uma pessoa canta e a outra toca: com a voz para todos, quem ouve toca um tico atrás, e ela chega no tempo da música
+    const kid = require('node:child_process').spawn('node', ['--input-type=module', '-e', `import { start } from './index.js'; import { openDb } from './db.js'; const s = await start({ port: 0, db: await openDb('file::memory:') }); console.log('PORTA ' + s.port);`], { cwd: path.join(ROOT, 'server'), env: { ...process.env, GUITARRERO_SONGS: '../shared/' }, stdio: ['ignore', 'pipe', 'inherit'] });
+    try {
+      const port = await new Promise((ok, no) => { let s = ''; kid.stdout.on('data', d => { s += d; const m = /PORTA (\d+)/.exec(s); if (m) ok(m[1]); }); kid.on('exit', no); });
+      const site = `?site&servidor=http://127.0.0.1:${port}`, LAG = 120, before = async q => { await q.addInitScript(echoed); await q.addInitScript(() => { navigator.mediaDevices.enumerateDevices = async () => []; }); };
+      const a = await open(site, { kept: { ...SEEN, name: 'Zeca', sing: { '': LAG } }, before }), b = await open(site + '&auto', { kept: { ...SEEN, name: 'Maria' } }), here = p => p.waitForFunction(() => guitarrero.screen === 'sala');
+      await a.click('#abrir-duelo'); await a.fill('#apelido', 'Zeca'); await a.click('#criar'); await here(a);
+      await b.click('#abrir-duelo'); await b.fill('#apelido', 'Maria'); await b.fill('#codigo', await a.textContent('#sala-codigo')); await b.getByRole('button', { name: 'Entrar' }).click(); await here(b);
+      await a.locator('#sala-parte').getByRole('button', { name: 'Cantar' }).click();
+      await b.waitForFunction(() => /Zeca: canta/.test(document.querySelector('#sala-gente').textContent)); await a.waitForSelector('#sala-ouvir:visible');
+      await a.waitForFunction(() => /não sai deste aparelho/.test(document.querySelector('#sala-dica').textContent)); assert(await b.locator('#sala-ouvir button').last().isDisabled(), 'só quem abriu a sala escolhe'); assert.strictEqual(await a.evaluate(() => asked), 0, 'escolher não abre o microfone');
+      await a.locator('#sala-ouvir').getByRole('button', { name: 'Todo mundo' }).click(); await b.waitForFunction(() => /Você vai ouvir quem canta/.test(document.querySelector('#sala-dica').textContent));
+      await a.waitForFunction(() => /a sala ouve a sua voz/.test(document.querySelector('#sala-dica').textContent)); await shot(a, 'cantar-sala');
+      for (const p of [a, b]) await p.waitForFunction(() => guitarrero.voice.how === 'direta', null, { timeout: 20000 });
+      await a.click('#sala-pronto'); await a.waitForFunction(() => document.querySelector('#sala-gente .pronto')); assert.deepStrictEqual(await a.evaluate(() => [asked, live()]), [1, 0], 'o Pronto pede o microfone e o fecha');
+      await b.click('#sala-pronto');
+      await Promise.all([a, b].map(p => p.waitForFunction(() => guitarrero.screen === 'jogo', null, { timeout: 25000 })));
+      assert.deepStrictEqual(await a.evaluate(() => [live(), guitarrero.play.lanes, guitarrero.voice.conf.mode]), [1, 2, 'off'], 'cantando, sem abrir a conversa');
+      await a.evaluate(() => { setInterval(() => { if (guitarrero.play) guitarrero.play.rock = 900; }, 50); }); await at(a, 3000);      // os toques do teste não são a melodia: a fogueira dele não pode apagar
+      // Um toque curto por segundo, no tempo da música, chegando ao microfone LAG ms depois; do outro lado, em que ponto da música ele soa
+      await a.evaluate(async lag => { const snd = await import('/js/sound.js'), c = snd.context(), base = c.currentTime - snd.at(c.currentTime) / 1000; try { back.disconnect(); } catch { /* já estava */ } voice.gain.cancelScheduledValues(0); voice.gain.value = 0; tone.frequency.value = 440;
+        for (let k = 5; k < 20; k++) { const t = base + k + lag / 1000; if (t < c.currentTime + 0.05) continue; voice.gain.setValueAtTime(0.5, t); voice.gain.setValueAtTime(0, t + 0.12); } }, LAG);
+      const far = await b.evaluate(async () => {
+        const snd = await import('/js/sound.js'), c = snd.context(), n = c.createAnalyser(), buf = new Float32Array(256), got = []; n.fftSize = 256;
+        c.createMediaStreamSource(guitarrero.voice.talk.audio.srcObject).connect(n);
+        let on = false, quiet = 0;
+        while (guitarrero.now() < 17000) { n.getFloatTimeDomainData(buf); const loud = Math.max(...buf.map(Math.abs)) > 0.05, t = guitarrero.now(); if (loud) { if (!on && t - quiet > 300) got.push((t + 500) % 1000 - 500); on = true; quiet = t; } else on = false; await new Promise(r => setTimeout(r, 4)); }
+        return { got, slip: guitarrero.match.slip, late: guitarrero.match.late, held: guitarrero.voice.talk.receiver.jitterBufferTarget };
+      });
+      await shot(b, 'cantar-sala-ouve'); await shot(a, 'cantar-sala-canta');
+      const mid = far.got.slice(3).sort((x, y) => x - y)[far.got.slice(3).length >> 1];
+      assert(far.late === 400 && far.held > 100 && far.got.length >= 7 && Math.abs(mid) < 80, JSON.stringify(far));
+      assert(await b.evaluate(() => !guitarrero.mate.rival && guitarrero.mate.score >= 0) && await a.evaluate(() => guitarrero.mate.score > 0), 'placar dos dois lados');
+      await a.evaluate(() => guitarrero.net.leave()); await b.waitForFunction(() => guitarrero.screen !== 'jogo', null, { timeout: 15000 });
+      assert.deepStrictEqual([...a.errors, ...b.errors], []);
+      return [a, `a voz chega a ${Math.round(mid)} ms do ponto certo da música; o microfone só abre no Pronto e na partida`];
+    } finally { kid.kill(); }
   },
   async cordas() {                                          // vibra no acerto, afrouxa no erro, arrebenta depois de uma sequência grande
     const p = await open('?auto');
@@ -4195,11 +4272,17 @@ const cases = {
     (await import('./tilt_test.mjs')).check();
     const hand = q => q.addInitScript(() => {               // o celular na mão: roll em graus, jolt em m/s²
       window.hand = { roll: 0, jolt: 0, on: true };
+      let last = performance.now();                        // uma leitura a cada 16 ms, com a hora dela, como no aparelho: com a página engasgada elas chegam juntas, mas nenhuma se perde
       setInterval(() => {
-        if (!hand.on) return;
-        const r = hand.roll * Math.PI / 180, x = -9.81 * Math.sin(r) + hand.jolt * Math.sin(performance.now() / 35), y = 9.81 * Math.cos(r) * 0.77, z = 9.81 * Math.cos(r) * 0.64, a = screen.orientation.angle;
-        const [dx, dy] = a === 90 ? [y, -x] : a === 180 ? [-x, -y] : a === 270 ? [-y, x] : [x, y];
-        dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: dx, y: dy, z }, interval: 16 }));
+        const now = performance.now();
+        if (now - last > 1000) last = now - 16;
+        while (last + 16 <= now) {
+          last += 16;
+          if (!hand.on) continue;
+          const r = hand.roll * Math.PI / 180, x = -9.81 * Math.sin(r) + hand.jolt * Math.sin(last / 35), y = 9.81 * Math.cos(r) * 0.77, z = 9.81 * Math.cos(r) * 0.64, a = screen.orientation.angle;
+          const [dx, dy] = a === 90 ? [y, -x] : a === 180 ? [-x, -y] : a === 270 ? [-y, x] : [x, y], e = new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: dx, y: dy, z }, interval: 16 });
+          Object.defineProperty(e, 'timeStamp', { value: last }); dispatchEvent(e);
+        }
       }, 16);
     }), phone = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
     const p = await open('?auto', { ...phone, before: hand }), full = () => p.evaluate(() => { const g = guitarrero.play; g.auto = false; g.spOn = false; g.rock = 1000; g.sp = 2048;      /* cheia: máquina lenta não acaba a partida antes da hora */ });
@@ -4482,7 +4565,7 @@ async function talker(url, hello, lan = false, old = false, disk = {}) {
   const calls = [], take = d => {
     const m = JSON.parse(d); heard.push(m);
     if (m.t === 'ice' || m.t === 'rtc') calls.push(run({ k: 'signal', m: m.t === 'ice' && lan ? { ...m, lan } : m }));
-    if (m.t === 'room') calls.push(run({ k: 'peer', you: m.players.length > 1 ? m.you : null }));
+    if (m.t === 'room') { const you = m.players.length > 1 ? m.you : null; calls.push(run(old ? { k: 'peer', you } : { k: 'peers', list: you === null ? [] : [{ you }] })); }
   };
   ws.on('message', take);
   quit = async () => { ws.off('message', take); ws.close(); await Promise.all(calls); };

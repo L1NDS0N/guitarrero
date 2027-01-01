@@ -68,6 +68,35 @@ final class Sync {
         }
     }
 
+    /** O ponteiro de outra pessoa anda até o valor que chegou, em vez de pular; dt em ms. */
+    static double glide(double v, double want, double dt) { return Math.abs(want - v) < 1 ? want : v + (want - v) * (1 - Math.exp(-dt / 120)); }
+
+    /**
+     * A música daqui na hora combinada com a sala. slip: quantos ms ela está adiante (positivo) ou atrás da hora. Devolve a velocidade a que deve tocar:
+     * 1, ou até 2% a mais ou a menos, de meio em meio por cento, que mal se ouve. Vale a do meio das medidas de WINDOW ms, para uma leitura ruim não mexer em nada.
+     */
+    static final class Chase {
+        private static final double WINDOW = 600, FROM = 12, TILL = 4, STEP = 0.005, MOST_STEPS = 4;
+        private final ArrayDeque<double[]> l = new ArrayDeque<>();
+        double speed = 1;
+        double step(double t, double slip) {
+            l.add(new double[] {t, slip});
+            while (t - l.peekFirst()[0] > WINDOW) l.poll();
+            if (t - l.peekFirst()[0] < WINDOW * 0.8) return speed;
+            double[] s = new double[l.size()];
+            int n = 0;
+            for (double[] v : l) s[n++] = v[1];
+            java.util.Arrays.sort(s);
+            double mid = s[n >> 1], far = Math.abs(mid);
+            if (far <= TILL || speed == 1 && far < FROM) return speed = 1;
+            return speed = 1 - Math.signum(mid) * Math.min(MOST_STEPS, Math.ceil(far / 25)) * STEP;
+        }
+    }
+
+    /** Cantar na sala: quem ouve a voz toca isto atrás de quem canta, e ela chega na hora certa da música (sync.js). */
+    static final int LEAD = 400;
+    static int behind(boolean hear, String part, java.util.List<String> others) { return hear && !part.equals("voz") && others.contains("voz") ? LEAD : 0; }
+
     static String pack(long... m) {
         StringBuilder b = new StringBuilder();
         for (long v : m) b.append(b.length() > 0 ? "," : "").append(v);

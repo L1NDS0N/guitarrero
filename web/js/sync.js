@@ -55,6 +55,26 @@ export class Ghost {
   }
 }
 
+/** O ponteiro de outra pessoa anda até o valor que chegou, em vez de pular; dt em ms. */
+export const glide = (v, want, dt) => (Math.abs(want - v) < 1 ? want : v + (want - v) * (1 - Math.exp(-dt / 120)));
+
+const WINDOW = 600, FROM = 12, TILL = 4, STEP = 0.005, MOST_STEPS = 4;
+/**
+ * A música daqui na hora combinada com a sala. slip: quantos ms ela está adiante (positivo) ou atrás da hora. Devolve a velocidade a que deve tocar:
+ * 1, ou até 2% a mais ou a menos, de meio em meio por cento, que mal se ouve. Vale a do meio das medidas de WINDOW ms, para uma leitura ruim não mexer em nada.
+ */
+export class Chase {
+  constructor() { this.l = []; this.speed = 1; }
+  step(t, slip) {
+    this.l.push([t, slip]);
+    while (t - this.l[0][0] > WINDOW) this.l.shift();
+    if (t - this.l[0][0] < WINDOW * 0.8) return this.speed;
+    const s = this.l.map(v => v[1]).sort((a, b) => a - b), mid = s[s.length >> 1], far = Math.abs(mid);
+    if (far <= TILL || this.speed === 1 && far < FROM) return this.speed = 1;
+    return this.speed = 1 - Math.sign(mid) * Math.min(MOST_STEPS, Math.ceil(far / 25)) * STEP;
+  }
+}
+
 /** Placar em uma linha curta para a ligação direta, e a volta (null se não servir). */
 export const pack = m => [m.n, m.at, m.score, m.combo, m.mult, m.rock].join();
 export function unpack(s) {
@@ -62,3 +82,11 @@ export function unpack(s) {
   const [n, at, score, combo, mult, rock] = s.split(',').map(Number);
   return mult >= 1 && rock <= 1000 ? { n, at, score, combo, mult, rock } : null;
 }
+
+/**
+ * Cantar na sala: quem ouve a voz toca LEAD ms atrás de quem canta, e ela chega na hora certa da música. É uma folga fixa, maior que o caminho de uma
+ * boa ligação: o microfone, medido por quem canta, a rede e o preparo do som. O que sobra dela a voz espera em rtc.js (hold).
+ */
+export const LEAD = 400;
+/** Quanto esta pessoa toca atrás: só quem não canta, e só com alguém cantando para todos. */
+export const behind = (hear, part, others) => (hear && part !== 'voz' && others.includes('voz') ? LEAD : 0);

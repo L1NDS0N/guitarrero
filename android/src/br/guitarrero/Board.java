@@ -21,8 +21,8 @@ final class Board {
     private long msgAt = -9999;
     private int beat, tail;                                 // tail: a nota mais antiga que ainda pode estar passando
     /** Placar da outra pessoa da sala. */
-    static final class Mate { String name = "", pic = ""; java.util.List<String> wear = java.util.Collections.emptyList(); boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; Rival rival;
-        Mate[] crowd; int you, how; }                       // crowd: sala com mais de duas pessoas, todas, na ordem do servidor; how: 0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu
+    static final class Mate { final Sync.Ghost ghost = new Sync.Ghost(); double needle = 500; int want = 500; String name = "", pic = ""; java.util.List<String> wear = java.util.Collections.emptyList(); boolean online = true; long score; int mult = 1, rock = 500; boolean talking; String voice = "", mask = ""; Rival rival;
+        Mate[] crowd; int you, how, n = -1; }                       // crowd: sala com mais de duas pessoas, todas, na ordem do servidor; how: 0 tocando, 1 caiu, 2 apagou, 3 terminou, 4 saiu
     Boolean talk;                                           // botão de falar: null some; true, falando
     /** Botão de falar e, embaixo, o filtro da voz: x a contar da direita, y dos dois e raio. Com a tela em pé, embaixo do trapézio.
      *  Em tela estreita o músico da outra pessoa está ali: vão para a coluna do botão de memes, um acima e o outro abaixo do DALE. */

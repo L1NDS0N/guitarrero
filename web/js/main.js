@@ -21,7 +21,7 @@ import * as snd from './sound.js';
 import { Watch } from './gesto.js';
 import { places } from './tags.js';
 import { Net } from './net.js';
-import { Ghost, pack, unpack } from './sync.js';
+import { LEAD, behind, Ghost, Chase, glide, pack, unpack } from './sync.js';
 import { Voice } from './voice.js';
 import { FILTERS } from './filters.js';
 import { Block } from './block.js';
@@ -547,7 +547,7 @@ function restart(how = AGAIN) {
   skipped = ending = null;
   const set = match ?? attempt;
   if (attempt || trial) byHand = false;
-  if (set || trial) singing = false;
+  if (match) singing = match.part === 'voz'; else if (attempt || trial) singing = false;
   const signs = byHand && maos.signs, kit = kitOf(tune), lanes = signs ? SIGNS.length : set?.lanes ?? (kit ? 5 : byHand && maos.arm ? Math.min(4, opt.lanes) : opt.lanes);
   if (kit) loadKit();
   air = byHand ? maos.play(lanes) : null;
@@ -568,15 +568,15 @@ function restart(how = AGAIN) {
   sung(worded() && lyrics || []);
   mended = merged(chart.chords ?? []);
   setChords(singing ? [] : mended);                        // cantando, a letra desce para junto das faixas
-  if (match) stands.start(play, match.off, fingers);
+  if (match && !singing) stands.start(play, match.off, fingers);
   told = 0; taught = -1e9; setMoons(moons = new Moons(singing || kit || !opt.moon ? [] : play.notes, chart.beats, chart.bars, lanes, chart.moves)); gestos = new Watch(chart.notes[3], chart.moves ?? null); still(opt.calm);
   setMoves(moves = new Moves(moons, chart.beats, chart.bars, lanes, play.diff, singing || kit ? [] : play.notes));
   chart.beatI = 0;
   over = 0;
   strike = !signs && !singing && studio.partOf(tune ?? sel) === 'bateria' ? new Strike(pieces(chart.notes, diff).map((mask, i) => ({ mask, ms: chart.notes[diff][i][0] }))) : null;      // a bateria abre os pedais a cada acerto (#205)
   resetView(); shown.kit = kit;
-  if (singing) { canto.play(chart, opt.diff); low(LOW); play.free = canto.free; }
-  if (match && !mate.crowd) meetRival(lanes);
+  if (singing) { canto.play(chart, play.diff); low(LOW); play.free = canto.free; }
+  if (match && !mate.crowd && !singing && room.players[1 - room.you].part !== 'voz') meetRival(lanes);      // a voz não vira esteira
   feel.reset();
   input.reset(lanes, kit);
   snd.ambience(false);
@@ -799,7 +799,7 @@ function padsNow() {
 let stood = null;                                           // como a tela estava no quadro de antes: em pé ou deitada
 function frame(t) {
   requestAnimationFrame(frame);
-  if (canto?.live && screen !== 'jogo' && screen !== 'carregando') canto.shut();      // o microfone não passa da música
+  if (canto?.live && !canto.asking && screen !== 'jogo' && screen !== 'carregando') canto.shut();      // o microfone não passa da música
   if (!maos?.live || maos.shown || screen === 'jogo' || room && (match || room.players[room.you].ready)) idle = t; else if (t - idle > 60000) maos.close();      // ninguém está tocando: solta a câmera
   if (screen === 'editor') {                                 // cobre a tela toda: o quintal descansa
     if (document.querySelector('dialog[open]')) menuPad(); else { const p = input.pads(); editor.pad(p.down, p.held); }
@@ -934,8 +934,13 @@ function netFrame(t, quit) {
   }
   if (t - sentAt >= (direct ? 200 : 100)) { sentAt = t; net.send({ t: 'state', n: ++sentN, at: now, score: play.score, combo: play.combo, mult: play.mult, rock: Math.round(play.rock), swing: play.swing }); }
   stands.step(t, play);
-  if (!mate.crowd) mate.score = ghost.look(now);
+  const dt = Math.min(200, t - (match.seen ?? t)); match.seen = t;
+  for (const q of mate.crowd ?? [mate]) {
+    if (!mate.crowd) q.score = ghost.look(now); else if (q.ghost) q.score = q.ghost.look(now);
+    if (q.want !== undefined) q.rock = glide(q.rock, q.want, dt);
+  }
   match.slip = here - (net.now(true) - match.at);           // quanto a música daqui fugiu da hora combinada
+  snd.pace((match.pace ??= new Chase()).step(t, match.slip));
   voice.pad(input.prevPad >> 10 & 1);                     // L3 do controle
   if (!quit) return;
   if (t - quitAt < 2500) return leaveRoom();
@@ -958,7 +963,7 @@ function mateState(m) {
   if (!mate || !m) return;
   if (m.n === undefined) m = { ...m, n: ghost.n + 1, at: Math.round(snd.position()) - (match?.off ?? 0) };        // servidor antigo ou sala da mesma Wi-Fi
   if (!ghost.push(m)) return;
-  Object.assign(mate, { mult: m.mult, combo: m.combo, rock: m.rock });
+  Object.assign(mate, { mult: m.mult, combo: m.combo, want: m.rock });
   duo?.heard(m, performance.now());
 }
 function leaveRoom() {
@@ -1049,18 +1054,26 @@ const onNet = {
     for (const d of document.querySelectorAll('dialog[open]')) d.close();
     snd.stop();
     const mine = block.source(m.song), song = mine?.song ?? turned(cat.songs.find(s => s.id === m.song), m.part), other = room.players[1 - room.you], me = match = { ...m, song, off: mine?.off ?? 0, diffs: room.players.map(p => p.diff), seat: room.you };
-    mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
+    mate = m.players ? { you: m.you, crowd: m.players.map((p, i) => ({ n: p.n, name: perfil.shown(m.players, i), pic: p.pic, score: 0, mult: 1, rock: 500, how: 0 })) }
       : { name: perfil.shown(room.players, 1 - room.you), pic: other.pic, wear: other.wear, online: true, score: 0, mult: 1, combo: 0, rock: 500 };
     ghost = new Ghost(); sentN = 0;
-    byHand = false;
+    byHand = false; singing = m.part === 'voz';
+    match.late = behind(m.hear, m.part, room.players.filter((p, i) => i !== room.you).map(p => p.part));       // ouvindo alguém cantar, a música daqui vai um tico atrás
+    voice.hold(match.late ? new Map(room.players.filter((p, i) => i !== room.you && p.part === 'voz').map(p => [room.size > 2 ? p.n : undefined, LEAD - (p.lag ?? 0)])) : null);
     duo = mate.crowd ? null : new Duo(room.players.map((p, i) => ({ name: perfil.shown(room.players, i), part: p.part })), room.you, m.mode);
     if (await load(song) && match === me) {
-      byHand = handed() && maos.live && await maos.ready();
+      byHand = !singing && handed() && maos.live && await maos.ready();
+      if (singing) {                                        // o microfone já abriu no Pronto; se agora falhar, a partida segue, calada
+        canto.free = false;
+        const why = chart.melody ? await canto.ready(auto) : 'Esta música ficou sem a melodia da voz.';
+        if (why) say(why, performance.now());
+        if (match === me && m.hear) voice.sing(canto.got?.getAudioTracks()[0]);
+      }
       if (match !== me) return;
       $('#carga-nome').textContent = mate.crowd ? 'Esperando a turma' : `Esperando ${other.name}`; net.send({ t: 'loaded' });
     }
   },
-  go: m => { if (match && chart) { quitAt = 0; match.at = m.at - match.off; restart(FULL); } },
+  go: m => { if (match && chart) { quitAt = 0; match.at = m.at + match.late - match.off; restart(FULL); } },
   ...Object.fromEntries(['me', 'people', 'who', 'friends', 'friend', 'chat', 'said', 'reported', 'daring', 'dared', 'dare-end'].map(t => [t, m => gente?.got(m)])),
   ...Object.fromEntries(['yard', 'yard-said', 'yard-dots', 'yard-reported', 'yard-off'].map(t => [t, m => roda?.got(m)])),
   suggest: m => block.suggested(m),
@@ -1071,15 +1084,20 @@ const onNet = {
   team: m => { if (match && play) play.rock = m.rock; },
   crowd: m => {
     if (!mate?.crowd || m.list.length !== mate.crowd.length) return;
-    m.list.forEach(([score, mult, rock, how], i) => Object.assign(mate.crowd[i], { score, mult, rock, how }));
+    const at = Math.round(snd.position()) - (match?.off ?? 0);
+    m.list.forEach(([score, mult, rock, how], i) => {
+      const q = mate.crowd[i], g = q.ghost ??= new Ghost();
+      g.push({ n: g.n + 1, at, score, combo: +!how, mult, rock }); Object.assign(q, { mult, want: rock, how });      // quem parou de tocar não anda sozinho
+    });
     if (play && m.team !== undefined) play.rock = m.team;
   },
   aimed: m => { if (match && screen === 'jogo') say(`O feitiço pegou ${m.name}`, performance.now()); },
-  hurt: m => { if (match && screen === 'jogo') { duo?.hurt(m.power); play.hurt(m.power); snd.play('uivo', 0.6, 0.7); } },
+  hurt: m => { if (match && screen === 'jogo') { duo?.hurt(m.power); play.hurt(singing && m.power === 'corda' ? 'breu' : m.power); snd.play('uivo', 0.6, 0.7); } },
   result: m => {
     if (m.cup) { room = net.room = null; if (!match) return; loading?.abort(); }        // sem partida: já tinha desistido
     snd.stop();
-    if (match) records.result(m, chart, match.diffs, match.seat, match.lanes, auto).catch(e => console.warn('marcas:', e.message));
+    voice.hold(null);
+    if (match && !singing) records.result(m, chart, match.diffs, match.seat, match.lanes, auto).catch(e => console.warn('marcas:', e.message));
     match = mate = null;
     const dare = m.mode === 'desafio', tie = m.mode !== 'dupla' && !m.winner, many = m.players.length > 2, order = m.players.map((p, i) => i), what = dare ? 'desafio' : 'duelo';
     const them = many ? null : room?.players[1 - room.you]?.id;      // na turma, o perfil de cada um se abre na sala
@@ -1106,16 +1124,32 @@ const onNet = {
 
 /** O rosto de alguém da sala, com os adornos de quem os tem. */
 const look = (p, size) => (p.wear ? vida.face(size, p.pic, p.wear) : perfil.wear(node('span', ''), p.pic));
-function drawTalk(on) { $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('falando', on); }
+/** Quem vai cantar: o microfone abre e fecha já no Pronto, para a permissão não pegar ninguém no meio da largada. */
+async function tryMic() {
+  warn('');
+  canto.asking = true;
+  const why = await canto.ready(auto), lag = Math.max(0, Math.min(1000, Math.round(canto.late)));
+  canto.asking = false; canto.shut();
+  if (!room || match) return;
+  if (why) warn(why); else net.send({ t: 'ready', on: true, lag });
+}
+function drawTalk(on) { if (!(room?.size > 2)) $('#sala-gente').children[1 - (room?.you ?? 0)]?.classList.toggle('falando', on); }
+/** Na sala grande, quem fala: na lista da sala e na placa da partida. */
+function drawWho(n) {
+  const on = !!voice.who.get(n)?.on, i = room?.size > 2 ? room.players.findIndex(p => p.n === n) : -1, q = mate?.crowd?.find(q => q.n === n);
+  if (i >= 0) $('#sala-gente').children[i]?.classList.toggle('falando', on);
+  if (q) { q.talking = on; q.mask = voice.maskOf(n); }
+}
 function drawRoom() {
-  const host = room.you === 0, me = room.players[room.you], house = cat.songs.find(s => !s.own && s.id === room.song), parts = me.part && house ? studio.mapsOf(house) : [], two = parts.length > 1;      // servidor antigo não manda part
+  const host = room.you === 0, me = room.players[room.you], house = cat.songs.find(s => !s.own && s.id === room.song), parts = me.part && house ? studio.mapsOf(house) : [], two = parts.length > 1,      // servidor antigo não manda part
+    sings = room.hear !== undefined && !!canto && !!(house ? house.melody : block.source(room.song)?.song.melody), all = sings ? [...parts.length ? parts : ['guitarra'], 'voz'] : parts;      // servidor antigo não sabe de quem canta
   $('#sala-codigo').textContent = room.room;
   const size = room.size ?? 2, many = size > 2, lack = size - room.players.length;
   $('#sala-gente').classList.toggle('turma', many);
   $('#sala-tela').hidden = many;
   $('#sala-gente').replaceChildren(...[...room.players, ...lack > 0 ? [null] : []].map((_, i) => {
     const p = room.players[i];
-    const li = node('li', '', p?.ready ? 'pronto' : ''), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${two ? `${PARTS[p.part]}, ` : ''}${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${howOf(p)}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
+    const li = node('li', '', [p?.ready && 'pronto', many && p && voice.who.get(p.n)?.on && 'falando'].filter(Boolean).join(' ')), say = node('span', p ? `${perfil.shown(room.players, i)}${i === room.you ? ' (você)' : ''}: ${!p.online ? 'caiu, esperando voltar' : `${p.part === 'voz' ? 'canta, ' : two ? `${PARTS[p.part]}, ` : ''}${cat.difficulties[p.diff]}, ${p.ready ? 'pronto' : 'escolhendo'}${howOf(p)}`}` : many ? `${lack === 1 ? 'Falta 1 pessoa' : `Faltam ${lack} pessoas`}. Dá para começar sem encher.` : room.open ? 'Esperando alguém entrar pela lista ou com o código...' : 'Esperando alguém entrar com o código...');
     if (p) li.append(look(p, many ? 32 : 40));
     li.append(say);
     if (p?.id && i !== room.you && gente?.data.id) { const b = node('button', 'Perfil'); b.type = 'button'; b.setAttribute('aria-label', `Perfil de ${p.name}`); b.onclick = () => gente.see(p.id); li.append(b); }
@@ -1146,8 +1180,11 @@ function drawRoom() {
   $('#sala-entrada').hidden = $('#sala-entrada-nome').hidden = typeof room.open !== 'boolean' || lack < 1 || dare;      // cheia, tanto faz
   row('#sala-entrada', [[false, 'Só com o código'], [true, 'Qualquer pessoa']], room.open, 'open', !host);
   row('#sala-trilhas', LANES.filter(l => l !== 3 || room.three).map(l => [l, l]), room.lanes, 'lanes', !host);
-  $('#sala-parte').hidden = $('#sala-parte-nome').hidden = !two;
-  row('#sala-parte', parts.map(k => [k, PARTS[k]]), me.part, 'part', false);
+  $('#sala-parte').hidden = $('#sala-parte-nome').hidden = all.length < 2;
+  row('#sala-parte', all.map(k => [k, k === 'voz' ? 'Cantar' : house ? PARTS[k] : 'Tocar']), me.part, 'part', false);
+  const singer = room.players.some(p => p.part === 'voz');
+  $('#sala-ouvir').hidden = $('#sala-ouvir-nome').hidden = !singer;
+  row('#sala-ouvir', [[false, 'Só quem canta'], [true, 'Todo mundo']], room.hear, 'hear', !host);
   $('#sala-setas').hidden = $('#sala-setas-nome').hidden = !room.arrows;      // servidor antigo
   row('#sala-setas', [['cada', 'Cada um'], ['com', 'Com'], ['sem', 'Sem']], room.arrows, 'arrows', !host);
   $('#sala-mao').hidden = $('#sala-mao-nome').hidden = !room.hands;
@@ -1163,6 +1200,7 @@ function drawRoom() {
   if (room.arrows === 'com') $('#sala-dica').textContent = 'Com setas: arraste na tela ou aponte o manche. Teclado e MIDI tocam sem.';
   else if (room.arrows === 'sem') $('#sala-dica').textContent = 'Sem setas: ninguém arrasta.';
   if (room.hands === 'mao') $('#sala-dica').textContent = handed() ? 'Encoste o polegar num dedo: cada dedo toca uma cor. A imagem fica neste aparelho.' : 'No celular, gestos na câmera. No computador, como de costume.';
+  if (singer) $('#sala-dica').textContent = me.part === 'voz' ? room.hear ? 'Você canta, e a sala ouve a sua voz enquanto a música toca. Use fone.' : 'Você canta no microfone. A sua voz não sai deste aparelho.' : room.hear ? 'Você vai ouvir quem canta, no tempo da música.' : 'Quem canta aparece no placar. A voz fica no aparelho de quem canta.';
   const ask = free && room.players.length > 1 ? block.open() : [];
   if (ask.length) $('#sala-dica').textContent = `Vem direto do aparelho da outra pessoa e fica em Minhas Músicas.${block.sees}`;
   $('#sala-pronto').textContent = ask.length ? `Receber ${ask.length === 1 ? 'a música' : `${ask.length} músicas`}, ${block.size(ask)}` : me.ready ? 'Esperar' : 'Pronto';
@@ -1252,7 +1290,8 @@ function setupNet(url) {
   block.crew = (t, m) => t === 'meme' ? room?.players.length === 2 && memes.hear(m, perfil.shown(room.players, 1 - room.you)) : records.news(t, m, block.share);
   memes = new MemeBox({ opt, store, server: url, send: m => net.send(m), near: m => ['direta', 'retransmitida'].includes(voice.talk?.link) && block.share.meme(m), screen: () => screen, inside: () => !!room && !room.cup, told: () => panel.draw() });
   drawOptions();
-  voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute); drawTalk(on); } });
+  voice = new Voice({ opt, store, share: block.share, send: m => net.send(m), state: s => mateState(unpack(s)), hear: on => { if (mate) { mate.talking = on; mate.voice = voice.mask; mate.mask = FILTERS[voice.other].id; } snd.lower(on && opt.vduck && !opt.vmute && !match?.late);      // cantando, a voz é parte da música
+    drawTalk(on); }, who: drawWho });
   cups = new Torneio({ net, opt, cat, store, vida, show, warn, done: attemptDone, wake: () => snd.wake(), menu: () => toMenu('menu') });
   document.querySelectorAll('.precisa-rede').forEach(e => { e.hidden = false; });
   $('#sala-plateia').after(view.button());
@@ -1296,7 +1335,7 @@ function setupNet(url) {
     else if (id !== room.song) net.send({ t: 'set', song: id });
   };
   $('#bloco').addEventListener('close', () => { if (room) drawRoom(); });      // desistiu da música: o seletor volta para a da sala
-  $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } const on = !room.players[room.you].ready; if (on && handed() && !maos.live) return camera(); net.send({ t: 'ready', on }); };
+  $('#sala-pronto').onclick = () => { snd.wake(); if (room.list && voice.talk && room.players.length > 1 && block.open().length) { block.receive(); return drawRoom(); } const on = !room.players[room.you].ready; if (on && room.players[room.you].part === 'voz') return tryMic(); if (on && handed() && !maos.live) return camera(); net.send({ t: 'ready', on }); };
   $('#sala-sair').onclick = $('#fim-sair-sala').onclick = leaveRoom;
   $('#fim-voltar').onclick = () => { if (!room && !match) cups.open(); else if (room && !match) { const again = room.mode === 'desafio' && room.players.length > 1; show('sala'); drawRoom(); if (again && !room.players[room.you].ready) $('#sala-pronto').click(); } };
   setupCloud(url);
@@ -1657,7 +1696,7 @@ function setupTuner() {
   if (!hears()) return;
   const tune = tunerScreen({ opt, store, held, quiet: on => snd.ambience(!on && onMenu()) });
   canto = new Canto({
-    opt, store, tune, start: s => { sel = s; begin(true); }, best: s => opt.best[sungKey(s)], level: () => cat.difficulties[opt.diff], lost: text => { if (screen === 'jogo' && singing) pause(text); },
+    hush: () => voice?.sing(null), opt, store, tune, start: s => { sel = s; begin(true); }, best: s => opt.best[sungKey(s)], level: () => cat.difficulties[opt.diff], lost: text => { if (screen === 'jogo' && singing) pause(text); },
     find: async (s, step, signal) => {
       if (working) step(0, 'Na fila: começa quando a outra música acabar');
       await turn();

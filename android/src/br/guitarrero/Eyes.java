@@ -26,7 +26,7 @@ final class Eyes {
             ease.run();
             try { while (true) { Olho.Shot s = next(this); if (s == null) return; try { look(s); } finally { s.drop(); } } }
             catch (InterruptedException e) { /* fechou */ }
-            catch (Exception e) { fail("motor"); }
+            catch (Exception | OutOfMemoryError | StackOverflowError e) { fail("motor"); }      // sem memória também: a partida segue, com os polegares
             finally { eye.free(); }
         }
         private void look(Olho.Shot s) throws JSONException, InterruptedException {
@@ -119,10 +119,16 @@ final class Eyes {
         boolean me = Thread.interrupted();
         for (Side s : side) { s.interrupt(); try { s.join(2000); } catch (InterruptedException e) { me = true; } }
         synchronized (this) { if (fresh != null) fresh.drop(); fresh = null; }
-        if (!side[0].isAlive() && !side[1].isAlive()) { nets.free(); if (extra != null) extra.free(); }
-        lens.close();                                       // por último: as imagens são da câmera
+        if (!side[0].isAlive() && !side[1].isAlive()) end();
+        else {                                              // aparelho ocupado: a imagem ainda está sendo lida, e fechar a câmera a apagaria no meio da conta
+            Thread t = new Thread(() -> { for (Side s : side) while (s.isAlive()) try { s.join(); } catch (InterruptedException e) { /* espera do mesmo jeito */ } end(); }, "mao-fim");
+            t.setDaemon(true); t.start();
+        }
         if (me) Thread.currentThread().interrupt();
     }
+
+    /** Com as duas mãos paradas: as redes e, por último, a câmera, que é a dona das imagens. */
+    private void end() { nets.free(); if (extra != null) extra.free(); lens.close(); }
 
     /** Uma imagem da câmera, na thread dela. Quem a recebe a solta. */
     void shot(Olho.Shot s) {

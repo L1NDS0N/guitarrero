@@ -830,12 +830,45 @@ public final class Check {
                 try { Nets.all(dir, "oficina/boi.webp", b.length, sum); must(false, "página de login no lugar do desenho"); } catch (java.io.IOException e) { /* é o esperado */ }
                 must(asked[0] == 3 && System.nanoTime() - from < 900000000L, "página de login: " + asked[0] + " pedidos, " + (System.nanoTime() - from) / 1000000 + " ms");
             }
+            // e no https ela atende com o certificado dela: também desiste na hora, mas insiste se um dos endereços só está ocupado
+            com.sun.net.httpserver.HttpsServer gate = stranger();
+            try {
+                String login = "https://127.0.0.1:" + gate.getAddress().getPort();
+                Nets.sites = new String[] {login + "/1/", login + "/2/", login + "/3/"};
+                long spent = 0;
+                for (int k = 0; k < 2; k++) {                // a primeira vez ainda carrega o TLS do Java
+                    long from = System.nanoTime();
+                    try { Nets.all(dir, "oficina/boi.webp", b.length, sum); must(false, "certificado de outro"); } catch (javax.net.ssl.SSLException e) { /* é o esperado */ }
+                    spent = (System.nanoTime() - from) / 1000000;
+                }
+                must(spent < 900, "certificado da página de login: " + spent + " ms");
+                old[0] = b; asked[0] = 0; Nets.sites = new String[] {login + "/1/", site + "/cheio/"};
+                must(java.util.Arrays.equals(Nets.all(dir, "oficina/boi.webp", b.length, sum), b) && asked[0] == 3, "um com certificado errado e o outro ocupado: " + asked[0]);
+            } finally { gate.stop(0); }
             Nets.sites = was; Nets.pin("nada"); must(Nets.sites == was, "commit que não é commit");
             Nets.pin(sum.substring(0, 40)); must(Nets.sites.length == 3 && Nets.sites[2].endsWith("/" + sum.substring(0, 40) + "/web/assets/"), "o commit do aplicativo por último: " + Nets.sites[2]);
             Nets.sites = new String[] {site + "/fora/"};
             try { Nets.open(dir, "voz", b.length, sum); must(false, "sem endereço"); } catch (java.io.IOException e) { /* é o esperado */ }
         } finally { Nets.sites = was; h.stop(0); }
         System.out.println("  ok   redes do separador: uma vez só, conferidas, e nada pela metade");
+    }
+    /** Um https com certificado feito na hora, em que ninguém confia. */
+    private static com.sun.net.httpserver.HttpsServer stranger() throws Exception {
+        File f = new File(out, "estranho.p12"); f.delete();
+        String pass = "teste-teste";
+        Process p = new ProcessBuilder(System.getProperty("java.home") + "/bin/keytool", "-genkeypair", "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=login", "-ext", "san=ip:127.0.0.1", "-storetype", "PKCS12", "-keystore", f.getPath(), "-storepass", pass).redirectErrorStream(true).redirectOutput(new File(out, "estranho.txt")).start();
+        must(p.waitFor() == 0, "keytool");
+        java.security.KeyStore k = java.security.KeyStore.getInstance("PKCS12");
+        try (java.io.InputStream in = new java.io.FileInputStream(f)) { k.load(in, pass.toCharArray()); }
+        f.delete(); new File(out, "estranho.txt").delete();
+        javax.net.ssl.KeyManagerFactory m = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm());
+        m.init(k, pass.toCharArray());
+        javax.net.ssl.SSLContext c = javax.net.ssl.SSLContext.getInstance("TLS");
+        c.init(m.getKeyManagers(), null, null);
+        com.sun.net.httpserver.HttpsServer s = com.sun.net.httpserver.HttpsServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        s.setHttpsConfigurator(new com.sun.net.httpserver.HttpsConfigurator(c));
+        s.start();
+        return s;
     }
     private static byte[] pull(java.io.InputStream in, int most) throws java.io.IOException {
         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();

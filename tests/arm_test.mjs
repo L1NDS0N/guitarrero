@@ -131,7 +131,21 @@ if (process.argv[2]) {
     all.push([arm.lanes, was, steps]);
   }
   assert(all.flatMap(a => a[2]).filter(s => s[3].length).length > 200 && known, 'roteiro sem toques');
-  fs.writeFileSync(process.argv[2], JSON.stringify({ wide, all }));
+  // A aula, uma mão por notícia: quem levanta todos, quem esquece um dedo e quem mostra uma mão só
+  const lessons = [];
+  for (let n = 0; n < 12; n++) {
+    const flip = !!(n & 1), fps = [4, 8, 15][n % 3], l = new Lesson(50), steps = [];
+    for (let i = 0; i < fps * 24; i++) {
+      const t = 50 + i * 500 / fps, k = i & 1, plays = k === (n >> 2 & 1), up = !l.step ? [] : n % 4 === 2 && t < 7000 ? ALL.slice(1) : ALL;
+      const p = cut(plays ? hand(up, { flip }) : n % 5 === 4 ? null : across(flip));
+      steps.push([t, k, p, l.put(t, k ? [undefined, p] : [p], wide), l.step, l.weak]);
+      if (l.known) break;
+    }
+    assert(l.known, `aula ${n} do roteiro`);
+    lessons.push([steps, l.known]);
+  }
+  assert(lessons.some(l => l[0].some(s => s[5] >= 0)) && lessons.some(l => !l[1].arm), 'aula com dedo esquecido e com uma mão só');
+  fs.writeFileSync(process.argv[2], JSON.stringify({ wide, all, lessons }));
 }
 assert(![null, {}, { on: 1 }, { on: [[0, 0]], off: [], tips: [] }].some(sane), 'guardado estragado não vale');
 console.log(`guitarra no braço, com mãos sintéticas: ${told.join('; ')}. Aula e cores certas de 4 a 30 leituras por segundo, para canhoto e destro`);

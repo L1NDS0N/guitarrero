@@ -17,6 +17,19 @@ void free(void *);
 static int before(int size, int k, int s) { int o = (size + s - 1) / s, p = (o - 1) * s + k - size; return p > 0 ? p / 2 : 0; }
 static float real(int bits) { union { int i; float f; } v = {bits}; return v.f; }
 
+// O ARM de 32 bits não tem estas instruções prontas, e chamaria o sistema número por número
+#ifdef __arm__
+#define TOP(a, b) ({ __auto_type A = (a); __auto_type B = (b); A > B ? A : B; })
+#define LOW(a, b) ({ __auto_type A = (a); __auto_type B = (b); A < B ? A : B; })
+int __aeabi_idiv(int a, int b) { return (double) a / b; }      // dividir inteiros, que lá também é conta do compilador
+long long __aeabi_idivmod(int a, int b) { int q = (double) a / b; return (u32) q | (long long) (a - q * b) << 32; }
+static inline long long whole(float v) { int k = v / 65536; return (long long) k * 65536 + (int) (v - k * 65536.f); }
+#else
+#define TOP __builtin_elementwise_max
+#define LOW __builtin_elementwise_min
+#define whole(v) ((long long) (v))
+#endif
+
 #ifdef __aarch64__
 #define MANY 6
 #pragma clang attribute push(__attribute__((target("fullfp16"))), apply_to = function)
@@ -30,6 +43,8 @@ static float real(int bits) { union { int i; float f; } v = {bits}; return v.f; 
 #pragma clang attribute pop
 unsigned long getauxval(unsigned long);
 static int half(void) { return (getauxval(16) >> 9 & 3) == 3; }      // o processador faz contas de 16 bits, soltas e em grupo
+#elif defined(__arm__)
+#define MANY 3                               // são 16 registradores, e não 32
 #else
 #define MANY 4
 #endif

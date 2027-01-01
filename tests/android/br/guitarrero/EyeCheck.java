@@ -46,6 +46,13 @@ final class EyeCheck {
             for (int i = 0; i < ages.length; i++) ages[i] = l.getDouble(i);
             must(same(Air.lagOf(ages, a.getDouble(1)), a.getDouble(2)), "espera de " + ages.length + " idades");
         }
+        for (Object x : o.getJSONArray("fixes")) {
+            JSONArray a = (JSONArray) x, l = a.getJSONArray(0);
+            double[] offs = new double[l.length()];
+            for (int i = 0; i < offs.length; i++) offs[i] = l.getDouble(i);
+            double got = Air.fixOf(offs);
+            must(a.isNull(1) ? Double.isNaN(got) : same(got, a.getDouble(1)), "compasso: " + a + ", " + got);
+        }
         int n = 0;
         for (Object x : o.getJSONArray("hands")) {
             Hands h = new Hands(((JSONArray) x).getInt(0));
@@ -71,7 +78,7 @@ final class EyeCheck {
 
     /** Uma câmera que repete a cena de agora, no ritmo que se pedir, e conta as imagens que ainda não voltaram. */
     static final class Fake implements Eyes.Lens {
-        static final int NONE = 0, OPEN = 1, FIRST = 2, SECOND = 3, BOTH = 4, ARM = 6, LAID = 7, LIFTED = 8;
+        static final int NONE = 0, OPEN = 1, FIRST = 2, SECOND = 3, BOTH = 4, ARM = 6, LAID = 7, LIFTED = 8, LETTER = 9, RAISED = 15;
         final List<Olho.Shot> scenes = new ArrayList<>();
         final List<String> opened = new ArrayList<>();
         final java.util.concurrent.atomic.AtomicInteger out = new java.util.concurrent.atomic.AtomicInteger();
@@ -107,6 +114,98 @@ final class EyeCheck {
         while (System.nanoTime() < end) { Thread.sleep(12); long now = System.nanoTime(); int d = (int) ((now - was) / 1000000); was += d * 1000000L; p.step(d); }
     }
     private static void until(Check.Phone p, java.util.function.BooleanSupplier ok, String what) throws Exception { for (int i = 0; i < 400 && !ok.getAsBoolean(); i++) live(p, 30); must(ok.getAsBoolean(), what + ", ficou em " + p.g.screen + " " + p.logs); }
+
+    /** A tela "Tocar com gestos" dentro do jogo (#278): ligar, experimentar, acertar o tempo e os dedos, a escolinha, e daí à partida, sempre com a mesma câmera e sem a página. */
+    static void tune(File scenes) throws Exception {
+        for (float vw : new float[] {640, 800}) {
+            final Fake cam = new Fake(scenes);
+            Map<String, String> prefs = new HashMap<>();
+            prefs.put("lanes", "5"); prefs.put("diff", "0"); prefs.put("offset", "30");
+            Check.Phone.camera = true; Check.Phone.lens = cam;
+            final Check.Phone p = new Check.Phone(vw, prefs, null, true);
+            final Hand h = p.g.hand;
+            String tail = "-" + (int) vw;
+            p.step(16); Check.song(p, "Coco do Lobisomem"); Check.part(p, "Com gestos"); p.step(16);
+            must(p.g.screen == Game.Screen.HANDS && p.page0 == null && cam.on == 0, "a tela é do jogo, e a câmera espera o toque: " + p.g.screen);
+            live(p, 700); p.shot("gestos-pinca-desligada" + tail);
+            cam.refuse = "negada"; Check.on(p, "Ligar a câmera"); until(p, () -> h.why != null && cam.on == 0, "negada"); p.shot("gestos-negada" + tail);
+            must(!h.on, "sem câmera não passa a tocar com gestos"); cam.refuse = null;
+            Check.on(p, "Ligar a câmera"); until(p, () -> h.eyes() != null && h.eyes().live() && h.on, "ligou"); until(p, () -> h.eyes().rate() > 0, "leitura");
+            must("1 0 pinca 0".equals(prefs.get("mao")), "ligada e guardada: " + prefs.get("mao"));
+            cam.scene = Fake.FIRST; live(p, 700); p.shot("gestos-pinca" + tail);
+
+            // Acertar o tempo: quem belisca 90 ms depois de cada batida, com o som que o jogo já desconta em 30
+            cam.scene = Fake.OPEN; live(p, 300); p.snd.pos = 0;
+            Check.on(p, "Acertar o tempo");
+            until(p, () -> p.snd.on, "as batidas tocam");
+            long zero = System.nanoTime() - (long) (p.snd.pos * 1e6);
+            while (p.snd.on && System.nanoTime() - zero < 12e9) { Thread.sleep(8); p.snd.pos = (System.nanoTime() - zero) / 1e6; double at = p.snd.pos - 500 - 90; cam.scene = at > 0 && at % 600 < 200 ? Fake.FIRST : Fake.OPEN; p.step(0); }
+            must(!p.snd.on, "as batidas acabam"); cam.scene = Fake.OPEN; live(p, 100); p.shot("gestos-tempo" + tail);
+            int fix = Integer.parseInt(prefs.get("mao").split(" ")[1]);
+            must(fix > 10 && fix < 130, "tempo acertado: " + fix);
+
+            // Cinco toques no título: os registros
+            for (int i = 0; i < 5; i++) { p.g.touch(0, vw / 2 - 210, 36, 0); p.g.touch(0, vw / 2 - 210, 36, 2); p.step(16); }
+            p.step(16); p.shot("gestos-registros" + tail); Check.on(p, "Copiar");
+            for (String x : new String[] {"Teste Um", "jeito pinca, 5 cores", "leitor da partida: o nativo", " mão 1: "}) must(p.copied.contains(x), "faltou " + x + " nos registros: " + p.copied);
+            Check.on(p, "Voltar");
+
+            // Libras: outra rede, a mesma câmera, e três acertos por letra
+            Check.on(p, "Libras"); until(p, () -> h.eyes() != null && h.eyes().fine() && h.eyes().live(), "as contas de Libras"); must(cam.opened.size() == 2 && cam.on == 1, "a mesma câmera: " + cam.opened);
+            for (int l = 0; l < 2; l++) for (int i = 0; i < 3; i++) {
+                final int k = l;
+                cam.scene = Fake.NONE; until(p, () -> h.eyes().hands().held == 0, "mão fora");
+                cam.scene = Fake.LETTER + l; until(p, () -> h.eyes().hands().held == 1 << k, "a letra " + Libras.KEYS[l]);
+                live(p, 250); if (l == 1 && i == 1) p.shot("gestos-libras" + tail); live(p, i == 2 ? 1500 : 450);      // aprendida, a escolinha passa para a outra daí a pouco
+            }
+            must(prefs.get("mao").endsWith(" libras 3"), "duas letras aprendidas: " + prefs.get("mao"));
+            live(p, 200); p.shot("gestos-libras-aprendeu" + tail);
+            p.tap(vw / 2 - 296 + 274 + 53.7f * 5 + 25, 92); live(p, 100); p.shot("gestos-libras-letra" + tail);
+
+            // Daqui à partida em Libras, com a mesma câmera
+            Check.on(p, "Pronto"); p.step(16);
+            must(p.g.screen == Game.Screen.SONGS && cam.on == 1, "de volta às músicas, com a câmera pronta: " + p.g.screen); Check.on(p, "Tocar");
+            until(p, () -> p.g.screen == Game.Screen.PLAY, "partida em Libras"); must(p.page0 == null && cam.opened.size() == 2 && p.g.rules.lanes == 6, "nativa, com a mesma câmera: " + cam.opened);
+            cam.scene = Fake.NONE; while (p.snd.pos < p.g.rules.notes[0].ms - 900) p.step(16);
+            cam.scene = Fake.LETTER + Integer.numberOfTrailingZeros(p.g.rules.notes[0].mask);
+            until(p, () -> p.g.rules.hits + p.g.rules.misses > 0, "o primeiro sinal"); p.shot("gestos-libras-partida" + tail);
+            must(p.g.rules.hits == 1 && p.g.rules.misses == 0, "o sinal feito vale: " + p.g.rules.hits + " e " + p.g.rules.misses);
+            p.g.pause(); p.step(16); p.g.hand.close(); until(p, () -> cam.on == 0, "solta a câmera");
+
+            // O braço: sem aula basta pousar; com ela, os dois jeitos
+            prefs.put("mao", "0 0 braco 0");
+            final Check.Phone b = new Check.Phone(vw, prefs, null, true);
+            final Hand m = b.g.hand;
+            b.step(16); Check.song(b, "Coco do Lobisomem"); Check.part(b, "Com gestos"); live(b, 800); b.shot("gestos-braco-desligada" + tail);
+            cam.scene = Fake.ARM; Check.on(b, "Ligar a câmera"); until(b, () -> m.eyes() != null && m.eyes().live() && m.eyes().arm() != null && m.eyes().arm().bands(m.eyes().wide, new double[1]) != null, "as cores no braço"); live(b, 300); b.shot("gestos-braco-so" + tail);
+            cam.scene = Fake.LAID; until(b, () -> m.eyes().arm().known != null, "pousou"); live(b, 200); b.shot("gestos-braco-pousou" + tail);
+            Check.on(b, "Acertar os dedos"); live(b, 200);
+            until(b, () -> b.prefs.containsKey("braco") || lifted(b, cam), "a aula acaba");
+            live(b, 300); b.shot("gestos-braco-aula" + tail);
+            must(new JSONObject(prefs.get("braco")).getJSONArray("off").length() == 4, "a aula fica guardada");
+            b.g.key(Game.Key.BACK); b.step(16); must(b.g.screen == Game.Screen.SONGS && cam.on == 1, "Voltar");
+            Check.part(b, "Com gestos"); live(b, 200); must(cam.opened.size() == 3, "voltar à tela não abre outra câmera: " + cam.opened); Check.on(b, "Desligar"); until(b, () -> cam.on == 0, "Desligar solta a câmera");
+            must(prefs.get("mao").startsWith("0 ") && !m.on, "e deixa de tocar com gestos");
+            b.g.key(Game.Key.BACK); b.step(16);
+        }
+        // Em pé
+        for (float[] size : new float[][] {{440, 978}, {440, 780}}) {
+            final Fake cam = new Fake(scenes);
+            Check.Phone.lens = cam;
+            Map<String, String> prefs = new HashMap<>();
+            prefs.put("lanes", "4"); prefs.put("mao", "0 0 pinca 5");
+            final Check.Phone u = UprightCheck.phone(size[0], size[1], prefs);
+            String tail = "-" + (int) size[1];
+            u.step(16); u.g.aimHand(); live(u, 700); u.shot("gestos-em-pe-desligada" + tail);
+            cam.scene = Fake.SECOND; Check.on(u, "Ligar a câmera"); until(u, () -> u.g.hand.eyes() != null && u.g.hand.eyes().rate() > 0, "em pé"); live(u, 600); u.shot("gestos-em-pe-pinca" + tail);
+            Check.on(u, "Braço"); cam.scene = Fake.LAID; live(u, 1500); u.shot("gestos-em-pe-braco" + tail);
+            Check.on(u, "Libras"); cam.scene = Fake.LETTER + 4; live(u, 1200); u.shot("gestos-em-pe-libras" + tail);
+            u.g.hand.close(); until(u, () -> cam.on == 0, "solta a câmera, em pé");
+        }
+        Check.Phone.camera = false; Check.Phone.lens = null;
+        System.out.println("  ok   tocar com gestos no jogo: pinça, tempo, registros, duas letras de Libras e a partida delas, braço com e sem aula, deitado e em pé, sem a página");
+    }
+    private static boolean lifted(Check.Phone b, Fake cam) { HandScreen s = b.g.hands; cam.scene = s.lifting() ? Fake.RAISED : Fake.LAID; return false; }
 
     static void play(File scenes) throws Exception {
         must(Olho.here(), "o leitor nativo não abriu neste computador");

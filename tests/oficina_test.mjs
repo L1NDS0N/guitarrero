@@ -70,7 +70,7 @@ for (let k = 0; k < 300; k++) {
   assert.deepStrictEqual(cola.drag('p', cola.grab('p', a, [c]), [c]), a.slice(1), 'parado não muda'); assert.deepStrictEqual(cola.drag('p', cola.grab('p', a, [q], true), [r]), [10, -20, 160, 120], 'o canto: o dobro, e um quarto de volta');
   for (const b of T.bichos) for (const k of ['p', 'c']) assert(cola.fit(k, b) >= 40, `${b.id} em ${k}: ${cola.fit(k, b)}`); }
 // o motor: cada estilo e cada onda, num bicho inventado; Pintor.java tem de dar os mesmos pontos
-const sum = createHash('sha256'); for (const f of ['tinta', 'estilos']) sum.update(file(`shared/oficina/${f}.c`));
+const sum = createHash('sha256'); for (const f of ['tinta.c', 'estilos.c', 'letras_gen.h']) sum.update(file(`shared/oficina/${f}`));
 assert.strictEqual(file('web/assets/oficina/tinta.sum').trim(), sum.digest('hex'), 'motor velho: rode tools/build_oficina.sh');
 const w = 121, h = 96, wide = 2 * (w + 1), px = new Uint8Array(wide * 5 * h * 4), open = async f => new Pintor((await WebAssembly.instantiate(fs.readFileSync(new URL(`../web/assets/oficina/${f}.wasm`, import.meta.url)))).instance.exports);
 for (let q = 0; q < 10; q++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -85,6 +85,6 @@ for (const name of ['simples', 'tinta']) {
 let off = 0; bodies[0].forEach((l, i) => l.forEach((a, k) => { let s = 0; for (let z = 0; z < a.length; z++) s += Math.abs(a[z] - bodies[1][i][k][z]); off = Math.max(off, s / a.length); }));
 assert(off < 1.5, `os dois motores discordam: ${off}`);
 const paints = bodies[0].map(l => l.map(a => createHash('sha256').update(a).digest('hex')));
-const wholes = []; { const p = await open('simples'), z = { id: 'x', w, h }; for (const [k, i] of [['p', 1], ['c', 1], ['c', 19], ['p', 7], ['c', 0]]) { const o = p.piece(k, i, [[z, beast, 0, 10, 90, 0], [z, beast, 60, -70, 45, 30]], 0.7); wholes.push([k, i, o.w, o.h, createHash('sha256').update(o.px).digest('hex')]); } }
+const wholes = []; { const p = await open('simples'), z = { id: 'x', w, h, grita: 'CARNIÇA', latim: 'Bos\ntaurus' }; for (const [k, i] of [['p', 1], ['c', 1], ['c', 19], ['p', 7], ['c', 0], ['p', 9], ['c', 9], ['p', 18], ['c', 18], ['p', 19]]) { const o = p.piece(k, i, [[z, beast, 0, 10, 90, 0], [z, beast, 60, -70, 45, 30]], 0.7); wholes.push([k, i, o.w, o.h, createHash('sha256').update(o.px).digest('hex')]); } }
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify({ seed: -123456789, steps, hands, w, h, wide, px: Buffer.from(px.filter((_, i) => i % 4 === 0)).toString('base64'), paints, wholes }));
 console.log(`  ok   oficina: chances ${tally.map(n => (n / N * 100).toFixed(1)).join(', ')}; nunca mais de ${T.garantia - 1} sem rara; 20 das ${ids.length} peças em ${Math.round(mean)} sorteios; 20 estilos pintados, motores a ${off.toFixed(2)} ponto`);

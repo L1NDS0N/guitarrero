@@ -34,8 +34,8 @@ final class GlStage implements Yard.Stage {
     private boolean three;
     /** De onde vem a folha da Feira (feira.webp), decodificada só quando ela é escolhida. */
     interface Sheet { boolean ready(); Bitmap get() throws java.io.IOException; }      // ready: já está no aparelho; se não, manda buscar e responde na hora
-    private Sheet sheet;                                    // null: já falhou nesta abertura
-    GlStage(Sheet s) { sheet = s; }
+    private final Sheet[] sheets;                           // a folha de cada lugar de Yard.PLACES; null: não tem, ou já falhou nesta abertura
+    GlStage(Sheet[] s) { sheets = s.clone(); }
     private final FloatBuffer plank = ByteBuffer.allocateDirect(4 * 180).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
     private static void must(boolean ok, String what) { if (!ok) throw new IllegalStateException(what + ": " + EGL14.eglGetError()); }
@@ -113,7 +113,7 @@ final class GlStage implements Yard.Stage {
 
     /** Começo do quadro: a parte da Surface que o jogo ocupa. */
     void begin(int x, int y, int w, int h, float vw, float vh) {
-        if (vh > vw) GLES20.glClearColor((fair != 0 ? 50 : 2) / 255f, (fair != 0 ? 48 : 3) / 255f, (fair != 0 ? 83 : 14) / 255f, 1); else GLES20.glClearColor(0, 0, 0, 1);      // o alto do céu da cena
+        if (vh > vw) { int c = Yard.OVER[fair != 0 ? there : 0]; GLES20.glClearColor((c >> 16) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 1); } else GLES20.glClearColor(0, 0, 0, 1);      // o alto do céu da cena
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         port[0] = x; port[1] = y; port[2] = w; port[3] = h;
         this.vw = vw; this.vh = vh;
@@ -125,13 +125,14 @@ final class GlStage implements Yard.Stage {
         GLES20.glVertexAttribPointer(1, 2, GLES20.GL_FLOAT, false, stride, 8);
         GLES20.glVertexAttribPointer(2, 4, GLES20.GL_FLOAT, false, stride, 16);
     }
-    @Override public boolean fair(boolean want) {
-        if (want && fair == 0 && sheet != null && sheet.ready()) {
+    private int there;                                      // de que lugar é a folha aberta
+    @Override public boolean fair(int place) {
+        if (fair != 0 && there != place) { GLES20.glDeleteTextures(1, new int[] {fair}, 0); fair = 0; }
+        if (place > 0 && fair == 0 && sheets != null && sheets[place] != null && sheets[place].ready()) {
             Bitmap b = null;
-            try { b = sheet.get(); } catch (java.io.IOException | OutOfMemoryError e) { android.util.Log.w("Guitarrero", "ERRO feira: " + e); }
-            if (b == null) sheet = null; else { fair = texture(b, three, false); b.recycle(); }
+            try { b = sheets[place].get(); } catch (java.io.IOException | OutOfMemoryError e) { android.util.Log.w("Guitarrero", "ERRO feira: " + e); }
+            if (b == null) sheets[place] = null; else { fair = texture(b, three, false); there = place; b.recycle(); }
         }
-        if (!want && fair != 0) { GLES20.glDeleteTextures(1, new int[] {fair}, 0); fair = 0; }
         return fair != 0;
     }
     @Override public void yard(int figures, int width, float[] at) {
@@ -139,15 +140,15 @@ final class GlStage implements Yard.Stage {
         GLES20.glViewport(port[0] + Math.round(at[0] * s), port[1] + Math.round((vh - at[1] - at[3]) * s), Math.round(at[2] * s), Math.round(at[3] * s));
         ByteBuffer m = Cena.M.duplicate();
         m.position(Cena.vtx_at());
-        int there = Cena.fair();                            // as primeiras figuras são da folha da Feira
+        int own = Cena.fair();                            // as primeiras figuras são da folha do lugar
         GLES20.glUniform2f(size, width, 240);
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, figures * 128, m, GLES20.GL_STREAM_DRAW);
         pointers(32);
         GLES20.glDisableVertexAttribArray(3);
         GLES20.glVertexAttrib1f(3, 1);
-        if (there > 0) { GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fair); GLES20.glDrawElements(GLES20.GL_TRIANGLES, there * 6, GLES20.GL_UNSIGNED_SHORT, 0); }
+        if (own > 0) { GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fair); GLES20.glDrawElements(GLES20.GL_TRIANGLES, own * 6, GLES20.GL_UNSIGNED_SHORT, 0); }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, art);
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, (figures - there) * 6, GLES20.GL_UNSIGNED_SHORT, there * 12);
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, (figures - own) * 6, GLES20.GL_UNSIGNED_SHORT, own * 12);
         GLES20.glViewport(port[0], port[1], port[2], port[3]);
     }
     @Override public void night(float from, float to) {

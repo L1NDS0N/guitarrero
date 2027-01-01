@@ -11,6 +11,7 @@ import { APPROACH, SP, HOPO } from './game.js';
 import { moonNote, drawMoons } from './moonview.js';
 import { moveNote, moveTail, drawMoves } from './moveview.js';
 import { words } from './rival.js';
+import { light, lit } from './silaba.js';
 import * as kit from './kitview.js';
 import { drawPads } from './padview.js';
 
@@ -56,8 +57,10 @@ export const low = v => { down = v; };
 export const say = (text, t) => { msg = { text, t, lines: null }; };          // frase comprida fica mais tempo
 export const saying = () => msg.text;
 
-let lyrics = [], lyrI = 0;
-export const setLyrics = l => { lyrics = l; lyrI = 0; };
+let lyrics = [], lyrI = 0, heat = [];                       // heat: de cada verso, a hora das sílabas (silaba.js)
+/** melody: a melodia da voz, que diz quando acender cada sílaba. */
+export const setLyrics = (l, melody) => { lyrics = l; lyrI = 0; heat = light(l, melody); };
+const SUNG = '#ffc24d', HOT = '#ff7a1a';                    // a já cantada e a de agora, em brasa
 export const lyricAt = now => lyrics.find(l => now >= l[0] && now < l[1])?.[2] ?? '';
 
 const SKY = 270;                                            // em pé, a letra fica no céu, entre a botija e Seu Zé, para não cobrir a turma; cantando, desce para junto das faixas
@@ -65,8 +68,17 @@ function drawLyrics(c, now, x, room) {                               // verso at
   if (lyrics[lyrI - 1]?.[1] > now) lyrI = 0;
   while (lyrI < lyrics.length && now >= lyrics[lyrI][1]) lyrI++;
   const up = tall(), cur = lyrics[lyrI], on = cur && now >= cur[0], next = on ? lyrics[lyrI + 1] : cur;
-  const line = (s, y, size, color) => { c.font = `${size}px "Germania One"`; text(c, s, x, y, size * Math.min(1, room / c.measureText(s).width), color, 'center'); };
-  if (on) line(cur[2], up ? down ? 196 : 84 : 43 + down, down ? 23 : 19, '#fff3cf');
+  const line = (s, y, size, color, row) => {
+    c.font = `${size}px "Germania One"`;
+    const wide = c.measureText(s).width, k = Math.min(1, room / wide), left = x - wide * k / 2;
+    text(c, s, x, y, size * k, color, 'center');
+    const [from, to] = row ? lit(row, now) : [0, 0];
+    if (!to) return;
+    c.textAlign = 'left';
+    if (from) { c.fillStyle = SUNG; c.fillText(s.slice(0, from), left, y); }
+    c.fillStyle = HOT; c.fillText(s.slice(from, to), left + (from ? c.measureText(s.slice(0, from)).width : 0), y);
+  };
+  if (on) line(cur[2], up ? down ? 196 : 84 : 43 + down, down ? 23 : 19, '#fff3cf', heat[lyrI]);
   if (next && next[0] - now < 6000) line(next[2], up ? down ? 217 : 104 : 60 + down, 15, '#b9aca0');
 }
 

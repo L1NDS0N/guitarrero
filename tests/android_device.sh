@@ -280,7 +280,7 @@ if [ $velho = 0 ]; then
   MARCA=.; adb logcat -c; adb shell am force-stop $P
   adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
   tabua 6; sleep 2; canto "$assunto" 324; sleep 1; canto "$ajuste" 123; sleep 1      # Opções, Aparelho, Cenário
-  espera '^FEIRA' 60 && ok "Feira baixada e aberta" || no "a Feira não chegou"
+  espera '^FOLHA aberta: feira' 60 && ok "Feira baixada e aberta" || no "a Feira não chegou"
   sleep 3; foto feira
   canto "$assunto" 276; sleep 1; canto "$ajuste" 319; sleep 2; foto botoes-abertos        # Controle, Meus botões
   canto -207 281; sleep 1; canto 61 150                     # Estilo na fileira toda, e a primeira peça

@@ -78,8 +78,8 @@ robo mula "$AUTO" --frames 4700 --shot 370,1500,2500,3300 --card "$OUT/mula.mcr"
 spawn manche python3 tests/human.py manche "$GAME" "$SONGS"
 spawn morte python3 tests/human.py morte "$GAME" "$SONGS"
 robo casa build/auto/casa_auto.cue --frames 10500 --shot 380,1300,4000,8000 --card "$OUT/casa.mcr" --press "270:up,280:up,300:x,400:x"      # o disco publicado, com uma música só, pela carreira
-robo loja "$GAME" --frames 900 --shot 480,700 --card "$OUT/loja.mcr" \
-  --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,560:circle,620:up,640:x"
+robo loja "$GAME" --frames 1000 --shot 480,570,585,800 --card "$OUT/loja.mcr" \
+  --press "270:down,280:down,290:down,300:x,350:right,370:x,390:down,400:left,420:x,440:down,450:left,470:x,490:down,505:right,520:right,535:x,555:right,600:circle,660:up,680:x"
 robo liso "$GAME" --frames 620 --shot 480 --card "$OUT/liso.mcr" --press "270:down,280:down,290:down,300:x,350:right,440:x"
 robo pausa "$GAME" --frames 1100 --shot 790,834 --press "300:x,400:x,700:start,720:down,730:down,750:right,760:down,770:right,800:start"
 robo parado "$GAME" --frames 3000 --shot 1500,1700,2900 --press "300:x,400:x"
@@ -122,8 +122,8 @@ has carreira '\[LETRA\] versos=17' 'Vo botou lenha|chamou o povo pra perto' 'sob
 has pausa '\[LETRA\] ligada=0' '\[SEMOUVIR\] ligado=1' '\[PULSO\].*forte=0' '\[PULSO\].*forte=1'
 awk '/\[LETRA\] t=/ {split($3,t,"="); split($4,i,"="); if (t[2]-i[2] > 60) bad=1} END {exit bad}' "$OUT/carreira.log" || bad "carreira: verso atrasado"
 echo "== loja"; grep -h 'LOJA' "$OUT/loja.log"
-has loja 'SAVE\] lido contos=5000' 'comprou 0/1 por 300' 'comprou 1/4 por 900' 'comprou 2/2 por 700' 'TELA\] duelo'
-python3 tests/card.py "$OUT/loja.mcr" | tee "$OUT/loja_cartao.log"; has loja_cartao 'contos=3100 itens=\[3, 17, 5\] uso=\[1, 4, 2\]'
+has loja 'SAVE\] lido contos=5000' 'comprou 0/1 por 300' 'comprou 1/4 por 900' 'comprou 2/2 por 700' 'comprou 3/2 por 500' 'TELA\] duelo'
+python3 tests/card.py "$OUT/loja.mcr" | tee "$OUT/loja_cartao.log"; has loja_cartao 'contos=2600 itens=\[3, 17, 5\] uso=\[1, 4, 2\] botoes=\[5, 2\]'
 echo "== discos temáticos"; cat "$OUT/pipeline.log"; grep -h '\[ABA\]' "$OUT"/vol{2,5,6}.log
 has vol2 'BOOT\] 5 musicas, 2 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=3' '\[SOM\] t='
 has vol5 'BOOT\] 4 musicas, 3 categorias' '\[ABA\] 1 musicas=2' '\[ABA\] 2 musicas=1' '\[SOM\] t='

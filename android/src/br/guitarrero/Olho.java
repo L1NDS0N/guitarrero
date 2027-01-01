@@ -6,7 +6,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Imagem da câmera -> 21 pontos de uma mão, em código nativo (#242): o que olho.js faz, com as contas em shared/mao/nativo.c. Um por mão, cada um na sua thread; as redes são as mesmas para os dois.
- *  Conferido por tests/olho_nativo_test.mjs contra o da web. Só no ARM e no x86 de 64 bits: nos outros, here() é falso e vale a página. */
+ *  Conferido por tests/olho_nativo_test.mjs contra o da web. Onde a biblioteca não abre, here() é falso e vale a página. */
 final class Olho {
     private static final double PALM = 0.35, NEW = 0.3, SURE = 0.5, REACH = 2.6, RISE = -0.5, GRIP = 2, LIFT = -0.1;      // os de olho.js
     private static final int[] BASE = {0, 1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18};
@@ -23,7 +23,7 @@ final class Olho {
     private static native void free(long p);
     private static final boolean HERE = load();
     private static boolean load() {
-        try { System.loadLibrary("mao"); free(0); return true; }      // só vem para os processadores de 64 bits
+        try { System.loadLibrary("mao"); free(0); return true; }
         catch (UnsatisfiedLinkError | SecurityException e) { return false; }
     }
     static boolean here() { return HERE; }
@@ -58,12 +58,15 @@ final class Olho {
         void free() { Olho.free(weights); }
     }
     private final class Net {
-        final int size, room;
+        final int size, width;
+        private final long desk, weights;
         private final long input;
         private final long[] steps;
         private final JSONArray out;
-        Net(JSONObject net, long base) throws JSONException {
-            size = net.getInt("size"); room = net.getInt("room"); input = base + net.getLong("x") * width; out = net.getJSONArray("out");
+        Net(JSONObject net, Nets of, long desk) throws JSONException {
+            final long base = desk + (long) room() * of.width;
+            this.desk = desk; weights = of.weights; width = of.width;
+            size = net.getInt("size"); input = base + net.getLong("x") * width; out = net.getJSONArray("out");
             JSONArray l = net.getJSONArray("steps");
             steps = new long[l.length() * STEP];
             for (int i = 0; i < l.length(); i++) {
@@ -82,7 +85,7 @@ final class Olho {
             this.base = base;
         }
         private final long base;
-        private long one(JSONArray w) throws JSONException { return w == null ? 0 : nets.weights + w.getLong(0) * width; }
+        private long one(JSONArray w) throws JSONException { return w == null ? 0 : weights + w.getLong(0) * width; }
         private void put(long[] p, int at, JSONArray two) throws JSONException { if (two != null) { p[at] = one(two.getJSONArray(0)); p[at + 1] = one(two.getJSONArray(1)); } }
         void run() { Olho.run(desk, steps, width); }
         /** Saída k, parte i, a partir do número from. */
@@ -91,23 +94,30 @@ final class Olho {
 
     static final class Box { double x, y, size, angle; Box(double x, double y, double size, double angle) { this.x = x; this.y = y; this.size = size; this.angle = angle; } }
 
-    private final Nets nets;
-    private final int width;
     private final long desk;
-    private final Net palm, hand;
+    private final Net palm, light;
+    private Net hand, fine;                                 // a de agora; a de Libras, se já foi aberta
     private final float[] some = new float[4608], turn = new float[6];
     private Shot pic;
     private double w, h;
     Box box;
     Olho(Nets nets) throws JSONException {
-        this.nets = nets; width = nets.width;
         JSONObject a = nets.all.getJSONObject("palma"), b = nets.all.getJSONObject("pontos");
-        desk = desk(Math.max(a.getInt("room"), b.getInt("room")) + 64, width);      // uma rede de cada vez: a mesa é a mesma
+        desk = desk(Math.max(a.getInt("room"), b.getInt("room")) + 64, nets.width);      // uma rede de cada vez: a mesa é a mesma
         if (desk == 0) throw new OutOfMemoryError("mão");
-        long base = desk + (long) room() * width;
-        palm = new Net(a, base); hand = new Net(b, base);
+        palm = new Net(a, nets, desk); hand = light = new Net(b, nets, desk);
     }
-    void free() { free(desk); }
+    /** Troca a rede dos pontos: a de Libras, que faz mais contas e separa melhor as letras, ou null, a leve. */
+    void use(Nets want) throws JSONException {
+        if (want != null && fine == null) {
+            JSONObject b = want.all.getJSONObject("pontos");
+            long own = desk(b.getInt("room") + 64, want.width);
+            if (own == 0) throw new OutOfMemoryError("mão");
+            fine = new Net(b, want, own);
+        }
+        hand = want == null ? light : fine;
+    }
+    void free() { free(desk); if (fine != null) free(fine.desk); }
 
     void load(Shot s) { pic = s; boolean side = s.turn % 180 != 0; w = side ? s.h : s.w; h = side ? s.w : s.h; }      // em pé, como a pessoa a vê
 
@@ -118,7 +128,7 @@ final class Olho {
         double[] X = {b.x - half * c + half * s - 0.5, c, -s}, Y = {b.y - half * s - half * c - 0.5, s, c}, Z = X;
         if (p.turn == 90) { X = Y; Y = flip(Z, p.h); } else if (p.turn == 180) { X = flip(X, p.w); Y = flip(Y, p.h); } else if (p.turn == 270) { X = flip(Y, p.w); Y = Z; }
         for (int i = 0; i < 3; i++) { turn[i] = (float) X[i]; turn[3 + i] = (float) Y[i]; }
-        if (!crop(p.y, p.u, p.v, p.w, p.h, p.stride, p.us, p.gap, turn, net.size, round, net.input, width)) throw new IllegalStateException("imagem");
+        if (!crop(p.y, p.u, p.v, p.w, p.h, p.stride, p.us, p.gap, turn, net.size, round, net.input, net.width)) throw new IllegalStateException("imagem");
     }
     private static final int[][] GRID = {{0, 24, 2}, {1, 12, 6}};
     /** Procura uma palma na faixa de from a to da largura (0 a 1), fora da outra mão (other, os pontos dela); devolve o quadrado da mão, ou null. */

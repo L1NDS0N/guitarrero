@@ -12,12 +12,9 @@ for abi in arm64-v8a x86_64 armeabi-v7a x86; do
   case $abi in arm64-v8a) t=aarch64-linux-android28;; x86_64) t=x86_64-linux-android28;; armeabi-v7a) t=armv7a-linux-androideabi28;; x86) t=i686-linux-android28;; esac
   out=android/nativo/lib/$abi; mkdir -p "$out"
   LINK=(--target=$t -shared -nostdlib -fuse-ld=lld -Wl,--hash-style=gnu,-z,max-page-size=16384,-z,relro,-z,now,--strip-all,--build-id=none)
-  if [ ${abi#arm64} != "$abi" ] || [ $abi = x86_64 ]; then      # o libc de verdade é o do aparelho: aqui basta um com os nomes
-    clang "${LINK[@]}" -ffreestanding -w -Wl,-soname,libc.so -o "$T/libc.so" "$T/libc.c"
-    for l in ouvido:motor mao:mao; do clang "${LINK[@]}" "${FLAGS[@]}" -Wl,--no-undefined,-soname,lib${l%:*}.so -o "$out/lib${l%:*}.so" android/nativo/${l#*:}.c "$T/libc.so"; done
-  else                                                          # vazia: sem nenhuma para o processador dele, o aparelho de 32 bits recusaria o aplicativo. Lá vale o WebAssembly
-    echo 'int none;' >"$T/none.c"; clang "${LINK[@]}" -Wl,-soname,libouvido.so -o "$out/libouvido.so" "$T/none.c"
-  fi
+  clang "${LINK[@]}" -ffreestanding -w -Wl,-soname,libc.so -o "$T/libc.so" "$T/libc.c"      # o libc de verdade é o do aparelho: aqui basta um com os nomes
+  case $abi in armeabi-v7a|x86) libs=mao:mao;; *) libs="ouvido:motor mao:mao";; esac        # em 32 bits, só o leitor de mãos: lá quem separa a banda é o WebAssembly
+  for l in $libs; do clang "${LINK[@]}" "${FLAGS[@]}" $([ $abi = armeabi-v7a ] && echo -mfpu=neon -mtune=cortex-a53) -Wl,--no-undefined,-soname,lib${l%:*}.so -o "$out/lib${l%:*}.so" android/nativo/${l#*:}.c "$T/libc.so"; done
   (cd "$out" && stat -c "$abi %n: %s bytes" *.so)
 done
 cat shared/ouvido/nativo.c android/nativo/motor.c | sha256sum | cut -c1-64 >android/nativo/nativo.sum

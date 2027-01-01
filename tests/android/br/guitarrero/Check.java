@@ -110,6 +110,7 @@ public final class Check {
             a.drums = new Bitmap(ImageIO.read(new File(assets, "../teste/bateria.png")));
             a.mold = new Bitmap(ImageIO.read(new File(assets, "../teste/moldura.png")));
             a.pictures = new Bitmap(ImageIO.read(new File(assets, "../teste/opcoes.png")));
+            a.signs = new Bitmap(ImageIO.read(new File(assets, "../teste/sinais.png")));
             a.names = new Names(Library.text(asset("nomes.json")));
             g = new Game(a, new Library(this), snd, this, server, new Phrases(Library.text(asset("phrases.json"))));
             if (Cena.pak_at() > 0) {                        // aqui quem pinta o quintal é a CPU, com as texturas do disco
@@ -222,7 +223,7 @@ public final class Check {
         public Hand.Wire hand(Hand h) { return page0 = new HandCheck.Page(h); }
         static Eyes.Lens lens; final Eyes.Lens glass = lens; // a câmera do leitor nativo; sem ela, a página
         public Eyes.Lens lens() { return glass; }
-        byte[] net; public byte[] palms(Hand.Load l) throws IOException { l.at(1, false); return net != null ? net : Files.readAllBytes(new File("web/assets/mao/mao.net").toPath()); }
+        byte[] net; public byte[] palms(String n, Hand.Load l) throws IOException { l.at(1, false); return net != null ? net : Files.readAllBytes(new File("web/assets/mao/" + n).toPath()); }
         final List<JSONObject> said = new ArrayList<>(); int pcm; boolean web, shut;
         public Talk.Wire wire(Talk t) {
             if (!web) return null;
@@ -2094,6 +2095,7 @@ public final class Check {
                 case "controle": PadsCheck.all(); break;
                 case "botoes": ArrangeCheck.run(new File(new File(a[3]).getParentFile(), "botoes.json")); break;
                 case "mao": HandCheck.all(new File(new File(a[3]).getParentFile(), "mao.json")); break;
+                case "ajustar": EyeCheck.tune(new File(new File(a[3]).getParentFile(), "olhar.imagens")); break;
                 case "olhar": ArmCheck.run(new File(new File(a[3]).getParentFile(), "braco.json")); EyeCheck.run(new File(new File(a[3]).getParentFile(), "olhar.json")); EyeCheck.play(new File(new File(a[3]).getParentFile(), "olhar.imagens")); break;
                 case "feira": FairCheck.run(); break;
                 case "turma": ActsCheck.run(new File(new File(a[3]).getParentFile(), "turma.json")); ActsCheck.play(); break;

@@ -7,7 +7,7 @@ typedef struct { NAME(F) v; } __attribute__((packed, aligned(sizeof(T)))) NAME(F
 #define ld(p) (((const NAME(Fa) *) (p))->v)
 #define st(p, x) (((NAME(Fa) *) (p))->v = (x))
 #define S(x) ((F) (T) (x))
-#define CUT(v) __builtin_elementwise_min(h, __builtin_elementwise_max(l, v))
+#define CUT(v) LOW(h, TOP(l, v))
 #define EACH _Pragma("clang loop unroll(full)")
 
 // P pontos e Q painéis de 8 saídas de uma vez, tudo nos registradores. w: painéis de [ic][8], um a cada "gap"
@@ -92,7 +92,7 @@ static void NAME(add)(const T *a, int ac, T *b, int bc, int n, const T *alpha) {
 		for (int c = 0; c < bc; c += 8) {
 			F v = ld(b + c);
 			if (c < ac) v += ld(a + c);
-			if (alpha) v = __builtin_elementwise_max(v, z) + __builtin_elementwise_min(v, z) * ld(alpha + c);
+			if (alpha) v = TOP(v, z) + LOW(v, z) * ld(alpha + c);
 			st(b + c, v);
 		}
 }
@@ -101,7 +101,7 @@ static void NAME(pool)(const T *x, int size, int c, T *y) {
 		for (int i = 0; i < size; i += 2)
 			for (int k = 0; k < c; k += 8, y += 8) {
 				const T *q = x + (j * size + i) * c + k, *r = q + size * c;
-				st(y, __builtin_elementwise_max(__builtin_elementwise_max(ld(q), ld(q + c)), __builtin_elementwise_max(ld(r), ld(r + c))));
+				st(y, TOP(TOP(ld(q), ld(q + c)), TOP(ld(r), ld(r + c))));
 			}
 }
 /** Dobra o tamanho, misturando os vizinhos. */
@@ -153,7 +153,7 @@ static void NAME(crop)(const u8 *p, int w, int h, int stride, const u8 *u, const
 	const float ONE = 65536;
 	int xi = q[1] * ONE, yi = q[4] * ONE, xmax = (w - 1.002f) * ONE, ymax = (h - 1.002f) * ONE, xo = (w - .5f) * ONE, yo = (h - .5f) * ONE;
 	for (int j = 0; j < size; j++) {
-		long long X = (q[0] + j * q[2]) * ONE, Y = (q[3] + j * q[5]) * ONE;
+		long long X = whole((q[0] + j * q[2]) * ONE), Y = whole((q[3] + j * q[5]) * ONE);
 		for (int i = 0; i < size; i++, out += 3, X += xi, Y += yi) {
 			if (!round && (X < -32768 || Y < -32768 || X > xo || Y > yo)) { out[0] = out[1] = out[2] = 0; continue; }
 			int x = X < 0 ? 0 : X > xmax ? xmax : X, y = Y < 0 ? 0 : Y > ymax ? ymax : Y, a = x >> 16, b = y >> 16, fx = x >> 8 & 255, fy = y >> 8 & 255;

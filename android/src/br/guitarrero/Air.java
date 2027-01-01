@@ -27,6 +27,13 @@ final class Air {
         while (!line.isEmpty() && line.get(0)[0] <= now - lag) { int h = (int) line.remove(0)[1]; down |= h & ~held; held = h; }
         return new int[] {held | down, down};
     }
+    /** O quanto a pessoa saiu do compasso, pelo meio das batidas: vira o fix. Com poucas, ou espalhadas demais, NaN. */
+    static double fixOf(double[] offs) {
+        double[] s = offs.clone();
+        java.util.Arrays.sort(s);
+        int n = s.length;
+        return n < 5 || s[(int) (n * 0.75)] - s[(int) (n * 0.25)] > 90 ? Double.NaN : Math.min(200, Math.max(-60, Math.round(s[n >> 1])));
+    }
     private static final int SPARE = 12, LEAST = 30, MOST = 400;      // ms, como em air.js
     /** Quanto esperar: cabe o atraso de 95% das imagens. ages: ms entre a imagem e a resposta. */
     static double lagOf(double[] ages, double fix) {

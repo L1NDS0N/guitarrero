@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, EYE, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DECOR, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, EYE, HANDS, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DECOR, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -41,7 +41,7 @@ final class Game implements Rules.Events {
         default boolean camera() { return false; }                  // dá para tocar com gestos na frente da câmera
         default Hand.Wire hand(Hand h) { return null; }             // página que lê a câmera
         default Eyes.Lens lens() { return null; }                   // a câmera, para o leitor nativo; null: só pela página
-        default byte[] palms(Hand.Load l) throws IOException { throw new IOException("sem leitor"); }       // mao.net, do aparelho ou da internet; fora do laço
+        default byte[] palms(String name, Hand.Load l) throws IOException { throw new IOException("sem leitor"); }       // mao.net ou fina.net, do aparelho ou da internet; fora do laço
         default void ease() { }                                     // chamado em cada thread que lê a mão, ao nascer
         default android.graphics.Bitmap piece(String file) throws IOException { throw new IOException("sem Oficina"); }       // desenho da Oficina (web/assets/oficina): do aparelho ou da internet; fora do laço
         default File vault() { return null; }                       // arquivo da conta, fora da cópia automática do Android; null: sem conta
@@ -199,6 +199,7 @@ final class Game implements Rules.Events {
         host.save("nick", nick = s);
         if (!name.isEmpty()) host.save("name", name = s);
     }
+    final HandScreen hands;                                 // tocar com gestos: ligar, experimentar e acertar (#278)
     final EyeScreen eye;                                    // os perfis da câmera dos gestos (#242)
     final Quadro quadro;                                    // e o quadrinho com a mão
     final TunerScreen tuner;                                // afinar a voz, em teste (#76); null: sem microfone
@@ -255,7 +256,7 @@ final class Game implements Rules.Events {
         records = new RecordsScreen(this, a);
         Mic mic = host.mic();
         tuner = mic == null ? null : new TunerScreen(this, a, mic);
-        eye = new EyeScreen(this, a); quadro = new Quadro(a);
+        hands = new HandScreen(this, a); eye = new EyeScreen(this, a); quadro = new Quadro(a);
         canto = mic == null ? null : new SingScreen(this, a, mic);
         stands = new Stands(this, a);
         memes = new MemeScreen(this, a, host.memes());
@@ -484,7 +485,7 @@ final class Game implements Rules.Events {
         if (key.equals("pins")) fit(lanes);
     }
     /** Pinça ou Libras: abre a tela da câmera, que já ensina. */
-    void byCamera(boolean signs) { hand.use(signs ? "libras" : Hand.PINCH); hand.adjust(lanes); }
+    void byCamera(boolean signs) { hand.use(signs ? "libras" : Hand.PINCH); aimHand(); }
     void house() { for (Library.Song s : lib.songs) if (s.root == null) { first(s); return; } }
     void own(Studio.Item x) { if (stale) reload(); for (Library.Song s : lib.songs) if (s.id.equals(x.id)) { first(s); return; } }
     private void first(Library.Song s) {
@@ -539,6 +540,7 @@ final class Game implements Rules.Events {
         if (kind == 3) { steps.let(); fingers.clear(); if (talkId >= 0) speak(false); talkId = -1; return; }
         usePad = sticky = false;
         focus = -1;
+        if (kind == 0 && screen == Screen.HANDS) hands.tap(x, y);
         if (kind == 0 && screen == Screen.PLAY && match && papos.touch(x, y)) return;       // a lista de frases, aberta, fica por cima de tudo
         if (kind == 0 && screen == Screen.PLAY && memes.tap(x, y)) return;      // antes da voz: a listinha aberta fica por cima dela
         if (kind == 0 && screen == Screen.PLAY && board.talk != null && Math.hypot(x - board.talkX(), y - board.talkY()) < 26) { talkId = id; talk.finger(true, frameT); return; }
@@ -757,7 +759,7 @@ final class Game implements Rules.Events {
         if (s.notes[d] == 0 && !voice) return;              // dificuldade vazia: nada a tocar
         final boolean room = match;
         byHand = !voice && (match ? handed() && hand.air != null : hand.on && !auto && trial == null && attempt == null);
-        if (byHand && !room && hand.green()) { hand.adjust(lanes); return; }
+        if (byHand && !room && hand.green()) { aimHand(); return; }
         final int n = nowLanes();
         progress = 0; error = null; lost = false; ready = null; resuming = false; loadAt = frameT;
         screen = Screen.LOADING;
@@ -1161,7 +1163,7 @@ final class Game implements Rules.Events {
     private long frameT, goAt;                       // goAt: hora do "taca o pau" no game over (0 = nada)
 
     /** Telas em que a câmera pode esperar ligada pela próxima música. */
-    private static final java.util.Set<Screen> AIM = java.util.EnumSet.of(Screen.LOADING, Screen.PLAY, Screen.PAUSE, Screen.END, Screen.SONGS, Screen.CAMPAIGN, Screen.OPTIONS, Screen.EYE, Screen.PADS);
+    private static final java.util.Set<Screen> AIM = java.util.EnumSet.of(Screen.LOADING, Screen.PLAY, Screen.PAUSE, Screen.END, Screen.SONGS, Screen.CAMPAIGN, Screen.OPTIONS, Screen.EYE, Screen.HANDS, Screen.PADS);
     private boolean resumed;                                // a fila que o jogo deixou no meio já voltou a andar
     void frame(Canvas c, long t) {
         if (screen != Screen.SONGS) steps.field(false);
@@ -1184,6 +1186,7 @@ final class Game implements Rules.Events {
         }
         if (deaf != null && match) { if (singing && (screen == Screen.LOADING || screen == Screen.PLAY)) { canto.mute(); say(deaf); } deaf = null; }
         if (deaf != null) { if (singing && screen == Screen.LOADING) error = deaf; else if (singing && screen == Screen.PLAY) { pause(); headline = deaf; } deaf = null; }
+        if (screen != Screen.HANDS) hands.shut();
         if (tuner != null && screen != Screen.TUNER) tuner.shut();      // o microfone não passa desta tela
         midi.tick(t);
         network(t);
@@ -1194,7 +1197,7 @@ final class Game implements Rules.Events {
         camera();
         if (match && byHand && screen == Screen.LOADING && hand.why != null) { byHand = false; noHand = true; }      // na sala ninguém espera: começa com os polegares
         boolean team = room != null || match;
-        if (aimed && !hand.adjusting) { aimed = false; if (hand.on && screen == Screen.SONGS && steps.at == Steps.PART) steps.go(Steps.DIFF); }      // ligou a câmera: falta a dificuldade
+        if (aimed && !hand.adjusting && screen != Screen.HANDS) { aimed = false; if (hand.on && screen == Screen.SONGS && steps.at == Steps.PART) steps.go(Steps.DIFF); }      // ligou a câmera: falta a dificuldade
         hand.step(t, byHand && screen == Screen.PLAY && endAt == 0, screen == Screen.LOADING || aiming || team && iReady(), team ? handed() || byHand : attempt == null && (hand.on || byHand) && AIM.contains(screen));
         Runnable r;
         synchronized (this) { r = ready; if (!byHand && !singing || byHand && hand.air != null || singing && canto.live() || screen != Screen.LOADING) ready = null; else r = null; }
@@ -1290,7 +1293,7 @@ final class Game implements Rules.Events {
             }
             enter.draw(board.showBar, !usePad && !byHand && !singing);
             float[] f = byHand ? hand.spot(tall()) : null;
-            if (f != null) quadro.draw(hand.eyes(), f[0], f[1], f[2], f[3], t, true);      // sem o leitor nativo, só a moldura: a mão vem por cima, no WebView
+            if (f != null) quadro.draw(hand.eyes(), f[0], f[1], f[2], f[3], t, true, hand.next());      // sem o leitor nativo, só a moldura: a mão vem por cima, no WebView
             if (match) {
                 if (enter.words) { stands.tag(t); memes.play(vw); if (enter.fall >= 1 && enter.open >= 1) papos.play(board, !usePad); }
                 stands.step(t, rules);                                    // pela ligação direta, 20 vezes por segundo; o servidor recebe sempre, e mais vezes quando é o único caminho
@@ -1366,6 +1369,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.DECOR) decor.draw(vw);
         else if (screen == Screen.TUNER) tuner.draw(vw);
         else if (screen == Screen.EYE) eye.draw(vw, t);
+        else if (screen == Screen.HANDS) hands.draw(vw, t);
         else if (screen == Screen.SING) canto.draw(vw);
         else if (screen == Screen.YARD) { if (roda == null) folk.draw(vw); else { roda.draw(vw); roda.field(!called()); } }
         else if (screen == Screen.LOADING) drawLoading();
@@ -1412,6 +1416,7 @@ final class Game implements Rules.Events {
             case SING: w = 514; break;
             case TUNER: w = 640; break;
             case EYE: h = EyeScreen.UP_H; break;
+            case HANDS: h = HandScreen.UP_H; break;
             case MEMES: w = 660; break;
             case STUDIO: if (shelf.plain()) { w = Steps.UP_W; h = Steps.UP_H; } else h = 726; break;
             case SONGS: if (!parts.open()) { w = Steps.UP_W; h = Steps.UP_H; } break;
@@ -1503,6 +1508,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.DECOR) decor.back();
         else if (screen == Screen.TUNER) tuner.back();
         else if (screen == Screen.EYE) eye.back();
+        else if (screen == Screen.HANDS) hands.back();
         else if (screen == Screen.SING) canto.back();
         else if (screen == Screen.RANK) records.back();
         else if (screen == Screen.VOICE) { if (masks) masks = false; else screen = Screen.ROOM; talk.trial(false); }
@@ -1762,7 +1768,7 @@ final class Game implements Rules.Events {
         }
         if (x != null) l.add(new Steps.Card("mais", "Outro", "Instrumentos", "radio", false, false, () -> parts.open(s)));
         if (canto != null && canto.can(s)) l.add(new Steps.Card("voz", "Cantar", "No microfone", "cantora", false, false, canto::open));
-        if (hand.able) l.add(new Steps.Card("gestos", "Com gestos", !hand.on ? "Pela câmera" : hand.label(), "et", hand.on, false, () -> { aimed = true; hand.adjust(lanes); }));      // desligar e trocar de jeito é lá dentro
+        if (hand.able) l.add(new Steps.Card("gestos", "Com gestos", !hand.on ? "Pela câmera" : hand.label(), "et", hand.on, false, () -> { aimed = true; aimHand(); }));      // desligar e trocar de jeito é lá dentro
         return l;
     }
     private static String face(String part) { return part.equals("baixo") ? "baixista" : part.equals("bateria") ? "zabumbeira" : part.equals("teclado") ? "sanfoneiro" : part.equals("voz") ? "cantora" : "guitarrista"; }
@@ -1871,7 +1877,7 @@ final class Game implements Rules.Events {
     int graphics() { return Math.max(-1, Math.min(3, Integer.parseInt(host.load("graficos", "-1")))); }
     /** Automático, Alto, Médio, Leve, Mínimo e de novo. */
     void nextGraphics() { int d = graphics() > 2 ? -1 : graphics() + 1; host.save("graficos", "" + d); host.detail(d); }
-    void aimHand() { hand.adjust(lanes); }
+    void aimHand() { if (hand.near()) hands.open(screen); else hand.adjust(lanes); }
     void welcome() { host.save("intro", ""); intro.start(); }
 
     /* ---------------------------------------------- sobre e atualização */

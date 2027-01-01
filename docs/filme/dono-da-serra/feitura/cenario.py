@@ -117,6 +117,8 @@ def fecha_mato():
     V_, F_, C_, n = [], [], [], 0
     for me, m in JUNTA:
         v, f, c, _ = dados(me); m = np.array(m); V_.append(v @ m[:3, :3].T + m[:3, 3]); F_.append(f + n); C_.append(c * R.uniform(.75, 1.25)); n += len(v)
+    # onde a câmera para no estalo (18,9 s): sem folha de copa colada na lente
+    V, F = np.concatenate(V_), np.concatenate(F_); g = V[F].mean(1); perto = (np.linalg.norm(g - [2.3, -72.2, 2.35], axis=1) < 3.4) & (g[:, 2] > 2.2); F_ = [F[~perto]]; print("folhas tiradas", int(perto.sum()))
     print("mato", n, "pontos", sum(map(len, F_)), "triângulos")
     return malha("mato", np.concatenate(V_), np.concatenate(F_), np.concatenate(C_), None, (mat_cor(.6, .3, 0, kind="folha"),), liso=False)
 

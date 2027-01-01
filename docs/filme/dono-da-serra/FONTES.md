@@ -12,7 +12,7 @@ Todas são vozes de computador. Nenhuma foi tirada de alguém conhecido, e nada 
 | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) (3 em português) | Apache 2.0 | Apache 2.0 | 5 e 10 | Nenhum. |
 | [Piper](https://github.com/OHF-Voice/voice-datasets), voz Cadu | GPL no programa atual; aqui rodou pelo sherpa-onnx, Apache 2.0 | gravação CC0 | 6 | Foi treinada em cima da voz inglesa "lessac", de um acervo de pesquisa. Conferir essa licença antes de publicar. |
 
-Quem fala na cena: Pitoco, o narrador, passa a ser a voz 2 (o som em `som/` ainda está com a 1); Zefinha, a 7; Nenzinha, a 9.
+Quem fala na cena: Pitoco, o narrador, é a voz 2; Zefinha, a 7; Nenzinha, a 9.
 O áudio da comparação não está aqui, porque a licença da voz 6 ainda precisa ser conferida.
 Números internos: 1 = sid 6, 2 = sid 9, 3 = sid 7, 4 = sid 5, 5 = pm_alex, 6 = cadu, 7 = sid 1, 8 = sid 2, 9 = sid 4, 10 = pf_dora.
 

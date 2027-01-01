@@ -33,7 +33,7 @@ vc = lambda nome: g.sample("vcsl", nome)
 def voz(f, alvo=-19, grave=0.):
     x = le(FAL + f + ".wav"); x = g.tone(x, [(60, -30), (95, -3), (180, grave), (700, 0), (2800, 2), (5200, 1), (7500, -2), (14000, 0)])
     x = nivel(rampa(x, .004, .04), alvo); return g.squeeze(np.stack([x, x]), .22, 2.2, .004, .09)
-FALAS = {"n1": ("n1_2", 1.3), "n2": ("n2_0", 14.7), "n3": ("n3_1", CRAC + 1.15), "z1": ("z1_1", 30.6), "e1": ("e1_0", 32.75), "z2": ("z2_1", 37.55)}
+FALAS = {"n1": ("n1_2", 1.3), "n2": ("n2_2", 14.7), "n3": ("n3_0", CRAC + 1.15)}      # as vizinhas saem prontas de so_voz-antes.wav: as bocas de v3 já estão gravadas com aquelas tomadas
 
 # ---------------------------------------------------------------- músicas de transição (composição da casa; violão gravado casa por casa)
 S16 = 60 / 102 / 4
@@ -127,11 +127,11 @@ if __name__ == "__main__":
     # vozes
     fa = {"t": np.arange(0, DUR, 1 / 96), "z": 0, "e": 0}
     for k, (f, t) in FALAS.items():
-        y = voz(f, -19 if k[0] == "n" else -20, 1.5 if k[0] == "n" else 0); y = sala(cauda(y, .8), .5 if k[0] == "n" else .8, 6500, .10 if k[0] == "n" else .16); V.poe(y, t, 0) if k[0] == "n" else V.x.__iadd__(0)
+        y = voz(f, -20.5 if k[0] == "n" else -20, 1.5 if k[0] == "n" else 0); y = sala(cauda(y, .8), .5 if k[0] == "n" else .8, 6500, .10 if k[0] == "n" else .16); V.poe(y, t, 0) if k[0] == "n" else V.x.__iadd__(0)
         if k[0] != "n":
             p = -.28 if k[0] == "z" else .28; m = y.mean(0); V.poe(m, t, 0, p)
             e = g.follow(m, .012, .05); e = np.interp(fa["t"] - t, np.arange(len(m)) / SR, e, 0, 0); e = e / e.max(); fa[k[0]] = fa[k[0]] + np.clip(e * 2.4, 0, 1)
-    np.savez("@OBRA@/falas.npz", **fa)
+    antes = le("som/so_voz-antes.wav", c=2); i = int(30.2 * SR); V.x[:, i:antes.shape[1]] += antes[:, i:]
     # músicas
     pecas = {"1-abre-a-cortina": abre(), "2-noite-de-lua": noite(), "4-na-ponta-do-pe": sorrateiro(), "5-fecha-a-cortina": fecha()}
     d, ds = descida(); pecas["3-morro-abaixo"] = d

@@ -23,10 +23,10 @@ def quadro(t):
         de = np.array([.25 * d + .9 * (1 - k) - .5 * k, -149 + d, 44.6 + 1.2 * k - .20 * d]); de[0] += .12 * math.sin(t * .9); de[2] += .08 * math.sin(t * 1.3)
         return de, np.array([.5 * k, -149, mira + .2]), .6 * math.sin(t * .5), 28
     if t < CHEGA:
-        p = pos(t); q = pos(min(CHEGA, t + 1.0)) if t < 27 else pos(t)
+        p = pos(t); q = pos(min(CHEGA, t + 1.0))
         a = float(suave(12.4, 16., t)); alvo = q + (q - p) * .6 + [0, 0, -.2]
         longe = np.array([0., -20., 6.]); alvo = longe * (1 - a) + alvo * a if t < 16 else alvo
-        if CRAC - .1 < t < CRAC + 2.4: alvo = np.array([float(trilha(-60)), -60, chaoz(-60) + 1.9]) * .8 + alvo * .2
+        k = .8 * float(suave(CRAC - .32, CRAC - .02, t) * suave(CRAC + 2.7, CRAC + 2.1, t)); alvo = alvo * (1 - k) + np.array([float(trilha(-60)), -60, chaoz(-60) + 1.9]) * k
         k = float(suave(25.2, 27.8, t)); casa = np.array([-1.5, 20, 3.4]); alvo = alvo * (1 - k) + casa * k
         k = float(suave(27.4, 30, t)); alvo = alvo * (1 - k) + np.array([-5.6, 16, 2.75]) * k
         # passada: sobe e desce, balança; para no estalo

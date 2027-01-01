@@ -6,7 +6,7 @@ aqui=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$aqui/../../.." && pwd); obra=$(
 mkdir -p "$obra"/{som,fal,pov,cat}
 for f in "$aqui"/feitura/*.py; do sed "s#@REPO@#$repo#g; s#@OBRA@#$obra#g" "$f" > "$obra/$(basename "$f")"; done
 tar xJf "$aqui/bonecos-e-falas.tar.xz" -C "$obra"
-for f in mix so_voz; do ffmpeg -v error -i "$aqui/som/$f.flac" "$obra/som/$f.wav"; done
+for f in mix so_voz so_voz-antes; do ffmpeg -v error -i "$aqui/som/$f.flac" "$obra/som/$f.wav"; done
 python3 - "$aqui/quadros" "$obra" <<'P'
 import glob, os, sys
 from multiprocessing import Pool

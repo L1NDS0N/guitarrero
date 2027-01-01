@@ -6,7 +6,7 @@ from scipy.ndimage import gaussian_filter
 W, H, FPS = 1280, 720, 24
 WEB = "@REPO@/web/assets/"
 FIM = 44.6; BAR = 62
-LEG = [(1.3, 5.2, "Em Pedra do Causo, quando a lua enche, a serra tem dono."), (14.7, 18.1, "Dizem que ele desce pelo mato sem pisar em folha seca."), (20.05, 21.5, "Quase nunca."),
+LEG = [(1.3, 5.25, "Em Pedra do Causo, quando a lua enche, a serra tem dono."), (14.7, 18.35, "Dizem que ele desce pelo mato sem pisar em folha seca."), (20.05, 21.35, "Quase nunca."),
        (30.6, 32.45, "Nenzinha! Isso foi lobisomem?"), (32.75, 35.9, "Foi não, Zefinha. É Tião afinando a guitarra."), (37.55, 39.5, "Pois hoje afinou melhor do que ontem.")]
 suave = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 F = ImageFont.truetype(WEB + "GermaniaOne-Regular.ttf", 32)

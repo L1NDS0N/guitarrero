@@ -3427,23 +3427,23 @@ const cases = {
       const Enc = window.AudioEncoder; window.AudioEncoder = undefined;
       const own = await L.keep(stem, stem), low = stem.map(v => v * 0.6); window.AudioEncoder = Enc;
       let turn = 0;
-      async function render(ids, broken, box = null) {
+      async function render(ids, broken, box = null, again = false) {
         let made;
         window.AudioContext = class extends OfflineAudioContext { constructor() { super(2, 44100 * 5, 44100); made = this; if (broken) this.audioWorklet.addModule = () => Promise.reject(new Error('sem AudioWorklet')); } get state() { return 'running'; } };
         const snd = await import(`/js/sound.js?p${++turn}`);
         await snd.wake(); await snd.pedalsLoaded(); window.AudioContext = Real;
         snd.setPedals(ids.map(id => T.pedais.find(x => x.id === id).chain), box);
         await snd.loadFile(wav(low), 0, own);
-        snd.start(0);
+        snd.start(0); if (again) { snd.start(3000); snd.stop(); snd.start(0); }      // recomeçar não perde os pedais (#284)
         const later = (t, f) => made.suspend(t).then(() => { f(); setTimeout(() => OfflineAudioContext.prototype.resume.call(made), 150); });       // o recado chega ao pedal antes de o som seguir
         later(1.5, () => snd.sway(true, 0.6)); later(3, () => snd.sway(false, 0));
         return (await made.startRendering()).getChannelData(0);
       }
-      const plain = await render([]), wet = await render(['trovoada', 'grota']), broken = await render(['trovoada'], true), P = await import('/js/pedal.js'), loud = await render([], false, P.amp(T, 'radiola', [5, 5, 5]));
+      const plain = await render([]), wet = await render(['trovoada', 'grota']), twice = await render(['trovoada', 'grota'], false, null, true), broken = await render(['trovoada'], true), P = await import('/js/pedal.js'), loud = await render([], false, P.amp(T, 'radiola', [5, 5, 5]));
       const far = (y, a, b) => { let s = 0; for (let i = Math.round(a * 44100); i < b * 44100; i++) s += (y[i] - plain[i]) ** 2; return Math.sqrt(s / ((b - a) * 44100)); };
-      return { amp: far(loud, 0.2, 1.45), rest: far(loud, 3.4, 4.8), before: far(wet, 0.2, 1.45), held: far(wet, 1.7, 2.95), after: far(wet, 3.4, 4.8), broken: far(broken, 0.2, 4.8) };
+      return { amp: far(loud, 0.2, 1.45), rest: far(loud, 3.4, 4.8), before: far(wet, 0.2, 1.45), held: far(wet, 1.7, 2.95), twice: far(twice, 1.7, 2.95), after: far(wet, 3.4, 4.8), broken: far(broken, 0.2, 4.8) };
     });
-    assert(got.before < 1e-4 && got.after < 1e-3 && got.held > 0.02 && got.broken < 1e-6 && got.amp > 0.02 && got.rest > 0.02, `som: ${JSON.stringify(got)}`);
+    assert(got.before < 1e-4 && got.after < 1e-3 && got.held > 0.02 && got.twice > 0.02 && got.broken < 1e-6 && got.amp > 0.02 && got.rest > 0.02, `som: ${JSON.stringify(got)}`);
     // a tela
     const kept = () => p.evaluate(() => (JSON.parse(localStorage.guitarrero).rig ?? []).map(o => o.join(':')).join(' ')), hears = () => p.evaluate(() => guitarrero.rack.demo);
     await p.evaluate(() => guitarrero.vida.prize.got.push('estreia', 'trinta', 'hora', 'cinco'));

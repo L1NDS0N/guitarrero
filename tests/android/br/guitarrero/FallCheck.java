@@ -11,8 +11,8 @@ final class FallCheck {
     private static void must(boolean ok, String what) { Check.must(ok, what); }
 
     static void run() throws Exception {
-        held(); book(); screen();
-        System.out.println("  ok   quedas: dedo na tela ao continuar, registro sem nada da pessoa, tela e Copiar");
+        held(); book(); deep(); screen(); leave();
+        System.out.println("  ok   quedas: dedo na tela ao continuar, trocar de aplicativo com a conexão segura aberta, registro sem nada da pessoa, tela e Copiar");
     }
 
     /** O dedo que encosta enquanto a música recomeça ainda é do menu: mexer e soltar não pode derrubar o jogo, e o toque seguinte vale. */
@@ -68,6 +68,78 @@ final class FallCheck {
         return again;
     }
     private static RuntimeException at() { return new NullPointerException("x is null"); }
+
+    /** A causa funda no sistema: as linhas do jogo entram mesmo depois de muitas do Android, e a causa não se perde atrás do primeiro erro. */
+    private static void deep() {
+        RuntimeException in = new RuntimeException(), top = new RuntimeException(in);
+        java.util.List<StackTraceElement> l = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) l.add(new StackTraceElement("com.android.org.conscrypt.Coisa", "close" + i, "Coisa.java", i));
+        top.setStackTrace(l.toArray(new StackTraceElement[0]));
+        l.add(new StackTraceElement("br.guitarrero.Online$Link", "shut", "Online.java", 93)); l.add(new StackTraceElement("android.app.Activity", "performPause", "Activity.java", 1)); l.add(new StackTraceElement("br.guitarrero.PalsScreen", "pause", "PalsScreen.java", 67));
+        in.setStackTrace(l.toArray(new StackTraceElement[0]));
+        String s = Falls.trace(top);
+        must(s.contains("causa: ") && s.contains("Online$Link.shut:93") && s.contains("PalsScreen.pause:67") && s.contains("close7:") && !s.contains("close8:") && !s.contains("performPause"), "a pilha da causa: " + s);
+    }
+
+    /** Um socket como o TLS do Android: escrever ou fechar na linha da interface, que aqui é a do teste, derruba o jogo. */
+    private static final class Strict extends javax.net.ssl.SSLSocket {
+        private final java.net.Socket in; private final Thread ui; final java.util.List<String> shut;
+        Strict(java.net.Socket in, Thread ui, java.util.List<String> shut) { this.in = in; this.ui = ui; this.shut = shut; }
+        private void net() { if (Thread.currentThread() == ui) throw new RuntimeException("NetworkOnMainThread"); }
+        @Override public void close() throws IOException { net(); shut.add(Thread.currentThread().getName()); in.close(); }
+        @Override public java.io.InputStream getInputStream() throws IOException { net(); return in.getInputStream(); }
+        @Override public java.io.OutputStream getOutputStream() throws IOException { net(); return in.getOutputStream(); }
+        @Override public void setSoTimeout(int ms) throws java.net.SocketException { in.setSoTimeout(ms); }
+        @Override public void startHandshake() { net(); }
+        @Override public javax.net.ssl.SSLSession getSession() { return null; }
+        @Override public String[] getSupportedCipherSuites() { return new String[0]; } @Override public String[] getEnabledCipherSuites() { return new String[0]; } @Override public void setEnabledCipherSuites(String[] s) { }
+        @Override public String[] getSupportedProtocols() { return new String[0]; } @Override public String[] getEnabledProtocols() { return new String[0]; } @Override public void setEnabledProtocols(String[] s) { }
+        @Override public void addHandshakeCompletedListener(javax.net.ssl.HandshakeCompletedListener l) { } @Override public void removeHandshakeCompletedListener(javax.net.ssl.HandshakeCompletedListener l) { }
+        @Override public void setUseClientMode(boolean on) { } @Override public boolean getUseClientMode() { return true; }
+        @Override public void setNeedClientAuth(boolean on) { } @Override public boolean getNeedClientAuth() { return false; }
+        @Override public void setWantClientAuth(boolean on) { } @Override public boolean getWantClientAuth() { return false; }
+        @Override public void setEnableSessionCreation(boolean on) { } @Override public boolean getEnableSessionCreation() { return true; }
+    }
+    /** Trocar de aplicativo com a pessoa na lista de quem joga pela internet: a conexão segura se fecha, e em outra linha. Depois ela volta, e fechar o jogo também não derruba. */
+    private static void leave() throws Exception {
+        final Thread ui = Thread.currentThread();
+        final java.util.List<String> shut = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.lang.reflect.Field f = Net.class.getDeclaredField("factory");
+        f.setAccessible(true);
+        Object was = f.get(null);
+        javax.net.ssl.HostnameVerifier name = javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier();
+        LanHost h = new LanHost(Check.SONGS, 9, new java.util.ArrayList<>(), 600, 5000, 50);
+        try {
+            f.set(null, new javax.net.ssl.SSLSocketFactory() {
+                @Override public java.net.Socket createSocket(java.net.Socket s, String host, int port, boolean auto) { return new Strict(s, ui, shut); }
+                @Override public java.net.Socket createSocket(String a, int b) { throw new UnsupportedOperationException(); } @Override public java.net.Socket createSocket(String a, int b, java.net.InetAddress c, int d) { throw new UnsupportedOperationException(); }
+                @Override public java.net.Socket createSocket(java.net.InetAddress a, int b) { throw new UnsupportedOperationException(); } @Override public java.net.Socket createSocket(java.net.InetAddress a, int b, java.net.InetAddress c, int d) { throw new UnsupportedOperationException(); }
+                @Override public String[] getDefaultCipherSuites() { return new String[0]; } @Override public String[] getSupportedCipherSuites() { return new String[0]; }
+            });
+            javax.net.ssl.HttpsURLConnection.setDefaultHostnameVerifier((a, b) -> true);
+            Check.server = "https://127.0.0.1:" + h.start();
+            PalsCheck.account("Ze", "vo");
+            Check.Phone p = new Check.Phone(800, new HashMap<>(java.util.Map.of("name", "Zé", "pic", "vo", "folk", "1")), null, true);
+            for (int k = 1; k <= 2; k++) {
+                online(p);
+                p.g.go(Game.Screen.SONGS); p.step(16);
+                if (k == 2) p.g.net.send(Online.msg("me", "name", "fila"));      // com recado na fila, fecha depois de ele sair
+                p.g.pause();
+                must(!p.g.net.open(), "fora da tela, fora da lista");
+                for (int i = 0; i < 300 && shut.size() < k; i++) Thread.sleep(10);
+                must(shut.size() >= k, "a conexão ficou aberta: " + shut);
+            }
+            online(p);
+            int n = shut.size();
+            p.g.close();
+            for (int i = 0; i < 300 && shut.size() == n; i++) Thread.sleep(10);
+            must(shut.size() > n, "fechar o jogo fecha a conexão");
+        } finally { f.set(null, was); javax.net.ssl.HttpsURLConnection.setDefaultHostnameVerifier(name); Check.server = null; Check.vault = null; h.close(); }
+    }
+    private static void online(Check.Phone p) throws Exception {
+        for (int i = 0; i < 500 && !(p.g.net.open() && p.g.net.me != null); i++) { p.step(16); Thread.sleep(10); }
+        must(p.g.net.open() && p.g.net.me != null, "ligado à lista: " + p.g.net.open() + " " + (p.g.net.me != null) + " " + p.g.screen + " " + (p.g.cloud == null ? "sem nuvem" : "" + (p.g.cloud.secret() != null)));
+    }
 
     private static void screen() throws Exception {
         for (int vw : new int[] {640, 800, 440}) {

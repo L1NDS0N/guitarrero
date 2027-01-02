@@ -298,7 +298,9 @@ fi
 vaivem() { # nome e como abrir
   local n=$1 was now k; shift
   adb shell am force-stop $P; adb logcat -c; MARCA=.
-  adb shell am start -n $P/.MainActivity "$@" >/dev/null; espera '^FPS' 40; was=$(adb shell pidof $P | tr -d '\r')
+  adb shell am start -n $P/.MainActivity "$@" >/dev/null; was=
+  for _ in $(seq 40); do was=$(adb shell pidof $P | tr -d '\r'); [ -n "$was" ] && break; sleep 1; done      # no Android 9 o registro de antes às vezes volta, e a linha FPS dele não diz que este abriu
+  espera '^FPS' 40; sleep 2
   for k in $(seq 14); do
     adb shell "input keyevent $([ $((k % 2)) = 0 ] && echo HOME || echo APP_SWITCH); sleep 0.$((k * 3 % 10)); am start -n $P/.MainActivity >/dev/null; sleep $((k % 3)).$((k * 7 % 10))"
   done

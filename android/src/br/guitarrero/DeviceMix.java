@@ -104,7 +104,7 @@ final class DeviceMix {
             }
             synchronized (this) { if (track == t) over = true; }
             while (track == t) Thread.sleep(50);
-        } catch (InterruptedException | IllegalStateException e) { Log.w("Guitarrero", "misturador: " + e); }
+        } catch (InterruptedException | RuntimeException e) { Log.w("Guitarrero", "misturador: " + e); }
         synchronized (this) { if (track == t) { track = null; over = true; } }       // quem pergunta a posição não pode achar uma saída já solta
         t.release();
     }

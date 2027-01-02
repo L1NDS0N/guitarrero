@@ -16,8 +16,11 @@ import java.util.regex.Pattern;
 final class DeviceFalls {
     private static final String TAG = "Guitarrero";
     private static Falls falls;                             // um por processo: a tela pode ser refeita
-    static synchronized Falls of(Context c, String version) {
+    static synchronized Falls of(Context c) {
         if (falls != null) return falls;
+        String name = "?";
+        try { name = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { Log.w(TAG, "quedas: " + e); }
+        final String version = name;
         final Falls f = falls = new Falls(new File(c.getNoBackupFilesDir(), "quedas.json"), version);
         final Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {

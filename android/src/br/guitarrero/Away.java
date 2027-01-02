@@ -106,6 +106,7 @@ public final class Away extends Service {
     private final Map<Integer, String> shown = new java.util.HashMap<>();       // o que cada notificação diz agora
     private int front;                                      // a notificação do próprio serviço
 
+    @Override public void onCreate() { super.onCreate(); DeviceFalls.of(this); }       // o Android pode abrir só o serviço, sem a tela
     @Override public int onStartCommand(Intent i, int flags, int start) {
         on = this;
         if (i == null) lost();                              // reaberto pelo Android

@@ -294,6 +294,20 @@ if [ $velho = 0 ]; then
   espera '^PLAY ' 40 && sleep 14; foto botoes-partida; cena 'Meus botões'
   caiu 'Meus botões'
 fi
+# Ir e voltar de outro aplicativo sem parar (#283), no menu e no meio da música, pela tela inicial e pela lista dos recentes, cada vez num ponto do quadro: o processo tem de ser sempre o mesmo
+vaivem() { # nome e como abrir
+  local n=$1 was now k; shift
+  adb shell am force-stop $P; adb logcat -c; MARCA=.
+  adb shell am start -n $P/.MainActivity "$@" >/dev/null; espera '^FPS' 40; was=$(adb shell pidof $P | tr -d '\r')
+  for k in $(seq 14); do
+    adb shell "input keyevent $([ $((k % 2)) = 0 ] && echo HOME || echo APP_SWITCH); sleep 0.$((k * 3 % 10)); am start -n $P/.MainActivity >/dev/null; sleep $((k % 3)).$((k * 7 % 10))"
+  done
+  sleep 3; now=$(adb shell pidof $P | tr -d '\r')
+  [ -n "$was" ] && [ "$was" = "$now" ] && espera '^FPS' 15 && ok "vai e vem $n: 14 trocas de aplicativo, e o jogo de pé" || no "vai e vem $n: o jogo fechou ($was, $now)"
+  caiu "vai e vem $n"
+}
+vaivem 'no menu'
+vaivem 'na música' --es song na-gruta-do-rei-da-montanha --ez auto true --ei lanes 4
 # Uma queda de verdade (#283): o Android derruba o jogo, que abre de novo, tem o motivo anotado uma vez só e convida a ver
 adb shell am force-stop $P; adb logcat -c; adb shell am start -n $P/.MainActivity >/dev/null; espera '^FPS.*MENU' 30
 adb shell am crash $P; sleep 4; adb shell am force-stop $P; adb logcat -c; MARCA=.

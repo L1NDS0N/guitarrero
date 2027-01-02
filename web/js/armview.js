@@ -17,8 +17,12 @@ export function drawBands(c, spots, tall, held, hue, from = [0, 1e6]) {
   const n = spots.length, mx = spots.reduce((v, q) => v + q[0], 0) / n, my = spots.reduce((v, q) => v + q[1], 0) / n;
   let xx = 0, xy = 0, yy = 0;
   for (const [x, y] of spots) { xx += (x - mx) ** 2; xy += (x - mx) * (y - my); yy += (y - my) ** 2; }
-  const angle = Math.atan2(2 * xy, xx - yy) / 2, cos = Math.cos(angle), sin = Math.sin(angle), h = tall / 2, step = tall / 8;      // o rumo do braço é o dos dedos pousados
-  const at = spots.map(([x, y]) => (x - mx) * cos + (y - my) * sin), gap = (at[n - 1] - at[0]) / (n - 1) || tall * 0.5, side = (from[1] - my) * cos - (from[0] - mx) * sin > 0 ? -1 : 1;
+  let angle = Math.atan2(2 * xy, xx - yy) / 2;
+  if ((spots[n - 1][0] - spots[0][0]) * Math.cos(angle) + (spots[n - 1][1] - spots[0][1]) * Math.sin(angle) < 0) angle += Math.PI;      // as cores sempre crescem nesse rumo
+  const cos = Math.cos(angle), sin = Math.sin(angle), h = tall / 2, step = tall / 8;      // o rumo do braço é o dos dedos pousados
+  const at = spots.map(([x, y]) => (x - mx) * cos + (y - my) * sin);
+  for (let i = 1; i < n; i++) at[i] = Math.max(at[i], at[i - 1] + step);      // dedo torto não faz faixa ao contrário
+  const gap = (at[n - 1] - at[0]) / (n - 1) || tall * 0.5, side = (from[1] - my) * cos - (from[0] - mx) * sin > 0 ? -1 : 1;
   const cuts = [at[0] - Math.abs(gap) / 2, ...at.slice(1).map((v, i) => (v + at[i]) / 2), at[n - 1] + Math.abs(gap) / 2];
   c.save(); c.translate(mx, my); c.rotate(angle); c.lineJoin = 'round';
   const band = l => {

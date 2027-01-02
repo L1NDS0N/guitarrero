@@ -1,25 +1,30 @@
 // Guitarra no braço (#169): a aula dos dedos e o toque, com mãos sintéticas lidas pelo leitor do jogo (tests/maos/braco.json). Nada aqui foi medido com gente.
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { Arm, Lesson, reach, sane } from '../web/js/arm.js';
+import { Arm, Lesson, reach, sane, sizeOf } from '../web/js/arm.js';
+import { drawBands } from '../web/js/armview.js';
 const SEQ = JSON.parse(fs.readFileSync(new URL('./maos/braco.json', import.meta.url))), wide = 4 / 3, ALL = [0, 1, 2, 3], med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 
 // 1. O toque em movimento, com um dedo de cada vez levantando do braço, em cada velocidade de leitura. Com a aula, aprende numa metade e é cobrado na outra; sem ela, só sabe o jeito pousado
 const RATES = [[30, 0.9, 0.85], [15, 0.9, 0.85], [10, 0.8, 0.8], [8, 0.75, 0.75], [6, 0, 0], [4, 0, 0]], told = [];
+/** A mão p levada para cima da mão r, só por andar, girar e crescer. */
+const laid = (p, r) => { const H = [0, 5, 9, 13, 17], c = q => H.reduce((s, i) => [s[0] + q[i][0] * wide / 5, s[1] + q[i][1] / 5], [0, 0]), a = c(p), b = c(r); let u = 0, v = 0, n = 0; for (const i of H) { const x = p[i][0] * wide - a[0], y = p[i][1] - a[1], X = r[i][0] * wide - b[0], Y = r[i][1] - b[1]; u += x * X + y * Y; v += x * Y - y * X; n += x * x + y * y; } return p.map(q => { const x = q[0] * wide - a[0], y = q[1] - a[1]; return [((x * u - y * v) / n + b[0]) / wide, (x * v + y * u) / n + b[1]]; }); };
 const try_ = (rate, taught) => {
   let all = 0, good = 0, wrong = 0;
   const late = [];
   for (const { notes, points, fps } of SEQ) for (const part of [0, 1]) for (const phase of rate < fps ? [0, 0.33, 0.66] : [0]) {
     const half = points.length >> 1, study = k => k >= half !== !!part, on = (k, f) => notes.some(([a, s, h]) => s.includes(f) && k / fps >= a && k / fps < a + h), near = (k, f) => notes.some(([a, s, h]) => s.includes(f) && k / fps > a - 0.1 && k / fps < a + h + 0.1);
-    const of = (f, w) => [0, 1].map(c => med(points.flatMap((p, k) => (p && study(k) && w(k, f) ? [reach(p, wide)[f][c]] : [])))), first = points.find(Boolean), arm = new Arm(4), hits = [];
-    const known = { on: ALL.map(f => of(f, on)), off: ALL.map(f => of(f, (k, f) => !near(k, f))), tips: [[0.1, 0], [0.2, 0], [0.3, 0], [0.4, 0]], size: 0.3, hand: first[9], arm: null, wrist: null };
-    if (known.on.flat().some(v => v === undefined)) continue;      // nesta metade um dos dedos não tocou
-    arm.known = taught ? known : { ...known, off: null }; arm.free.fill(true);
+    const all21 = l => l[0].map((_, i) => [0, 1].map(c => med(l.map(p => p[i][c])))), mine = points.filter((p, k) => p && study(k)), base = all21(mine), fits = points.map(p => p && laid(p, base));
+    const taken = (f, w) => fits.filter((p, k) => p && study(k) && w(k, f)), pose = base.map(q => [...q]);
+    if (ALL.some(f => !taken(f, on).length)) continue;      // nesta metade um dos dedos não tocou
+    for (const f of ALL) { const m = all21(taken(f, on)); for (let i = f * 4 + 5; i < f * 4 + 9; i++) pose[i] = m[i]; }      // o jeito pousado: cada dedo como estava quando tocou
+    const arm = new Arm(4), hits = [], off = ALL.map(f => reach(all21(taken(f, (k, f) => !near(k, f))), pose, wide)[f]);
+    arm.known = { pose, off: taught ? off : null }; arm.free.fill(true);
     let was = 0, due = phase / rate;
     points.forEach((p, k) => {
       if (study(k) || k / fps < due - 1e-6) return;
       due = Math.max(due, k / fps - 1 / rate) + 1 / rate;
-      for (const e of arm.see(k / fps * 1000, [p, undefined], wide).events) { for (const l of ALL) if (e.held & ~was & 1 << l) hits.push([e.t, l]); was = e.held; }
+      for (const e of arm.see(k / fps * 1000, [p, undefined], wide).events) { for (const l of ALL) if (e.held & ~was & 1 << l) hits.push([e.t, arm.order[l]]); was = e.held; }
     });
     const used = new Set();
     for (const [at, fingers] of notes) if (at * fps >= half === !!part) for (const f of fingers) {
@@ -31,6 +36,7 @@ const try_ = (rate, taught) => {
   return { good: good / all, wrong: wrong / all, late: med(late) };
 };
 for (const [rate, a, b] of RATES) {
+  if (process.env.VER) { console.log(rate, JSON.stringify([try_(rate, true), try_(rate, false)])); continue; }
   const x = try_(rate, true), y = try_(rate, false), say = q => `${Math.round(q.good * 100)}%, ${Math.round(q.wrong * 100)}% de falsos`;
   told.push(`${rate}/s: ${say(x)} com a aula; ${say(y)} sem ela`);
   assert(x.good >= a && y.good >= b && x.wrong <= 0.15 && y.wrong <= 0.15 && Math.abs(x.late) < 40 && Math.abs(y.late) < 40, `toque a ${rate} leituras por segundo: ${JSON.stringify([x, y])}`);
@@ -48,6 +54,8 @@ const hand = (up, { dx = 0, dy = 0, turn = 0, flip = false } = {}) => BASE.map((
   x = BASE[0][0] + (a * c - b * s) / wide + dx + noise(); y = BASE[0][1] + a * s + b * c + dy + noise();
   return [flip ? 1 - x : x, y];
 });
+/** Um jeito pousado que não é o da pessoa: as pontas noutro lugar. */
+const crooked = pose => pose.map((q, i) => (TIP.includes(i) ? [q[0] + 0.25, q[1] + 0.1] : q));
 /** A mão do braço que atravessa a tela: os dedos dela para a direita, e o antebraço, para a esquerda, por baixo das pontas da outra. */
 const across = flip => {
   const c = k => TIP.reduce((s, i) => s + BASE[i][k] / 4, 0), m = [5, 9, 13, 17].reduce((s, i) => [s[0] + BASE[i][0] / 4, s[1] + BASE[i][1] / 4], [0, 0]), x = (m[0] - BASE[0][0]) * wide, y = m[1] - BASE[0][1], n = Math.hypot(x, y);
@@ -64,7 +72,7 @@ for (const flip of [false, true]) for (const eye of [0, 1]) {
   assert(!lesson.known && lesson.weak === 3, `o dedo que não levantou: ${lesson.weak}`);
   for (; !lesson.known && t < 20000; t += 33) lesson.put(t, see(ALL), wide);
   const known = sane(JSON.parse(JSON.stringify(lesson.known)));
-  assert(known?.arm, 'a aula acaba, e o que se guarda volta igual');
+  assert(known?.off && known.pose.length === 21, 'a aula acaba, e o que se guarda volta igual');
   for (const lanes of [2, 3, 4, 5]) {
     const arm = new Arm(lanes), n = Math.min(4, lanes);
     arm.known = known;
@@ -107,18 +115,45 @@ for (const fps of [4, 6, 8, 10, 15, 30]) for (const flip of [false, true]) {
   const mine = arm.known;
   arm.reset(); go(ALL, 14 * fps);
   assert.strictEqual(arm.known, mine, 'o que já valeu um toque fica, mesmo num trecho longo sem notas');
-  arm.known = { ...mine, used: false }; arm.reset(); go(ALL, 14 * fps);
+  arm.reset(); go(ALL, 14 * fps);
   assert(arm.known, 'na introdução, sem tocar, o jeito pousado não se perde');
-  arm.known = { ...mine, used: false, on: mine.on.map(([a, b]) => [a + 1, b]) }; arm.reset();
+  arm.known = { ...mine, pose: crooked(mine.pose) }; arm.reset();
   for (let i = 0; i < 20 && arm.known; i++) go(i % 2 ? ALL : [], 1);
   assert(!arm.known, 'os dedos se mexem e nada vale: aprende de novo');
+}
+// 4. Como é no celular (#293): a mão do braço, fechada e de costas, não é vista, e a que toca aparece com a palma encurtada, o que fazia a leitura tremer o triplo
+const flat = (p, shake) => p.map(([x, y], i) => { const k = i && (i - 1) % 4 === 0 || !i ? 0.55 : 1, b = BASE[i < 5 ? 0 : ((i - 5) >> 2) * 4 + 5]; return [x + noise() * shake, (k < 1 ? y : p[i < 5 ? 0 : ((i - 5) >> 2) * 4 + 5][1] + y - p[i < 5 ? 0 : ((i - 5) >> 2) * 4 + 5][1]) + (i < 5 ? 0 : (BASE[0][1] - b[1]) * 0.45) + noise() * shake]; });
+for (const fps of [6, 10, 15]) for (const shake of [0, 2]) for (const lanes of [2, 4, 5]) {
+  const arm = new Arm(lanes), step = 1000 / fps;
+  let t = 0, held = 0;
+  const go = (up, n = 4, o) => { for (let i = 0; i < n; i++, t += step) for (const e of arm.see(t, [flat(hand(up, o), shake), null], wide).events) held = e.held; return held; };
+  go([], 1); assert(arm.bands(wide).spots.length === Math.min(4, lanes), 'as cores já aparecem embaixo dos dedos');
+  go([], 2 * fps); assert(arm.rested, `só com a mão que toca, aprende a ${fps}/s`);
+  go(ALL);
+  for (const o of [{}, { dx: 0.06, dy: 0.04 }]) for (const f of arm.order) { assert.strictEqual(go(ALL.filter(x => x !== f), 4, o), 1 << arm.order.indexOf(f), `dedo ${f} a ${fps}/s, tremor ${shake}`); assert.strictEqual(go(ALL, 4, o), 0, 'levantou, soltou'); }
+  const b = arm.bands(wide), p = flat(hand([], { dx: 0.06, dy: 0.04 }), 0);
+  arm.order.forEach((f, l) => assert(Math.hypot((b.spots[l][0] - p[TIP[f]][0]) * wide, b.spots[l][1] - p[TIP[f]][1]) < sizeOf(p, wide) * 0.25, `a cor ${l} anda com a mão`));
+}
+{ // a mão aberta do braço aparece primeiro, e é ela que se aprende; quando a que toca chega, troca
+  const arm = new Arm(4);
+  let t = 0, held = 0;
+  const go = (two, n) => { for (let i = 0; i < n; i++, t += 100) for (const e of arm.see(t, two(), wide).events) held = e.held; };
+  go(() => [null, across(false)], 20); assert(arm.known, 'mão aberta e parada');
+  go(() => [hand([]), across(false)], 20); assert(arm.known && arm.side[0].plays, 'passa a valer a que tem os dedos no braço');
+  go(() => [hand(ALL), across(false)], 4); go(() => [hand([1, 2, 3]), across(false)], 4);
+  assert.strictEqual(held, 1 << arm.order.indexOf(0), 'e os toques são dela');
+}
+{ // o desenho: faixa nenhuma sai ao contrário, com o braço em pé, virado ou com um dedo fora da ordem
+  const wide = [], pen = new Proxy({}, { get: (o, k) => (k === 'arc' ? (x, y, r) => wide.push(r) : o[k] ?? (() => {})), set: (o, k, v) => { if (k === 'lineWidth') wide.push(v); o[k] = v; return true; } });
+  for (const s of [[[0, 0], [10, 5], [20, 9], [30, 14]], [[10, 90], [11, 60], [12, 30], [13, 0]], [[30, 0], [20, 1], [10, 2], [0, 3]], [[0, 0], [20, 30], [18, -20], [40, 5]], [[5, 5], [5, 5]]]) drawBands(pen, s, 20, 1, () => '#fff');
+  assert(wide.length > 20 && wide.every(v => v > 0), 'larguras das faixas');
 }
 // O roteiro que Arm.java repete (ArmCheck): uma mão por notícia, como no leitor nativo, com e sem a aula
 if (process.argv[2]) {
   const cut = p => p && p.map(q => q.map(v => Math.round(v * 1e4) / 1e4)), all = [];
   let known = null;
   for (let n = 0; n < 24; n++) {
-    const flip = !!(n & 1), fps = [4, 8, 15, 30][n >> 1 & 3], arm = new Arm(2 + n % 4), steps = [], was = known && n % 3 === 1 ? structuredClone({ ...known, off: known.on.map(([a, b]) => [a - 0.2, b + 0.02]) }) : n % 8 === 6 ? structuredClone({ ...known, used: false, on: known.on.map(([a, b]) => [a + 1, b]) }) : null;
+    const flip = !!(n & 1), fps = [4, 8, 15, 30][n >> 1 & 3], arm = new Arm(2 + n % 4), steps = [], was = known && n % 3 === 1 ? { pose: known.pose, off: reach(known.pose, known.pose, wide).map(([a, b]) => [a * 0.8, b * 0.8]) } : n % 8 === 6 ? { pose: crooked(known.pose), off: null } : null;
     arm.known = structuredClone(was);
     let up = [];
     for (let i = 0; i < 40 + fps * 5; i++) {
@@ -144,7 +179,7 @@ if (process.argv[2]) {
     assert(l.known, `aula ${n} do roteiro`);
     lessons.push([steps, l.known]);
   }
-  assert(lessons.some(l => l[0].some(s => s[5] >= 0)) && lessons.some(l => !l[1].arm), 'aula com dedo esquecido e com uma mão só');
+  assert(lessons.some(l => l[0].some(s => s[5] >= 0)) && lessons.length === 12, 'aula com dedo esquecido');
   fs.writeFileSync(process.argv[2], JSON.stringify({ wide, all, lessons }));
 }
 assert(![null, {}, { on: 1 }, { on: [[0, 0]], off: [], tips: [] }].some(sane), 'guardado estragado não vale');

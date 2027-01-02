@@ -5,6 +5,7 @@ const PALM = 0.35, NEW = 0.3, SURE = 0.5;                    // confiança para 
 const REACH = 2.6, RISE = -0.5, GRIP = 2, LIFT = -0.1;      // o quadrado da mão a partir da palma e, depois, dos próprios pontos: tamanho e quanto sobe
 const BASE = [0, 1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18];     // pontos que não balançam com os dedos
 
+const LOOK = [null, [0, 1], [0, 0.8], [-1, 1], [1, 1]];       // no braço, a mão pode estar em qualquer lugar, e menor: cada busca olha um recorte, de onde a onde na imagem e de que tamanho (#293)
 const CALM = 1000, OFTEN = 250, LONG = 4000, SELDOM = 700;   // ms sem mão até a busca, que é cara, ficar mais espaçada, e de quanto em quanto; depois de mais tempo, mais ainda
 /** Vale procurar a mão nesta imagem, de t? seen: a última vez que se viu a mão; tried: a última busca. */
 export const search = (t, seen, tried) => t - seen <= CALM || t - tried >= (t - seen > LONG ? SELDOM : OFTEN);
@@ -52,7 +53,7 @@ export class Olho {
   constructor(module, file) {
     this.x = new WebAssembly.Instance(module, {}).exports;
     this.palm = new Net(this.x, file, 'palma'); this.hand = new Net(this.x, file, 'pontos');
-    this.box = null; this.room = 0;
+    this.box = null; this.room = this.looks = 0;
   }
   /** Troca a rede dos pontos por outra, mais fina ou mais leve, já aberta uma vez ou não. */
   use(name, file) { this.hand = (this.hands ??= { leve: this.hand })[name] ??= new Net(this.x, file, 'pontos'); }
@@ -76,9 +77,9 @@ export class Olho {
     for (let i = 0; i < 2; i++) this.x.soft?.(net.input, n);   // com uma passada só, no escuro a mão ainda some (#266); o motor guardado no navegador pode ser o de antes, sem isto
   }
   /** Procura uma palma na faixa de from a to da largura (0 a 1), fora da outra mão (other, os pontos dela); devolve o quadrado da mão, ou null. */
-  find(from = 0, to = 1, other = null) {
+  find(from = 0, to = 1, other = null, look = null) {
     const spot = i => [other[i][0] * this.w, other[i][1] * this.h], far = other && Math.hypot(spot(0)[0] - spot(9)[0], spot(0)[1] - spot(9)[1]) * 0.7, busy = other && [0, 1].map(k => (spot(0)[k] + spot(5)[k] + spot(17)[k]) / 3);
-    const w = (to - from) * this.w, size = Math.max(w, this.h), x0 = (from + to) / 2 * this.w - size / 2, y0 = this.h / 2 - size / 2;
+    const w = (to - from) * this.w, short = Math.min(this.w, this.h), size = look ? short * look[1] : Math.max(w, this.h), x0 = (from + to) / 2 * this.w - size / 2 + (look ? look[0] * (this.w - short) / 2 : 0), y0 = this.h / 2 - size / 2 + (look ? look[0] * (this.h - short) / 2 : 0);
     this.#cut(this.palm, { x: x0 + size / 2, y: y0 + size / 2, size, angle: 0 }, false);
     this.palm.run();
     let best = -Math.log(1 / PALM - 1), at = null;
@@ -115,7 +116,7 @@ export class Olho {
   /** A mão desta faixa: 21 pontos de 0 a 1, ou null. go: pode procurá-la, se não está onde estava. */
   see(from, to, other, go = true) {
     let p = this.box && this.points(this.box), box = null;
-    if (!p && go && (box = this.find(from, to, other))) p = this.points(box, NEW);
+    if (!p && go && (box = this.find(from, to, other, from === 0 && to === 1 ? LOOK[this.looks++ % LOOK.length] : null))) p = this.points(box, NEW);
     this.box = p ? this.#around(p) : null;
     return p && p.map(([x, y]) => [x / this.w, y / this.h]);
   }

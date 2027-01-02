@@ -13,7 +13,7 @@ final class HandScreen implements Eyes.Ear {
     private static final String[] INTRO = {
         "Encoste o polegar num dedo: cada dedo toca uma cor. Deixe o aparelho parado e vire as palmas para a câmera.",
         "Cada cor é uma letra do alfabeto manual de Libras. Aprenda cada uma na frente da câmera; as que você souber entram na música, uma de cada vez.",
-        "Em teste. Atravesse o antebraço na frente da câmera: as cores aparecem nele. Pouse os quatro dedos da outra mão e segure um instante. Daí em diante, encostou, toca; levantou, solta.",
+        "Em teste. Atravesse o antebraço na frente da câmera, pouse nele os quatro dedos da outra mão e segure um instante: as cores ficam onde eles estão. Daí em diante, encostou, toca; levantou, solta.",
     };
     private static final int BEAT = 600, BEATS = 12, SKIP = 3, LEAD = 500, RATE = 22050;      // acertar o tempo: as primeiras batidas são só para pegar o passo
     private static final int CAL = 0xffffe9c0, NIGHT = 0xff1a1420, DARK = 0xff2a1510, SKIN = 0xffc98d62;
@@ -241,7 +241,7 @@ final class HandScreen implements Eyes.Ear {
         if (fresh) return note;
         if (did == (1 << lanes) - 1) return "Tudo pronto: todos os dedos valeram.";
         if (n > 0 && e.timed() && e.camera < 20) return "A câmera está lenta. Mais luz no ambiente ajuda.";
-        if (way == 2) return e.arm() != null && e.arm().known != null ? "Encoste um dedo de cada vez no braço." : new String[] {"Mostre o antebraço, com a mão aberta.", "Agora pouse os quatro dedos da outra mão em cima das cores.", "Pouse os quatro dedos nas cores e segure um instante."}[n];
+        if (way == 2) return e.arm() != null && e.arm().known != null ? "Encoste um dedo de cada vez no braço." : new String[] {"Atravesse o antebraço na frente da câmera.", "Agora pouse nele os quatro dedos da outra mão e segure um instante.", "Pouse os quatro dedos no braço e segure um instante."}[n];
         return n == 2 ? "Encoste o polegar em cada dedo, um de cada vez." : n == 1 ? "Mostre também a outra mão." : "Mostre as duas mãos para a câmera.";
     }
 

@@ -194,7 +194,7 @@ export class Maos {
     this.set(this.asked = lanes);
     [...this.tabs.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === this.mode));
     this.intro.textContent = this.signs ? 'Cada cor é uma letra do alfabeto manual de Libras. Aprenda cada uma na frente da câmera; as que você souber entram na música, uma de cada vez.'
-      : this.arm ? 'Em teste. Atravesse o antebraço na frente da câmera: as cores aparecem nele. Pouse os quatro dedos da outra mão e segure um instante. Daí em diante, encostou, toca; levantou, solta.'
+      : this.arm ? 'Em teste. Atravesse o antebraço na frente da câmera, pouse nele os quatro dedos da outra mão e segure um instante: as cores ficam onde eles estão. Daí em diante, encostou, toca; levantou, solta.'
       : 'Encoste o polegar num dedo: cada dedo toca uma cor. Deixe o aparelho parado e vire as palmas para a câmera.';
     this.did = 0;                                           // os dedos que já valeram desde que a tela abriu
     const arm = this.arm, boxes = (arm ? ['No seu braço'] : ['Mão esquerda', 'Mão direita']).map(name => { const d = el('div'); d.append(el('small', name)); return d; });
@@ -355,7 +355,7 @@ export class Maos {
     this.did |= this.hands.held;
     if (!this.beats) {
       const slow = n && cam.ages.length > 40 && cam.fps < 20, all = this.did === (1 << this.lanes) - 1;
-      this.say.textContent = this.note?.[0] > now ? this.note[1] : all ? 'Tudo pronto: todos os dedos valeram.' : slow ? 'A câmera está lenta. Mais luz no ambiente ajuda.' : this.arm ? this.hands.known ? 'Encoste um dedo de cada vez no braço.' : ['Mostre o antebraço, com a mão aberta.', 'Agora pouse os quatro dedos da outra mão em cima das cores.', 'Pouse os quatro dedos nas cores e segure um instante.'][n] : n === 2 ? 'Encoste o polegar em cada dedo, um de cada vez.' : n ? 'Mostre também a outra mão.' : 'Mostre as duas mãos para a câmera.';
+      this.say.textContent = this.note?.[0] > now ? this.note[1] : all ? 'Tudo pronto: todos os dedos valeram.' : slow ? 'A câmera está lenta. Mais luz no ambiente ajuda.' : this.arm ? this.hands.known ? 'Encoste um dedo de cada vez no braço.' : ['Atravesse o antebraço na frente da câmera.', 'Agora pouse nele os quatro dedos da outra mão e segure um instante.', 'Pouse os quatro dedos no braço e segure um instante.'][n] : n === 2 ? 'Encoste o polegar em cada dedo, um de cada vez.' : n ? 'Mostre também a outra mão.' : 'Mostre as duas mãos para a câmera.';
     }
     return !!this.beats?.some(b => now >= b && now < b + 120);
   }

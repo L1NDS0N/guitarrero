@@ -141,13 +141,15 @@ final class Olho {
     }
     private static final int[][] GRID = {{0, 24, 2}, {1, 12, 6}};
     /** Procura uma palma na faixa de from a to da largura (0 a 1), fora da outra mão (other, os pontos dela); devolve o quadrado da mão, ou null. */
-    private Box find(double from, double to, double[][] other) throws JSONException {
+    private static final double[][] LOOK = {null, {0, 1}, {0, 0.8}, {-1, 1}, {1, 1}};      // no braço, cada busca olha um recorte, de onde a onde na imagem e de que tamanho (#293)
+    private int looks;
+    private Box find(double from, double to, double[][] other, double[] look) throws JSONException {
         double far = 0, bx = 0, by = 0;
         if (other != null) {
             far = Math.hypot((other[0][0] - other[9][0]) * w, (other[0][1] - other[9][1]) * h) * 0.7;
             bx = (other[0][0] + other[5][0] + other[17][0]) * w / 3; by = (other[0][1] + other[5][1] + other[17][1]) * h / 3;
         }
-        double wide = (to - from) * w, size = Math.max(wide, h), x0 = (from + to) / 2 * w - size / 2, y0 = h / 2 - size / 2, best = -Math.log(1 / PALM - 1);
+        double wide = (to - from) * w, least = Math.min(w, h), size = look != null ? least * look[1] : Math.max(wide, h), x0 = (from + to) / 2 * w - size / 2 + (look != null ? look[0] * (w - least) / 2 : 0), y0 = h / 2 - size / 2 + (look != null ? look[0] * (h - least) / 2 : 0), best = -Math.log(1 / PALM - 1);
         timed(palm, new Box(x0 + size / 2, y0 + size / 2, size, 0), false);
         int[] at = null;
         for (int[] g : GRID) {
@@ -191,7 +193,7 @@ final class Olho {
     double[][] see(double from, double to, double[][] other, boolean search) throws JSONException {
         cutMs = netMs = sure = 0;
         double[][] p = box == null ? null : points(box, SURE);
-        Box b = p == null && search ? find(from, to, other) : null;
+        Box b = p == null && search ? find(from, to, other, from == 0 && to == 1 ? LOOK[looks++ % LOOK.length] : null) : null;
         if (b != null) p = points(b, NEW);
         box = p == null ? null : around(p);
         if (p != null) for (double[] q : p) { q[0] /= w; q[1] /= h; }

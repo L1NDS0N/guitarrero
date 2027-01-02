@@ -173,7 +173,7 @@ final class RecordsScreen {
         Thread t = new Thread(() -> {                       // ler o arquivo de notas pode demorar mais que um quadro
             Look l = null;
             try { Rules.Note[] all = notes(g.lib.chart(s), d, n); l = new Look(); l.id = Scores.print(all, d, n); l.most = Scores.cap(all); }
-            catch (IOException | JSONException e) { g.host.log("ERRO marcas " + e); }
+            catch (Exception e) { g.host.log("ERRO marcas " + e); }        // também o que ninguém previu: a linha é só dela, e o erro fecharia o jogo
             done = new Object[] {at, l};
         }, "marcas");
         t.setDaemon(true);

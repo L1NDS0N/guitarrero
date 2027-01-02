@@ -39,7 +39,7 @@ final class Board {
     Duo duo;                                                // os dois músicos da sala de duas pessoas; null fora dela
     volatile java.util.List<Lyrics.Line> lyrics = java.util.Collections.emptyList();
     String[] letters;                                       // em Libras, a letra de cada pista
-    float[][] pads = {};                                    // x, y, raio, um por pista
+    volatile float[][] pads = {};                           // x, y, raio, um por pista. O toque lê de outra linha: só se troca por uma lista pronta
     int kind;                                               // arranjo dos botões (Arrange), e onde a pessoa os pôs
     String spots = "";
 
@@ -70,18 +70,25 @@ final class Board {
         boolean tall = vh > vw;
         wide = hud.wide = pins && !tall;
         HY = tall ? TALL_HY : 85; SY = tall ? vh - LOW : 300; FAR = SY - HY;
-        pads = new float[lanes][];
-        if (pins) { for (int l = 0; l < lanes; l++) pads[l] = new float[] {laneX(l, lanes), SY, Math.min(BIG, lane(lanes)) / 2}; return; }
+        if (pins) {
+            float[][] on = new float[lanes][];
+            for (int l = 0; l < lanes; l++) on[l] = new float[] {laneX(l, lanes), SY, Math.min(BIG, lane(lanes)) / 2};
+            pads = on;
+            return;
+        }
         pads = Arrange.pads(kind, spots, lanes, vw, vh, lane(lanes) * lanes / 2 + RAIL_W);
         round = new double[lanes][];
         for (int l = 0; l < lanes; l++) round[l] = new double[] {pads[l][0], pads[l][1], pads[l][2] * 1.12};
     }
     /** Os botões da esteira de bateria, no lugar dos de size. */
     void drums() {
-        pads = KitView.pads(vw); drums = true; wide = hud.wide = false;      // de cada lado da esteira sobra o bumbo, para qualquer polegar
-        if (!pins) return;                                  // nos próprios alvos; o bumbo é tudo o que fica embaixo deles e dos lados
-        for (int l = 1; l <= KitView.COLS; l++) pads[l] = new float[] {laneX(l - 1, KitView.COLS), SY, lane(KitView.COLS) / 2f};
-        if (tall()) for (int s = 0; s < 2; s++) pads[s * 5] = new float[] {s == 0 ? 92 : vw - 92, H - 62, 50};
+        float[][] on = KitView.pads(vw);
+        drums = true; wide = hud.wide = false;              // antes das contas: a largura das pistas depende deles. De cada lado da esteira sobra o bumbo, para qualquer polegar
+        if (pins) {                                         // nos próprios alvos; o bumbo é tudo o que fica embaixo deles e dos lados
+            for (int l = 1; l <= KitView.COLS; l++) on[l] = new float[] {laneX(l - 1, KitView.COLS), SY, lane(KitView.COLS) / 2f};
+            if (tall()) for (int s = 0; s < 2; s++) on[s * 5] = new float[] {s == 0 ? 92 : vw - 92, H - 62, 50};
+        }
+        pads = on;
     }
     private boolean drums;
     private double[][] round = {};                          // os botões, com a corda em volta
@@ -92,6 +99,7 @@ final class Board {
 
     /** Pistas sob o dedo: a mais perto, ou duas quando ele cai bem no meio delas. */
     int touch(float x, float y) {
+        final float[][] pads = this.pads;                   // o desenho pode trocar a lista no meio desta conta
         if (pins && drums) { float z = z(y); int l = lane(x, z, KitView.COLS); return z > NEAR ? 0 : y > SY + (tall() ? 44 : 22) || l < 0 || l >= KitView.COLS ? 1 : 2 << l; }
         if (pins) { int l = laneAt(x, y, pads.length); return l < 0 ? 0 : 1 << l; }
         int near = -1, both = 0;

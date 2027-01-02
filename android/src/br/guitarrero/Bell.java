@@ -20,6 +20,7 @@ public final class Bell extends BroadcastReceiver {
         if (at == 0) m.cancel(p); else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);       // sem hora exata: não pede licença
     }
     @Override public void onReceive(Context c, Intent i) {
+        DeviceFalls.of(c);                                  // com o jogo fechado também se anota
         SharedPreferences s = prefs(c);
         List<Notice.Ring> l = Notice.read(s.getString(Notice.PLAN, ""));
         long now = System.currentTimeMillis();

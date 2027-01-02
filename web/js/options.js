@@ -28,7 +28,7 @@ export const OTHERS = [                                     // chave, nome, lege
   ['cloud', 'Guardar meu progresso', 'Recordes, conquistas e ajustes na internet, para continuar em outro aparelho. Sem senha.'],
   ['bells', 'Avisos', 'O que o jogo avisa com ele fechado, e a que horas. No máximo um por dia.'],
   ['rom', 'Baixar para PS1 e Android', 'O jogo para o seu celular, e o disco para o PlayStation 1 ou o emulador.'],
-  ['about', 'Sobre e atualização', 'A versão que você tem, se há uma nova, e de quem é o jogo.'],
+  ['about', 'Sobre e atualização', 'A versão que você tem, se há uma nova, e os registros de erro, para copiar.'],
   ['space', 'Espaço e limpeza', 'Quanto cada coisa ocupa neste aparelho, e como apagar o que você não quer mais.'],
 ];
 export const NOW = 'Vale na hora, até no meio da música, pela pausa.', LATER = 'Vale a partir da próxima partida.';

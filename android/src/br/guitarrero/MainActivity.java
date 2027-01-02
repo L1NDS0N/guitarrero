@@ -45,6 +45,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        falls = DeviceFalls.of(this);             // antes de tudo: o que cair daqui em diante fica anotado
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs = getPreferences(MODE_PRIVATE);
@@ -249,6 +250,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** Mede de novo e recomeça o desenho. */
     private void again() { runOnUiThread(this::layout); }
 
+    // Pelo SurfaceHolder, e não pela Surface: ele tem a tranca que faz o Android esperar o quadro antes de trocar ou soltar a Surface. Sem ela, mudar de aplicativo no meio de um quadro
+    // fechava o jogo (#283). É do Android 8, e aqui se compila com a API 23
+    private static java.lang.reflect.Method hard;
+    private static Canvas hard(SurfaceHolder h) {
+        try {
+            if (hard == null) hard = SurfaceHolder.class.getMethod("lockHardwareCanvas");
+            return (Canvas) hard.invoke(h);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
     private void draw(boolean gpu, float s, float us, float ox, float oy, float vw, float vh) {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);     // o quadro passa na frente de uma conversão
         SurfaceHolder h = view.getHolder();
@@ -264,23 +274,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         while (running) {
             long t = SystemClock.elapsedRealtime(), n0 = System.nanoTime();
             Canvas c;
-            try { c = gpu ? h.getSurface().lockHardwareCanvas() : h.lockCanvas(); }
-            catch (IllegalStateException e) { c = null; }       // a Surface está sendo trocada
+            try { c = gpu ? hard(h) : h.lockCanvas(); }
+            catch (RuntimeException e) { c = null; }        // a Surface está sendo trocada
             if (c == null) { SystemClock.sleep(8); continue; }
             final long drawn = System.nanoTime();           // sem a espera pela tela
             try {
                 if (gl != null) gl.begin(Math.round(ox * us), Math.round(oy * us), Math.round(vw * us), Math.round(vh * us), vw, vh);
                 c.drawColor(gl != null ? 0 : 0xff0b0a18, android.graphics.PorterDuff.Mode.SRC);
-                c.save();
+                final int saved = c.save();
                 c.scale(s, s);
                 c.translate(ox, oy);
                 c.clipRect(0, 0, vw, vh);
-                game.frame(c, t);
+                DeviceFalls.at(this, game.screen.name());
+                try { game.frame(c, t); falls.fine(); }
+                catch (RuntimeException e) { slipped(e); }  // um erro solto custa um quadro, e não o jogo
                 hold(game.hold());
-                c.restore();
+                c.restoreToCount(saved);
                 busy += System.nanoTime() - n0;
                 hint.frame(System.nanoTime() - drawn);
-            } finally { if (gpu) h.getSurface().unlockCanvasAndPost(c); else h.unlockCanvasAndPost(c); }
+            } finally {
+                try { h.unlockCanvasAndPost(c); } catch (RuntimeException e) { Log.w(TAG, "quadro perdido: " + e); }      // a tela acabou com ele pronto
+            }
             if (gl != null && !gl.end()) {                  // a placa caiu (o aparelho trocou de aplicativo): refaz
                 Log.w(TAG, "placa de vídeo perdida");
                 break;
@@ -295,7 +309,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             if (!hidden) last = t;
             long spare = (hidden ? 150 : 15) - (SystemClock.elapsedRealtime() - t);      // telas de 90 e 120 Hz: fica em 60
-            if (spare > 0) SystemClock.sleep(spare);
+            SystemClock.sleep(Math.max(1, spare));          // 1 mesmo atrasado: é a vez de quem espera a tranca da Surface
             n++;
             if (t - mark >= 5000) {
                 Log.i(TAG, "FPS " + n * 1000 / (t - mark) + " cpu " + busy / n / 1000 + " us cena " + (int) (game.yardCost() * 1000) + " us drift " + (int) sound.clock.worst + " ms fora " + sound.clock.longest + " ms" + (sound.clock.longest > 200 ? " (" + sound.clock.trace.trim() + ")" : "") + " leve " + (gl == null ? "sem placa" : level) + " " + game.screen + game.hand.pace());
@@ -321,7 +335,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     private void finger(MotionEvent e, int i, int kind) {
         padId = -1;
-        game.touch(e.getPointerId(i), (e.getX(i) - padX) / touchScale, (e.getY(i) - padY) / touchScale, kind);
+        try { game.touch(e.getPointerId(i), (e.getX(i) - padX) / touchScale, (e.getY(i) - padY) / touchScale, kind); }
+        catch (RuntimeException x) { slipped(x); }
+    }
+    private Falls falls;
+    @Override public Falls falls() { return falls; }
+    /** Anota o erro e segue; se não para de acontecer, fecha como sempre, que é melhor do que uma tela parada. */
+    private void slipped(RuntimeException e) {
+        Log.e(TAG, "ERRO contornado", e);
+        if (!falls.slip(Thread.currentThread().getName(), e, System.currentTimeMillis())) throw e;
     }
 
     /** Teclado no editor de notas: o que a tecla escreve, e as que não escrevem. */
@@ -766,7 +788,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             asking = true;
             game.clicks.say("abre");
             boolean up = view.getHeight() > view.getWidth();
-            DeviceSlip d = new DeviceSlip(this, paper, touchScale, view.getWidth() / touchScale, up, title, now, max, to);
+            DeviceSlip d = new DeviceSlip(this, paper, touchScale, view.getWidth() / touchScale, up, title, now, max, s -> game.soon(() -> to.got(s)));       // a resposta mexe nas listas que o desenho lê
             d.setOnDismissListener(x -> { asking = false; game.clicks.say("fecha"); });
             d.show();
         });

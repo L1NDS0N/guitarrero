@@ -59,6 +59,12 @@ final class Blend {
 
     Blend(Tape mix, Tape stem, Lift l) { this.mix = mix; this.stem = stem; lag = l.lag; room = l.room; choir = l.sung ? new Coro.Choir[1] : null; }
 
+    /** O mesmo instrumento com os arquivos abertos de novo (recomeço): leva os pedais, o amplificador e o que estava ligado. */
+    Blend(Tape mix, Tape stem, Lift l, Blend was) {
+        this(mix, stem, l);
+        if (was != null) { pedals(was.chains, was.amp, was.live); blue = was.blue; missed = was.missed; semi = was.semi; }
+    }
+
     /** O fogo azul acendeu ou apagou. */
     void blue(boolean on) { blue = on; }
     /** No erro o instrumento some; no próximo acerto, volta ao volume que tinha. */

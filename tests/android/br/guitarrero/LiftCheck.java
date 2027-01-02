@@ -120,6 +120,16 @@ final class LiftCheck {
         e = worst(b, at, 0.5, Lift.PLAY, 18, 0.95f); must(e > 0.02, "o amplificador não entrou: " + e);
         b.missed(true); worst(b, at, 0.2, -1, 18, 0.95f);
         e = worst(b, at, 0.5, -2, 18, 0.95f); must(e < 0.0015, "no erro, o amplificador ficou: " + e);
+        // Recomeçar depois de 5 s abre os arquivos de novo: pedais e amplificador continuam ligados
+        b.missed(false);
+        for (boolean box : new boolean[] {true, false}) {
+            b.pedals(box ? java.util.Collections.<org.json.JSONArray>emptyList() : java.util.Collections.singletonList(new org.json.JSONArray("[{\"op\":\"ring\",\"hz\":300}]")), box ? new org.json.JSONObject("{\"vol\":0,\"chain\":[{\"op\":\"filter\",\"hz\":300}]}") : null, false);
+            Blend two = new Blend(tape(20, 44100, 2, 0, 1, left), tape(18, 48000, 1, LAG, 2, left), own, b);
+            must(two.mix.await(0.3, 4000) && two.stem.await(0.3, 4000) && two.seek(0), "abrir no recomeço");
+            at[0] = 0; two.sway(!box, 0.5); worst(two, at, 0.1, -1, 18, 0.95f);
+            e = worst(two, at, 0.5, Lift.PLAY, 18, 0.95f); must(e > 0.02, (box ? "o amplificador" : "o pedal") + " sumiu no recomeço: " + e);
+            b.mix.close(); b.stem.close(); b = two;
+        }
         b.missed(false); b.pedals(java.util.Collections.<org.json.JSONArray>emptyList(), null, false);
         // Fechar no meio solta quem está escrevendo; gravação no teto não estoura
         b = new Blend(tape(60, 44100, 2, 0, 0, left), tape(60, 48000, 1, LAG, 0, left), own);

@@ -654,6 +654,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private volatile WebHand page;
     @Override public Hand.Wire hand(Hand h) { return page = new WebHand(this, both, h); }
     boolean up() { return seenH > seenW; }
+    @Override public int heat() {                           // do Android 10 em diante
+        if (Build.VERSION.SDK_INT < 29) return -1;
+        try { return (Integer) android.os.PowerManager.class.getMethod("getCurrentThermalStatus").invoke(getSystemService(POWER_SERVICE)); } catch (ReflectiveOperationException | RuntimeException e) { return -1; }
+    }
     @Override public Eyes.Lens lens() { return camera() ? new DeviceEye(this) : null; }
     @Override public void ease() { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); }       // logo abaixo do desenho: quem espera a mão é a música
     /** Quantos quartos de volta a tela está girada. */

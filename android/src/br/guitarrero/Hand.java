@@ -59,6 +59,8 @@ final class Hand {
         synchronized (notes) { for (String s : notes) o.append("\n").append(s); }
         return o.toString();
     }
+    /** O começo do registro de uma partida (Diary), e como a câmera estava. */
+    synchronized String[] about(String mode) { return new String[] {"jeito " + mode + "; leitor " + (broken ? "da página, porque " + sick : "nativo") + "; câmera pedida " + (Eye.FPS[eye[0]] == 0 ? "auto" : "" + Eye.FPS[eye[0]]) + "/s " + Eye.SIZES[eye[1]][0] + "x" + Eye.SIZES[eye[1]][1], eyes == null ? "" : eyes.about()}; }
     private void keep(String how) { if (eyes != null && air != null) last = how + ", " + eyes.report(); }
     private static final String FELL = "olho-quedas", ARM = "braco";
     /** Quem lê é o leitor nativo, e não a página. */

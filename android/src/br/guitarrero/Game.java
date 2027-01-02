@@ -35,6 +35,7 @@ final class Game implements Rules.Events {
         String version();
         default Falls falls() { return NO_FALLS; }         // as vezes em que o jogo fechou sozinho
         Falls NO_FALLS = new Falls(null, "");
+        default int heat() { return -1; }                  // o aquecimento do aparelho, de 0 a 6; -1: não se sabe
         default String device() { return ""; }              // modelo, versão do Android e núcleos, para os registros
         default int detail() { return 0; }                          // o perfil gráfico de agora: 0 Alto, 1 Médio, 2 Leve, 3 Mínimo
         default void detail(int want) { }                           // o que a pessoa escolheu; -1: Automático
@@ -1177,8 +1178,33 @@ final class Game implements Rules.Events {
     private static final java.util.Set<Screen> AIM = java.util.EnumSet.of(Screen.LOADING, Screen.PLAY, Screen.PAUSE, Screen.END, Screen.SONGS, Screen.CAMPAIGN, Screen.OPTIONS, Screen.EYE, Screen.HANDS, Screen.PADS);
     private boolean resumed;                                // a fila que o jogo deixou no meio já voltou a andar
     void frame(Canvas c, long t) { synchronized (desk) { paint(c, t); } }
+    /** O registro da partida com gestos (#291): nasce com ela e se guarda quando ela acaba ou recomeça. */
+    private Diary diary;
+    private double diaryAt, heatAt;
+    private static final java.util.Set<Screen> ON = java.util.EnumSet.of(Screen.PLAY, Screen.PAUSE, Screen.LOADING, Screen.OPTIONS, Screen.EYE, Screen.HANDS, Screen.PADS);
+    private void note(Air air, double now) {
+        double clock = System.nanoTime() / 1e6;
+        noted();                                            // recomeçou neste quadro: a hora da partida nova não entra na de antes
+        if (diary == null && air != null) { diary = new Diary(rules, byWay(), air.fix); diaryAt = heatAt = 0; }
+        if (diary == null) return;
+        if (air != null) air.diary = diary;
+        diary.frame(clock, now, air == null ? 0 : air.lag, diaryAt == 0 ? 0 : clock - diaryAt, air != null);
+        diaryAt = clock;
+        if (clock - heatAt > 10000) { heatAt = clock; diary.heat(host.heat()); }
+    }
+    private void noted() {
+        final Diary d = diary;
+        if (d == null || d.rules == rules && endAt == 0 && ON.contains(screen)) return;
+        diary = null;
+        if (!d.worth()) return;
+        final String[] about = hand.about(d.mode);
+        final long when = System.currentTimeMillis();
+        about[0] += "; " + d.rules.lanes + " cores, " + new String[] {"Fácil", "Médio", "Difícil", "Expert"}[d.rules.diff];
+        new Thread(() -> { String s = d.text(about[0], about[1]); host.falls().play(s, when); host.log("GESTOS " + s.split("\n")[1]); }, "diario").start();       // são muitas contas para um quadro só
+    }
     private void paint(Canvas c, long t) {
         for (Runnable r; (r = soon.poll()) != null; ) r.run();
+        noted();
         if (screen != Screen.SONGS) steps.field(false);
         if (roda != null && screen != Screen.YARD) roda.field(false);
         hearing(t);
@@ -1253,6 +1279,7 @@ final class Game implements Rules.Events {
             double heard = now;                             // até onde as regras já ouviram: com a mão, um pouco atrás do som
             if (singing) { canto.step(now, rules, auto, false); snd.choir(canto.other(now)); }
             else if (byHand) {
+                note(air, now);
                 if (air != null) {
                     int[] got = Hand.read(air);
                     heard = now - air.lag;

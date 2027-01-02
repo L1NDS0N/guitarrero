@@ -2074,7 +2074,7 @@ public final class Check {
                 case "download": download(); update(); nets(); break;
                 case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
                 case "avisos": NoticeCheck.run(); break;
-                case "quedas": FallCheck.run(); break;
+                case "quedas": FallCheck.run(); DiaryCheck.run(); break;
                 case "macaco": MonkeyCheck.run(a.length > 4 ? Integer.parseInt(a[4]) : 30, a.length > 5 ? Long.parseLong(a[5]) : 1); break;
                 case "fila": QueueCheck.run(new File(a[3]).getParentFile()); break;
                 case "memes": MemesCheck.rules(new File(new File(a[3]).getParentFile(), "memes.json")); MemesCheck.screens(); break;

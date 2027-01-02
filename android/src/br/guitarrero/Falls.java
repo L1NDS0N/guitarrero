@@ -21,7 +21,8 @@ import org.json.JSONObject;
  */
 final class Falls {
     static final int KEEP = 12, LINES = 24, ROW = 30;       // quedas guardadas; linhas de cada uma; quadros seguidos com erro até desistir
-    static final String CRASH = "Erro no jogo", SLIP = "Erro contornado", NATIVE = "Erro no código nativo", MEMORY = "Faltou memória", STUCK = "Parou de responder", KILLED = "Fechado pelo Android";
+    static final String CRASH = "Erro no jogo", SLIP = "Erro contornado", NATIVE = "Erro no código nativo", MEMORY = "Faltou memória", STUCK = "Parou de responder", KILLED = "Fechado pelo Android", GESTURES = "Partida com gestos";
+    static final int PLAYS = 3;                             // partidas com gestos guardadas (Diary)
 
     static final class Fall {
         long at; String kind, version, screen, text; int times = 1; boolean told;
@@ -29,6 +30,7 @@ final class Falls {
     }
     private final File file;
     private final List<Fall> all = new ArrayList<>();       // a mais nova primeiro
+    private final List<Fall> plays = new ArrayList<>();     // as partidas com gestos, idem
     private volatile String screen = "";                    // onde o jogo está agora
     private final String version;
     private long read;                                      // até quando os motivos do sistema já foram lidos
@@ -40,20 +42,38 @@ final class Falls {
         try {
             JSONObject o = new JSONObject(Library.text(new FileInputStream(file)));
             read = o.optLong("read");
-            JSONArray l = o.getJSONArray("all");
-            for (int i = 0; i < l.length() && i < KEEP; i++) {
-                JSONObject x = l.getJSONObject(i);
-                Fall f = new Fall();
-                f.at = x.getLong("at"); f.kind = x.getString("kind"); f.version = x.optString("version"); f.screen = x.optString("screen"); f.text = x.optString("text"); f.times = x.optInt("times", 1); f.told = x.optBoolean("told");
-                all.add(f);
-            }
-        } catch (IOException | JSONException e) { all.clear(); }       // cortado no meio da escrita: começa de novo
+            load(o.getJSONArray("all"), all, KEEP);
+            if (o.has("plays")) load(o.getJSONArray("plays"), plays, PLAYS);
+        } catch (IOException | JSONException e) { all.clear(); plays.clear(); }       // cortado no meio da escrita: começa de novo
+    }
+    private static void load(JSONArray l, List<Fall> to, int most) throws JSONException {
+        for (int i = 0; i < l.length() && i < most; i++) {
+            JSONObject x = l.getJSONObject(i);
+            Fall f = new Fall();
+            f.at = x.getLong("at"); f.kind = x.getString("kind"); f.version = x.optString("version"); f.screen = x.optString("screen"); f.text = x.optString("text"); f.times = x.optInt("times", 1); f.told = x.optBoolean("told");
+            to.add(f);
+        }
+    }
+    private static JSONArray pack(List<Fall> l) throws JSONException {
+        JSONArray o = new JSONArray();
+        for (Fall f : l) o.put(new JSONObject().put("at", f.at).put("kind", f.kind).put("version", f.version).put("screen", f.screen).put("text", f.text).put("times", f.times).put("told", f.told));
+        return o;
     }
     void at(String screen) { this.screen = screen; }
     String at() { return screen; }
     synchronized long read() { return read; }
     synchronized List<Fall> list() { return new ArrayList<>(all); }
-    synchronized void clear() { all.clear(); save(); }
+    /** As quedas e, depois delas, as partidas com gestos: o que a tela mostra e o que se copia. */
+    synchronized List<Fall> pages() { List<Fall> l = list(); l.addAll(plays); return l; }
+    /** O registro de uma partida com gestos que acabou. */
+    synchronized void play(String text, long now) {
+        Fall f = new Fall();
+        f.at = now; f.kind = GESTURES; f.version = version; f.screen = "PLAY"; f.text = text;
+        plays.add(0, f);
+        while (plays.size() > PLAYS) plays.remove(plays.size() - 1);
+        save();
+    }
+    synchronized void clear() { all.clear(); plays.clear(); save(); }
 
     /** O jogo vai fechar por este erro. */
     synchronized void crash(String thread, Throwable e, long now) { add(make(CRASH, thread, e, now)); }
@@ -97,10 +117,8 @@ final class Falls {
     private void save() {
         if (file == null) return;
         try {
-            JSONArray l = new JSONArray();
-            for (Fall f : all) l.put(new JSONObject().put("at", f.at).put("kind", f.kind).put("version", f.version).put("screen", f.screen).put("text", f.text).put("times", f.times).put("told", f.told));
             File to = new File(file.getPath() + ".novo");
-            try (FileOutputStream o = new FileOutputStream(to)) { o.write(new JSONObject().put("read", read).put("all", l).toString().getBytes("UTF-8")); }
+            try (FileOutputStream o = new FileOutputStream(to)) { o.write(new JSONObject().put("read", read).put("all", pack(all)).put("plays", pack(plays)).toString().getBytes("UTF-8")); }
             if (!to.renameTo(file)) to.delete();
         } catch (IOException | JSONException e) { System.err.println("Guitarrero: registro de quedas: " + e); }
     }
@@ -134,7 +152,7 @@ final class Falls {
     /** O que vai para a área de transferência. */
     String copy(String device) {
         StringBuilder s = new StringBuilder("Guitarrêro, registros de erro\nVersão ").append(version).append("\n").append(device).append("\n");
-        for (Fall f : list()) s.append("\n").append(when(f.at)).append("  ").append(f.kind).append(f.times > 1 ? ", " + f.times + " vezes" : "").append("\nversão ").append(f.version).append(", tela ").append(f.screen.isEmpty() ? "?" : f.screen).append("\n").append(f.text).append("\n");
+        for (Fall f : pages()) s.append("\n").append(when(f.at)).append("  ").append(f.kind).append(f.times > 1 ? ", " + f.times + " vezes" : "").append("\nversão ").append(f.version).append(", tela ").append(f.screen.isEmpty() ? "?" : f.screen).append("\n").append(f.text).append("\n");
         return s.toString();
     }
 }

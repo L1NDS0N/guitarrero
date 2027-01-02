@@ -297,8 +297,18 @@ final class EyeCheck {
         cam.late = 0;
         must(p.logs.toString().contains("MAO nativa"), "registro: " + p.logs);
 
+        // Recomeçar guarda o registro da partida (#291), com o que o leitor mediu nela, e ele vai no Copiar tudo
+        final Rules old = p.g.rules;
+        until(p, () -> { p.g.rules.rock = 500; return old.misses > 2 && old.now > 7000; }, "as primeiras notas");
+        p.g.restart(); until(p, () -> p.g.rules != old && p.g.screen == Game.Screen.PLAY && !p.falls.pages().isEmpty(), "o registro da partida com gestos");
+        String diary = p.falls.copy("Aparelho");
+        for (String x : new String[] {Falls.GESTURES, "jeito pinca; leitor nativo", "rede da mão", "leituras/s das duas mãos", "perdidas, por pista", "luz da imagem"}) must(diary.contains(x), "falta " + x + " em:\n" + diary);
+        must(!diary.contains("Coco") && !diary.contains("?,") && !diary.contains("rede da mão ?") && !diary.contains("luz da imagem ?"), "registro da partida:\n" + diary);
+        System.out.println(diary.replaceAll("(?m)^", "       "));
+        p.g.rules.rock = 50;
+
         // A câmera cai no meio: pausa, e continuar abre outra
-        eyes.fail("ocupada"); live(p, 60);
+        h.eyes().fail("ocupada"); live(p, 60);
         must(p.g.screen == Game.Screen.PAUSE && p.g.headline.contains("câmera"), "câmera caída não pausou: " + p.g.screen);
         Check.on(p, "Continuar"); until(p, () -> p.g.screen == Game.Screen.PLAY && h.eyes() != eyes, "continuar abre a câmera de novo");
         must(cam.on == 1, "uma câmera só: " + cam.on);

@@ -8,5 +8,7 @@
 # Chamados pelo Android a partir do 8; com o android.jar antigo do Ubuntu, o R8 não os reconhece e os tiraria
 -keepclassmembers class * extends android.webkit.WebViewClient { public boolean onRenderProcessGone(...); }
 -keepattributes RuntimeVisibleAnnotations,SourceFile,LineNumberTable
+# Os nomes ficam (#283): o registro de erro que a pessoa copia tem de se ler como o código. Custam 12 KB
+-dontobfuscate
 -allowaccessmodification
 -repackageclasses

@@ -48,10 +48,21 @@ final class DeviceMix {
         t.setDaemon(true); t.start();
     }
 
-    synchronized void start(int ms) {
+    /** Falso: a saída não abriu (o aparelho só dá algumas de cada vez, e a caixa de som pode estar trocando). Quem chamou toca a gravação sozinha. */
+    synchronized boolean start(int ms) {
+        try { return begin(ms); }
+        catch (RuntimeException e) {
+            Log.w("Guitarrero", "misturador: a saída não abriu: " + e);
+            AudioTrack t = track;
+            track = null; over = true;
+            if (t != null) t.release();
+            return false;
+        }
+    }
+    private boolean begin(int ms) {
         stop();
         base = ms / 1000.0; speed = 1; over = false; written = heard = asked = 0;
-        if (!blend.seek(base)) try { open(base); } catch (IOException e) { Log.w("Guitarrero", "misturador: " + e); over = true; return; }
+        if (!blend.seek(base)) try { open(base); } catch (IOException e) { Log.w("Guitarrero", "misturador: " + e); over = true; return false; }
         final int rate = blend.mix.rate, out = AudioFormat.CHANNEL_OUT_STEREO, pcm = AudioFormat.ENCODING_PCM_16BIT, size = Math.max(AudioTrack.getMinBufferSize(rate, out, pcm) * 2, rate * AHEAD / 1000 * 4);
         final AudioTrack t = track = new AudioTrack(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
             new AudioFormat.Builder().setSampleRate(rate).setChannelMask(out).setEncoding(pcm).build(), size, AudioTrack.MODE_STREAM, android.media.AudioManager.AUDIO_SESSION_ID_GENERATE);
@@ -61,6 +72,7 @@ final class DeviceMix {
         final Blend b = blend;
         Thread w = new Thread(() -> write(t, b, near), "misturador");
         w.setDaemon(true); w.start();
+        return true;
     }
     // O instrumento some no erro e volta no acerto (#185): com muito som adiantado, isso chegaria tarde. Começa com pouco, e só cresce se a saída engasgar.
     // As duas chamadas são do Android 7, e aqui se compila com a API 23. Devolve quanto ficou; 0: o aparelho não deixa, e fica o tamanho todo
@@ -92,7 +104,8 @@ final class DeviceMix {
             }
             synchronized (this) { if (track == t) over = true; }
             while (track == t) Thread.sleep(50);
-        } catch (InterruptedException | IllegalStateException e) { Log.w("Guitarrero", "misturador: " + e); }
+        } catch (InterruptedException | RuntimeException e) { Log.w("Guitarrero", "misturador: " + e); }
+        synchronized (this) { if (track == t) { track = null; over = true; } }       // quem pergunta a posição não pode achar uma saída já solta
         t.release();
     }
     synchronized void stop() {

@@ -155,6 +155,8 @@ final class Talk {
     /** Tecla ou botão do controle. */
     synchronized void press(boolean down) { stuck = false; run("press", "on", down); }
 
+    /** A página caiu: o Android a fecha quando falta memória. A conversa acaba, e a partida segue pela sala. */
+    void fell() { if (wire != null) inbox.add("{\"t\":\"caiu\"}"); }
     /** Chamado pela página, em outra thread. */
     void said(String json) { if (wire != null && inbox.size() < 500) inbox.add(json); }
 
@@ -165,6 +167,7 @@ final class Talk {
             switch (m.getString("t")) {
                 case "pronto": synchronized (this) { ok = m.getBoolean("ok"); if (ok) { tune(); peer(); } } break;
                 case "send": net.send(m.getJSONObject("m")); break;
+                case "caiu": synchronized (this) { ok = on = hear = stuck = false; mode = "off"; how = trial = ""; meter = 0; text = "A voz parou: faltou memória no aparelho. A partida continua."; } break;
                 case "state": { long[] v = Sync.unpack(m.getString("s")); if (v != null) states.add(v); break; }
                 case "conf": mode = m.getString("mode"); if (mode.equals("off")) { stuck = false; meter = 0; } break;
                 case "link": how = m.getString("how"); text = m.getString("text"); break;

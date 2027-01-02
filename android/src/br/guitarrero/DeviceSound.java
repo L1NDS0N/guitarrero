@@ -23,6 +23,8 @@ final class DeviceSound implements Sound {
     private final Map<String, Integer> fx = new HashMap<>();
     private MediaPlayer mp;                                 // um dos dois toca a música; o outro é null
     private DeviceMix mix;
+    private String asset;                                   // a gravação aberta, para tocar sem o misturador se ele falhar
+    private File file;
     private int from;                                       // de onde o misturador vai largar
     private boolean playing, ducked, waiting;               // waiting: no silêncio da largada, a música ainda vai começar
     private float under = 1;                                // volume da música com alguém falando
@@ -51,7 +53,13 @@ final class DeviceSound implements Sound {
     private boolean none() { return mp == null && mix == null; }
     private String learnt() { return mix == null ? "largada" : "largada-soma"; }        // cada tocador tem o seu atraso
     private void roll() {                                   // a velocidade só pega com a música andando, e fica no tocador até trocar
-        if (mix != null) { mix.start(from); return; }
+        if (mix != null) {
+            if (mix.start(from)) return;
+            mix.release(); mix = null;
+            try { mp = opened(ctx, asset, file); } catch (IOException e) { Log.w("Guitarrero", "ERRO sem som: " + e); return; }       // a música toca sem a faixa do instrumento (#283)
+            set = 1; learned = true; volume();
+            mp.seekTo(from);
+        }
         mp.start();
         if (rate != set) try { Slow.set(mp, rate, 1); set = rate; } catch (RuntimeException e) { rate = 1; }
     }
@@ -102,6 +110,7 @@ final class DeviceSound implements Sound {
     @Override public synchronized void load(String asset, File file, int silence, Lift own) throws IOException {
         peekClose(0);
         free();
+        this.asset = asset; this.file = file;
         this.silence = silence;
         if (own != null && file != null && android.os.Build.VERSION.SDK_INT >= 26) try { mix = new DeviceMix(file, own); mix.pedals(chains, amp, drums); Log.i("Guitarrero", "SOM com a faixa do instrumento"); }
         catch (IOException | RuntimeException e) { Log.w("Guitarrero", "sem a faixa do instrumento: " + e); }        // toca como sempre
@@ -122,9 +131,9 @@ final class DeviceSound implements Sound {
         from = Math.max(0, ms - silence);
         if (mp != null) mp.seekTo(from);
         waiting = ms < silence - late;
-        if (!waiting) roll();
         playing = true;
         learned = rate != 1;                                // devagar, no editor, o atraso não serve de medida
+        if (!waiting) roll();
         since = turned = SystemClock.elapsedRealtime();
         clock.start(waiting ? ms : ms - late, since);
     }

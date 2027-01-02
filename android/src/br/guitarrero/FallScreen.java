@@ -16,7 +16,7 @@ final class FallScreen {
     void back() { g.go(from); }
 
     void draw(float vw) {
-        final List<Falls.Fall> all = g.host.falls().list();
+        final List<Falls.Fall> all = g.host.falls().pages();
         boolean up = g.upright();
         float w = up ? 400 : Math.min(700, vw - 24), h = up ? 560 : 340, x = (vw - w) / 2, y = (Art.H - h) / 2, in = w - 36, l = x + 18;
         a.paper(x, y, w, h);
@@ -24,7 +24,7 @@ final class FallScreen {
         g.close(x + w - 6, y + 6, this::back);
         float foot = y + h - 56, two = (Math.min(in, 420) - 8) / 2;
         if (all.isEmpty()) {
-            lines("Nenhum erro registrado. Se o jogo fechar sozinho, o motivo aparece aqui para você copiar.", l, y + 74, in, 16, 9);
+            lines("Nenhum erro registrado. Se o jogo fechar sozinho, o motivo aparece aqui para você copiar. As últimas partidas com gestos também.", l, y + 74, in, 16, 9);
             return;
         }
         page = Math.min(page, all.size() - 1);

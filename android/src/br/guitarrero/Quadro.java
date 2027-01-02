@@ -160,9 +160,11 @@ final class Quadro {
         double xx = 0, xy = 0, yy = 0;
         for (float[] s : spots) { xx += (s[0] - mx) * (s[0] - mx); xy += (s[0] - mx) * (s[1] - my); yy += (s[1] - my) * (s[1] - my); }
         double angle = Math.atan2(2 * xy, xx - yy) / 2;       // o rumo do braço é o dos dedos pousados
+        if ((spots[n - 1][0] - spots[0][0]) * Math.cos(angle) + (spots[n - 1][1] - spots[0][1]) * Math.sin(angle) < 0) angle += Math.PI;      // as cores sempre crescem nesse rumo
         float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle), h = tall / 2, step = tall / (EDGES - 1);
         float[] at = new float[n], cut = new float[n + 1];
         for (int i = 0; i < n; i++) at[i] = (spots[i][0] - mx) * cos + (spots[i][1] - my) * sin;
+        for (int i = 1; i < n; i++) at[i] = Math.max(at[i], at[i - 1] + step);      // dedo torto não faz faixa ao contrário
         float gap = (at[n - 1] - at[0]) / (n - 1);
         if (gap == 0) gap = tall * 0.5f;
         cut[0] = at[0] - Math.abs(gap) / 2; cut[n] = at[n - 1] + Math.abs(gap) / 2;

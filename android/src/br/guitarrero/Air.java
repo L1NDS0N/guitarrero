@@ -6,6 +6,7 @@ final class Air {
     final double fix;
     volatile double lag, want;                              // a espera de agora, e a que a leitura pede: ela muda no meio da música (#242)
     private double now = Double.NaN;
+    volatile Diary diary;                                   // os registros desta partida, ou null
     private final java.util.ArrayList<double[]> line = new java.util.ArrayList<>();
     private int held, last;
     Air(double lag, double fix) { this.lag = want = lag; this.fix = fix; }
@@ -13,6 +14,8 @@ final class Air {
     /** Cada mão tem o seu ritmo: o aviso de uma pode chegar depois do de um instante mais novo da outra, e entra no lugar dele. */
     synchronized void put(double t, int held) {
         double at = t - fix;
+        Diary d = diary;
+        if (d != null) { d.press(t, held); if (at < now - lag) d.behind(now - lag - at); }
         int diff = held ^ last, i = line.size();
         while (i > 0 && line.get(i - 1)[0] > at) { double[] e = line.get(--i); e[1] = (int) e[1] ^ diff; }
         line.add(i, new double[] {at, (i > 0 ? (int) line.get(i - 1)[1] : this.held) ^ diff});

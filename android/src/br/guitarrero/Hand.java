@@ -59,6 +59,8 @@ final class Hand {
         synchronized (notes) { for (String s : notes) o.append("\n").append(s); }
         return o.toString();
     }
+    /** O começo do registro de uma partida (Diary), e como a câmera estava. */
+    synchronized String[] about(String mode) { return new String[] {"jeito " + mode + "; leitor " + (broken ? "da página, porque " + sick : "nativo") + "; câmera pedida " + (Eye.FPS[eye[0]] == 0 ? "auto" : "" + Eye.FPS[eye[0]]) + "/s " + Eye.SIZES[eye[1]][0] + "x" + Eye.SIZES[eye[1]][1], eyes == null ? "" : eyes.about()}; }
     private void keep(String how) { if (eyes != null && air != null) last = how + ", " + eyes.report(); }
     private static final String FELL = "olho-quedas", ARM = "braco";
     /** Quem lê é o leitor nativo, e não a página. */
@@ -112,7 +114,7 @@ final class Hand {
     synchronized void learn(int mask) { known = mask; save(); }
     synchronized void teach(Arm.Known k) { rested = null; host.save(ARM, taught = k.json().toString()); }
     synchronized void keep(Arm.Known k) { rested = k; }
-    private Arm.Known dots() { try { return taught.isEmpty() ? rested : Arm.Known.of(new JSONObject(taught)); } catch (JSONException e) { return rested; } }
+    private Arm.Known dots() { try { Arm.Known k = taught.isEmpty() ? null : Arm.Known.of(new JSONObject(taught)); return k == null ? rested : k; } catch (JSONException e) { return rested; } }
     /** Os registros escondidos (#263), no formato de laudo.js. */
     synchronized String log(int cores) {
         return "GUITARRÊRO, registros dos gestos\n" + base() + "\njeito " + mode() + ", " + cores + " cores; câmera pedida " + (Eye.FPS[eye[0]] == 0 ? "auto" : "" + Eye.FPS[eye[0]]) + "/s " + Eye.SIZES[eye[1]][0] + "x" + Eye.SIZES[eye[1]][1] + "; tempo " + fix + " ms\najuste: "

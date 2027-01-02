@@ -87,6 +87,7 @@ final class EyeCheck {
         private volatile Thread run;
         Fake(File f) throws Exception { ByteBuffer in = ByteBuffer.wrap(Files.readAllBytes(f.toPath())).order(java.nio.ByteOrder.LITTLE_ENDIAN); while (in.remaining() > 0) { in.getInt(); scenes.add(OlhoCheck.shot(in)); } }
         public void open(Eyes to, int fps, int w, int h) {
+            for (int i = 0; run != null && i < 250; i++) try { Thread.sleep(10); } catch (InterruptedException e) { return; }      // como DeviceEye, que tenta de novo enquanto a de antes não solta
             must(run == null, "duas câmeras abertas");
             opened.add(fps + " " + w + "x" + h); on++;
             if (refuse != null) { to.fail(refuse); return; }
@@ -115,6 +116,15 @@ final class EyeCheck {
     }
     private static void until(Check.Phone p, java.util.function.BooleanSupplier ok, String what) throws Exception { for (int i = 0; i < 400 && !ok.getAsBoolean(); i++) live(p, 30); must(ok.getAsBoolean(), what + ", ficou em " + p.g.screen + " " + p.logs); }
 
+    /** Já se sabe o jeito pousado, e é o da mão com as pontas em cima do antebraço da outra. */
+    private static boolean rested(Eyes e) {
+        synchronized (e) {
+            Arm a = e.arm();
+            if (a.known == null) return false;
+            for (int i = 0; i < 2; i++) if (a.side[i].plays && a.side[1 - i].points != null) return Arm.over(a.side[i].points, a.side[1 - i].points, e.wide) < Arm.over(a.side[1 - i].points, a.side[i].points, e.wide) && Arm.away(Arm.mid(a.known.pose), Arm.mid(a.side[i].points), e.wide) < 0.1;
+            return false;
+        }
+    }
     /** O que fecha mal: um leitor que demora mais do que se espera por ele, e um que fica sem memória. */
     static void rough(File scenes) throws Exception {
         final Olho.Shot one = new Fake(scenes).scenes.get(Fake.OPEN);
@@ -297,8 +307,18 @@ final class EyeCheck {
         cam.late = 0;
         must(p.logs.toString().contains("MAO nativa"), "registro: " + p.logs);
 
+        // Recomeçar guarda o registro da partida (#291), com o que o leitor mediu nela, e ele vai no Copiar tudo
+        final Rules old = p.g.rules;
+        until(p, () -> { p.g.rules.rock = 500; return old.misses > 2 && old.now > 7000; }, "as primeiras notas");
+        p.g.restart(); until(p, () -> p.g.rules != old && p.g.screen == Game.Screen.PLAY && !p.falls.pages().isEmpty(), "o registro da partida com gestos");
+        String diary = p.falls.copy("Aparelho");
+        for (String x : new String[] {Falls.GESTURES, "jeito pinca; leitor nativo", "rede da mão", "leituras/s das duas mãos", "perdidas, por pista", "luz da imagem"}) must(diary.contains(x), "falta " + x + " em:\n" + diary);
+        must(!diary.contains("Coco") && !diary.contains("?,") && !diary.contains("rede da mão ?") && !diary.contains("luz da imagem ?"), "registro da partida:\n" + diary);
+        System.out.println(diary.replaceAll("(?m)^", "       "));
+        p.g.rules.rock = 50;
+
         // A câmera cai no meio: pausa, e continuar abre outra
-        eyes.fail("ocupada"); live(p, 60);
+        h.eyes().fail("ocupada"); live(p, 60);
         must(p.g.screen == Game.Screen.PAUSE && p.g.headline.contains("câmera"), "câmera caída não pausou: " + p.g.screen);
         Check.on(p, "Continuar"); until(p, () -> p.g.screen == Game.Screen.PLAY && h.eyes() != eyes, "continuar abre a câmera de novo");
         must(cam.on == 1, "uma câmera só: " + cam.on);
@@ -319,8 +339,8 @@ final class EyeCheck {
         must(b.page0 == null && b.g.rules.lanes == 4, "quatro cores, sem a página");
         final Eyes own = b.g.hand.eyes();
         until(b, () -> own.arm().bands(own.wide, new double[1]) != null, "as cores aparecem só com o braço"); live(b, 400); b.shot("braco-nativo-cores"); b.g.rules.rock = 50;
-        must(own.arm().known == null, "só o braço não ensina nada");
-        cam.scene = Fake.LAID; until(b, () -> own.arm().known != null, "os dedos pousados bastam"); b.g.rules.rock = 50; live(b, 400); b.shot("braco-nativo-pousou");
+        must(b.g.rules.held == 0, "só o braço não toca");      // aberta e parada, a mão dele pode ser tomada pela que toca, até a outra chegar (#293)
+        cam.scene = Fake.LAID; until(b, () -> { b.g.rules.rock = 50; return rested(own); }, "os dedos pousados bastam, e vale a mão que os tem no braço"); b.g.rules.rock = 50; live(b, 400); b.shot("braco-nativo-pousou");
         must(b.g.rules.held == 0, "pousar para aprender não toca: " + b.g.rules.held);
         int[] order = own.arm().order(); int first = 0; for (int i = 0; i < 4; i++) if (order[i] == 0) first = i;
         final int bit = 1 << first;
@@ -333,7 +353,7 @@ final class EyeCheck {
         b.g.pause(); b.g.hand.close(); until(b, () -> cam.on == 0, "solta a câmera, no braço");
         b.g.hand.adjust(4); until(b, () -> b.page0 != null, "a tela de ajuste"); b.page0.say("pronto");      // os registros escondidos (#263)
         String told = b.page0.last().getString("base");
-        for (String x : new String[] {"Teste Um", "leitor da partida: o nativo", "última partida: braco", "seguir ", " braço: ", "aprendeu 1x", "MAO nativa"}) must(told.contains(x), "faltou " + x + " nos registros: " + told);
+        for (String x : new String[] {"Teste Um", "leitor da partida: o nativo", "última partida: braco", "seguir ", " braço: ", "aprendeu ", "MAO nativa"}) must(told.contains(x), "faltou " + x + " nos registros: " + told);
         System.out.println(told);
         b.page0.say("copiar", "text", "abc"); must("abc".equals(b.copied), "copiar"); b.g.hand.close();
         prefs.put("mao", "1 0 pinca 0");

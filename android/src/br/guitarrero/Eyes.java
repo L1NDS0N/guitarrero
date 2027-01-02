@@ -47,7 +47,10 @@ final class Eyes {
                 if (x < from - OVER || x > to + OVER) { p = null; eye.box = null; }      // foi para o outro lado: agora é da outra
             }
             if (p != null) seen = s.t;
-            double ms = clock() - start;
+            double end = clock(), ms = end - start;
+            Air play = air;
+            Diary d = play == null ? null : play.diary;
+            if (d != null) d.read(k, s.t, s.came, start, end, eye.cutMs, eye.netMs, eye.sure, lost, flip(p), s.wide());
             synchronized (Eyes.this) { if (lost) { hunts++; hunt += ms; } else { follows++; sum += ms; trip += clock() - s.t; } }
             read(this, s, flip(p), ms);
             long nap = (long) (Eye.rest(fps, start, ms) - clock());
@@ -84,7 +87,8 @@ final class Eyes {
     private Hands hands = new Hands(5);
     private Arm arm;                                        // guitarra no braço, em vez da pinça
     private volatile boolean whole;                         // e aí as duas mãos podem estar em qualquer lugar da imagem
-    private Air air;
+    private volatile Air air;
+    private double litAt;
     private int w = W, h = H;
     private int[] small = new int[W * H];
     private boolean show;
@@ -132,12 +136,14 @@ final class Eyes {
 
     /** Uma imagem da câmera, na thread dela. Quem a recebe a solta. */
     void shot(Olho.Shot s) {
+        s.came = clock();
         synchronized (this) {
             if (!open || s.t <= shotAt) { s.drop(); return; }
             if (shotAt != 0) camera += (1000 / Math.max(5, s.t - shotAt) - camera) * (camera == 0 ? 1 : 0.05);
             shotAt = s.t; wide = s.wide();
             if (size == null) size = s.w + "x" + s.h + " girada " + s.turn;
             if (!gate.take(s.t)) { s.drop(); return; }
+            if (air != null && air.diary != null && s.t - litAt > 1000) { litAt = s.t; air.diary.light(glow(s)); }
             if (fresh != null) fresh.drop();
             fresh = s;
             if (show && s.thumb(small, w, h, DIM)) seen++;
@@ -214,6 +220,10 @@ final class Eyes {
         if (arm != null) o.append('\n').append(arm.line());
         return o.toString();
     }
+    /** Como a câmera está, para o registro da partida (Diary). */
+    synchronized String about() { return "câmera " + wide() + " a " + one(camera) + "/s" + (arm == null ? "" : "\n" + arm.line()); }
+    /** A luz do meio da imagem, de 0 a 255, por uns pontos dela. */
+    private static double glow(Olho.Shot s) { long sum = 0; for (int i = 0; i < 256; i++) sum += s.y.get((i / 16 * 2 + 1) * s.h / 32 * s.stride + (i % 16 * 2 + 1) * s.w / 32) & 255; return sum / 256.0; }
     private String wide() { return size == null ? "?" : size; }
     private String size;                                    // largura e altura da imagem da câmera, e o giro
     /** Copia a imagem de agora para a tela. */

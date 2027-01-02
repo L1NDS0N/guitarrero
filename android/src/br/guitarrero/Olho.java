@@ -33,6 +33,7 @@ final class Olho {
         ByteBuffer y, u, v;
         int w, h, stride, us, gap, turn;
         double t;                                           // quando foi feita, no relógio de System.nanoTime, em ms
+        double came;                                        // e quando chegou ao jogo
         private int left = 1;
         synchronized Shot keep() { left++; return this; }
         final void drop() { synchronized (this) { if (--left != 0) return; } close(); }
@@ -101,6 +102,7 @@ final class Olho {
     private Shot pic;
     private double w, h;
     Box box;
+    double cutMs, netMs, sure;                              // da última leitura: preparar a imagem, rodar as redes e a confiança de que ali há uma mão (Diary)
     Olho(Nets nets) throws JSONException {
         JSONObject a = nets.all.getJSONObject("palma"), b = nets.all.getJSONObject("pontos");
         desk = desk(Math.max(a.getInt("room"), b.getInt("room")) + 64, nets.width);      // uma rede de cada vez: a mesa é a mesma
@@ -130,17 +132,25 @@ final class Olho {
         for (int i = 0; i < 3; i++) { turn[i] = (float) X[i]; turn[3 + i] = (float) Y[i]; }
         if (!crop(p.y, p.u, p.v, p.w, p.h, p.stride, p.us, p.gap, turn, net.size, round, net.input, net.width)) throw new IllegalStateException("imagem");
     }
+    private void timed(Net net, Box b, boolean round) {
+        long a = System.nanoTime();
+        cut(net, b, round);
+        long c = System.nanoTime();
+        net.run();
+        cutMs += (c - a) / 1e6; netMs += (System.nanoTime() - c) / 1e6;
+    }
     private static final int[][] GRID = {{0, 24, 2}, {1, 12, 6}};
     /** Procura uma palma na faixa de from a to da largura (0 a 1), fora da outra mão (other, os pontos dela); devolve o quadrado da mão, ou null. */
-    private Box find(double from, double to, double[][] other) throws JSONException {
+    private static final double[][] LOOK = {null, {0, 1}, {0, 0.8}, {-1, 1}, {1, 1}};      // no braço, cada busca olha um recorte, de onde a onde na imagem e de que tamanho (#293)
+    private int looks;
+    private Box find(double from, double to, double[][] other, double[] look) throws JSONException {
         double far = 0, bx = 0, by = 0;
         if (other != null) {
             far = Math.hypot((other[0][0] - other[9][0]) * w, (other[0][1] - other[9][1]) * h) * 0.7;
             bx = (other[0][0] + other[5][0] + other[17][0]) * w / 3; by = (other[0][1] + other[5][1] + other[17][1]) * h / 3;
         }
-        double wide = (to - from) * w, size = Math.max(wide, h), x0 = (from + to) / 2 * w - size / 2, y0 = h / 2 - size / 2, best = -Math.log(1 / PALM - 1);
-        cut(palm, new Box(x0 + size / 2, y0 + size / 2, size, 0), false);
-        palm.run();
+        double wide = (to - from) * w, least = Math.min(w, h), size = look != null ? least * look[1] : Math.max(wide, h), x0 = (from + to) / 2 * w - size / 2 + (look != null ? look[0] * (w - least) / 2 : 0), y0 = h / 2 - size / 2 + (look != null ? look[0] * (h - least) / 2 : 0), best = -Math.log(1 / PALM - 1);
+        timed(palm, new Box(x0 + size / 2, y0 + size / 2, size, 0), false);
         int[] at = null;
         for (int[] g : GRID) {
             int grid = g[1];
@@ -161,10 +171,10 @@ final class Olho {
     }
     /** Lê os 21 pontos dentro do quadrado, em pontos da imagem; null se ali não há mão. */
     private double[][] points(Box b, double sure) throws JSONException {
-        cut(hand, b, true);
-        hand.run();
+        timed(hand, b, true);
         hand.read(1, 0, 0, some, 1);
-        if (!(1 / (1 + Math.exp(-some[0])) >= sure)) return null;
+        this.sure = 1 / (1 + Math.exp(-some[0]));
+        if (!(this.sure >= sure)) return null;
         hand.read(0, 0, 0, some, 64);
         double n = hand.size, c = Math.cos(b.angle), s = Math.sin(b.angle), k = b.size / n;
         double[][] out = new double[21][];
@@ -181,8 +191,9 @@ final class Olho {
     }
     /** A mão desta faixa: 21 pontos de 0 a 1, ou null. search: pode procurá-la, se não está onde estava. */
     double[][] see(double from, double to, double[][] other, boolean search) throws JSONException {
+        cutMs = netMs = sure = 0;
         double[][] p = box == null ? null : points(box, SURE);
-        Box b = p == null && search ? find(from, to, other) : null;
+        Box b = p == null && search ? find(from, to, other, from == 0 && to == 1 ? LOOK[looks++ % LOOK.length] : null) : null;
         if (b != null) p = points(b, NEW);
         box = p == null ? null : around(p);
         if (p != null) for (double[] q : p) { q[0] /= w; q[1] /= h; }

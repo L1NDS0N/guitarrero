@@ -2,7 +2,14 @@
 import { execFileSync } from 'node:child_process';
 const root = new URL('../../', import.meta.url);
 export const W = 640, H = 480;
-const sheet = execFileSync('ffmpeg', ['-v', 'error', '-i', new URL('tests/maos/gestos.webp', root).pathname, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1 << 28 }), SW = 200 * 8;
+const open = f => execFileSync('ffmpeg', ['-v', 'error', '-i', new URL(`tests/maos/${f}.webp`, root).pathname, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1 << 28 });
+const sheet = open('gestos'), SW = 200 * 8;
+/** A mão direita fazendo uma das seis letras de Libras (letras.webp), e a esquerda fora da imagem. */
+export const letter = l => {
+  const o = Buffer.alloc(W * H * 4, 255), from = open('letras');
+  for (let y = 0; y < H; y++) for (let x = 0; x < 320; x++) { const i = ((300 + (y / 1.6 | 0)) * 1200 + l * 200 + (x / 1.6 | 0)) * 4; from.copy(o, (y * W + (W - 1 - (320 + x))) * 4, i, i + 4); }
+  return o;
+};
 /** Como a câmera de mentira do E2E: a mão esquerda da pessoa à direita da imagem, sem espelho. rows e cols: qual mão e qual quadro do beliscão. */
 export const scene = (rows, cols) => {
   const o = Buffer.alloc(W * H * 4, 255);
@@ -12,9 +19,10 @@ export const scene = (rows, cols) => {
   });
   return o;
 };
-/** Guitarra no braço: uma mão deitada, com o antebraço para a esquerda de quem olha no espelho, e a outra em pé, com as pontas em cima dele. col: o quadro do beliscão da que toca; null, só o braço. */
+/** Guitarra no braço: uma mão deitada, com o antebraço para a esquerda de quem olha no espelho, e a outra em pé, com as pontas em cima dele. col: o quadro do beliscão da que toca; null, só o braço; 'ar', os quatro dedos dobrados, fora dele. */
 export const lap = col => {
-  const o = Buffer.alloc(W * H * 4, 255), put = (x, y, row, col, u, v) => { if (u >= 0 && u < 200 && v >= 0 && v < 300) { const i = ((row * 300 + (v | 0)) * SW + col * 200 + (u | 0)) * 4; sheet.copy(o, (y * W + W - 1 - x) * 4, i, i + 4); } };
+  const other = col === 'ar' && open('letras');
+  const o = Buffer.alloc(W * H * 4, 255), put = (x, y, row, col, u, v) => { if (u >= 0 && u < 200 && v >= 0 && v < 300) { const own = col === 'ar', i = ((row * 300 + (v | 0)) * (own ? 1200 : SW) + (own ? 1 : col) * 200 + (u | 0)) * 4; (own ? other : sheet).copy(o, (y * W + W - 1 - x) * 4, i, i + 4); } };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { put(x, y, 3, 0, y / 1.2, (W - x) / 1.2); if (col !== null) put(x, y, 0, col, (x - 50) / 1.13, (y - 140) / 1.13); }
   return o;
 };

@@ -16,7 +16,7 @@ final class EyeScreen {
         int[] eye = hand.eye;
         float top = g.card(tall ? 400 : 620, tall ? 600 : 344, "Câmera dos gestos"), left = vw / 2 - (tall ? 186 : 296), w = tall ? 372 : 252, px = left + (tall ? 73 : 13), py = top + (tall ? 84 : 80), pw = 226, ph = 127;
         Eyes e = hand.eyes();
-        g.quadro.draw(e, px, py, pw, ph, t, false);
+        g.quadro.draw(e, px, py, pw, ph, t, false, -1);
         float y = py + ph + 34;
         if (hand.near()) {
             if (e == null) {

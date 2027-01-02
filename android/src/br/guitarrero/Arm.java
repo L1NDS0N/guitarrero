@@ -7,12 +7,13 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Guitarra no braço (#169): o antebraço é o braço da guitarra, e os quatro dedos da outra mão tocam nele. Igual a Arm, em web/js/arm.js, conferido por roteiro (ArmCheck); a aula é só da página. */
+/** Guitarra no braço (#169): o antebraço é o braço da guitarra, e os quatro dedos da outra mão tocam nele. Igual a Arm, em web/js/arm.js, conferido por roteiro (ArmCheck). A aula está em Lesson. */
 final class Arm {
     static final int MOST = 4;
-    private static final int[] TIP = {8, 12, 16, 20}, KNUCKLE = {5, 9, 13, 17};
+    static final int[] TIP = {8, 12, 16, 20}, KNUCKLE = {5, 9, 13, 17};
     private static final double[] TAUGHT = {0.55, 0.3, 0.8}, RESTED = {0.42, 0.24, 0.6};
-    private static final double LOST = 130, SPAN = 0.13, REACH = 1.6, CALM = 700, STILL = 0.035, MOVE = 0.06;
+    private static final double LOST = 130, SPAN = 0.13, REACH = 1.6, CALM = 700, STILL = 0.035;
+    static final double MOVE = 0.06;
     private static final int VAIN = 14, READS = 4;
 
     /** O jeito pousado de cada dedo e, com a aula, o do ar; onde estavam as pontas, a mão e o braço. */
@@ -32,11 +33,18 @@ final class Arm {
                 return k.size > 0.01 && k.size < 3 ? k : null;
             } catch (JSONException e) { return null; }
         }
+        /** O que se guarda, no formato da web. */
+        JSONObject json() {
+            JSONObject o = new JSONObject();
+            try { o.put("on", new JSONArray(on)).put("off", off == null ? JSONObject.NULL : new JSONArray(off)).put("tips", new JSONArray(tips)).put("size", size).put("hand", new JSONArray(hand)).put("arm", arm == null ? JSONObject.NULL : new JSONArray(arm)).put("wrist", wrist == null ? JSONObject.NULL : new JSONArray(wrist)); }
+            catch (JSONException e) { throw new IllegalStateException(e); }
+            return o;
+        }
         private static double[] pair(JSONArray a) throws JSONException { return new double[] {a.getDouble(0), a.getDouble(1)}; }
         private static double[][] four(JSONArray a) throws JSONException { double[][] v = new double[4][]; for (int i = 0; i < 4; i++) v[i] = pair(a.getJSONArray(i)); return v; }
     }
     static final class Side { double[][] points; boolean plays; }
-    private static final class Read { final double t; final double[][] p; Read(double t, double[][] p) { this.t = t; this.p = p; } }
+    static final class Read { final double t; final double[][] p; Read(double t, double[][] p) { this.t = t; this.p = p; } }
 
     final int lanes;
     final Side[] side = {new Side(), new Side()};
@@ -55,8 +63,8 @@ final class Arm {
     Arm(int lanes, Known known) { this.lanes = lanes; this.known = known; Arrays.fill(maybe, Double.NaN); Arrays.fill(span, SPAN); }
 
     private static double med(double[] a) { double[] s = a.clone(); Arrays.sort(s); return s[s.length >> 1]; }
-    private static double[] mid(double[][] p) { return new double[] {(p[0][0] + p[5][0] + p[17][0]) / 3, (p[0][1] + p[5][1] + p[17][1]) / 3}; }
-    private static double away(double[] a, double[] b, double wide) { return Math.hypot((a[0] - b[0]) * wide, a[1] - b[1]); }
+    static double[] mid(double[][] p) { return new double[] {(p[0][0] + p[5][0] + p[17][0]) / 3, (p[0][1] + p[5][1] + p[17][1]) / 3}; }
+    static double away(double[] a, double[] b, double wide) { return Math.hypot((a[0] - b[0]) * wide, a[1] - b[1]); }
     private static double[] knuckles(double[][] p) { double[] m = new double[2]; for (int i : KNUCKLE) for (int k = 0; k < 2; k++) m[k] += p[i][k] / 4; return m; }
     /** Onde está cada ponta, contada da base do dedo dela, no rumo e no tamanho da mão. */
     static double[][] reach(double[][] p, double wide) {
@@ -95,14 +103,11 @@ final class Arm {
         double d = away(m, k.hand, wide);
         return (k.arm != null ? d < away(m, k.arm, wide) : d < k.size * 2.5) ? (a != null ? 0 : 1) : -1;
     }
-    /** Os quatro dedos parados em cima do braço: daqui em diante é esse o jeito pousado. */
-    private void rest(double t, int k, double[][] p, double wide, int who) {
-        if (p != null) runs.get(k).add(new Read(t, p)); else runs.get(k).clear();
-        if (who < 0) return;
-        List<Read> run = runs.get(who);
+    /** Leituras paradas dos últimos CALM ms de uma mão, resumidas: o jeito dos dedos (como reach) e os 21 pontos; ou null. still[0]: o menor tremor já visto. */
+    static double[][][] calm(List<Read> run, double t, double wide, double[] still) {
         while (run.size() > READS && run.get(0).t < t - CALM) run.remove(0);
         int n = run.size();
-        if (n < READS || t - run.get(0).t < CALM * 0.8 || side[1 - who].points == null) return;
+        if (n < READS || t - run.get(0).t < CALM * 0.8) return null;
         double[][][] v = new double[n][][];
         for (int i = 0; i < n; i++) v[i] = reach(run.get(i).p, wide);
         double[][] m = new double[4][2];
@@ -110,10 +115,21 @@ final class Arm {
         for (int f = 0; f < 4; f++) for (int c = 0; c < 2; c++) { for (int i = 0; i < n; i++) of[i] = v[i][f][c]; m[f][c] = med(of); }
         boolean wild = false;
         for (int i = 0; i < n; i++) for (int f = 0; f < 4; f++) { far[i * 4 + f] = Math.hypot(v[i][f][0] - m[f][0], v[i][f][1] - m[f][1]); wild |= far[i * 4 + f] > STILL * 2.5; }
-        still = Math.min(still, med(far));
-        if (wild && med(far) > STILL) return;
+        if (still != null) still[0] = Math.min(still[0], med(far));
+        if (wild && med(far) > STILL) return null;
         double[][] at = new double[21][2];
         for (int j = 0; j < 21; j++) for (int c = 0; c < 2; c++) { for (int i = 0; i < n; i++) of[i] = run.get(i).p[j][c]; at[j][c] = med(of); }
+        return new double[][][] {m, at};
+    }
+    /** Os quatro dedos parados em cima do braço: daqui em diante é esse o jeito pousado. */
+    private void rest(double t, int k, double[][] p, double wide, int who) {
+        if (p != null) runs.get(k).add(new Read(t, p)); else runs.get(k).clear();
+        if (who < 0) return;
+        double[] shake = {still};
+        double[][][] c = calm(runs.get(who), t, wide, shake);
+        still = shake[0];
+        if (c == null || side[1 - who].points == null) return;
+        double[][] m = c[0], at = c[1];
         Known w = new Known();
         w.on = m; w.tips = new double[4][];
         for (int f = 0; f < 4; f++) w.tips[f] = at[TIP[f]];

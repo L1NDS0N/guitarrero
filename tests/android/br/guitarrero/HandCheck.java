@@ -16,6 +16,7 @@ final class HandCheck {
     static void all(File script) throws Exception {
         air(new JSONArray(new String(Files.readAllBytes(script.toPath()), "UTF-8")));
         signs(new JSONArray(new String(Files.readAllBytes(new File(script.getParentFile(), "libras.json").toPath()), "UTF-8")));
+        school(new JSONObject(new String(Files.readAllBytes(new File(script.getParentFile(), "letras-libras.json").toPath()), "UTF-8")));
         for (float vw : new float[] {640, 800}) { screens(vw); libras(vw); arm(vw); }
         System.out.println("  ok   mão: botões, câmera negada, espera, partida, pausa com a câmera caída, recorde à parte e câmera solta");
         System.out.println("  ok   Libras: escolinha antes da música, letras aprendidas, sinal da vez, partida com 6 pistas e recorde à parte");
@@ -49,6 +50,33 @@ final class HandCheck {
             }
         }
         System.out.println("  ok   Libras: igual à web em " + all.length() + " roteiros");
+    }
+
+    private static double[][] points(JSONArray q) { if (q == null) return null; double[][] p = new double[21][2]; for (int i = 0; i < 21; i++) for (int j = 0; j < 2; j++) p[i][j] = q.getJSONArray(i).getDouble(j); return p; }
+    /** As letras lidas e a escolinha: iguais em libras.js, escola.js, Libras e Escola. */
+    private static void school(JSONObject o) {
+        JSONArray signs = o.getJSONArray("signs"), hands = o.getJSONArray("hands"), seen = o.getJSONArray("seen"), runs = o.getJSONArray("runs");
+        for (int l = 0; l < signs.length(); l++) must(signs.getJSONObject(l).getString("key").equals(Libras.KEYS[l]) && signs.getJSONObject(l).getString("color").equals(Libras.color(l)) && signs.getJSONObject(l).getString("how").equals(Libras.HOW[l]), "texto da letra " + l);
+        for (int i = 0; i < hands.length(); i++) must(Libras.sign(points(hands.getJSONArray(i).getJSONArray(0)), o.getDouble("wide")) == hands.getJSONArray(i).getInt(1), "letra da mão " + i);
+        Hands h = new Libras.Signs();
+        for (int i = 0; i < seen.length(); i++) {
+            JSONArray s = seen.getJSONArray(i), want = s.getJSONArray(3);
+            final List<double[]> got = new ArrayList<>();
+            h.see(s.getDouble(0), s.getInt(1), points(s.optJSONArray(2)), o.getDouble("wide") * 2, new Hands.Out() { public void event(double t, int held) { got.add(new double[] {t, held}); } public void star() { } });
+            must(got.size() == want.length() && (got.isEmpty() || Math.abs(got.get(0)[0] - want.getJSONArray(0).getDouble(0)) < 1e-6 && got.get(0)[1] == want.getJSONArray(0).getInt(1)), "letras seguidas, passo " + i);
+        }
+        int n = 0;
+        for (Object x : runs) {
+            Escola e = new Escola(((JSONArray) x).getInt(0));
+            for (Object y : ((JSONArray) x).getJSONArray(1)) {
+                JSONArray s = (JSONArray) y;
+                if (s.getInt(1) >= 0) e.pick(s.getInt(1));
+                String say = e.step(s.getDouble(0), s.getInt(2), s.getInt(3));
+                must(say.equals(s.getString(4)) && e.at == s.getInt(5) && e.good == s.getInt(6) && e.known == s.getInt(7), "escolinha, passo " + n + ": " + say + " x " + s);
+                n++;
+            }
+        }
+        System.out.println("  ok   Libras: " + hands.length() + " mãos, " + seen.length() + " leituras e " + n + " passos da escolinha iguais aos da web");
     }
 
     /** Beliscões que chegam atrasados, iguais em air.js e Air, e a partida que sai deles. */

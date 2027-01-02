@@ -8,8 +8,8 @@ import android.graphics.PorterDuffXfermode;
 
 /** O quadrinho com a mão da pessoa (#242): a imagem da câmera, os dedos em linha, a ponta de cada um na cor da pista e quantas vezes por segundo a mão é lida, numa moldura de cordel. Igual a drawHands e mold, em maos.js. */
 final class Quadro {
-    private static final int[] COLORS = {0xff3fbf4b, 0xffe2392c, 0xfff2c12e, 0xff3c82e6, 0xfff0832a, 0xff9a55d0};        // as cores das pistas
-    private static final int[][] BONES = {{0, 1, 2, 3, 4}, {0, 5, 6, 7, 8}, {5, 9, 10, 11, 12}, {9, 13, 14, 15, 16}, {13, 17, 18, 19, 20}, {0, 17}};
+    static final int[] COLORS = {0xff3fbf4b, 0xffe2392c, 0xfff2c12e, 0xff3c82e6, 0xfff0832a, 0xff9a55d0};        // as cores das pistas
+    static final int[][] BONES = {{0, 1, 2, 3, 4}, {0, 5, 6, 7, 8}, {5, 9, 10, 11, 12}, {9, 13, 14, 15, 16}, {13, 17, 18, 19, 20}, {0, 17}};
     private static final float WIDE = 146, EDGE = 9, TOP = 17;       // a moldura.webp: a largura da imagem, a beirada de papel e o alto, com o prego e o barbante
     private final Art a;
     private Bitmap pic;
@@ -24,19 +24,40 @@ final class Quadro {
         a.rect(x, y, w, h, 0xff0b0a18);
         if (a.mold != null) a.image(a.mold, x - EDGE * k, y - (EDGE + TOP) * k, w + 2 * EDGE * k, h + (2 * EDGE + TOP) * k, 255);
     }
-    /** A imagem e a mão dentro da moldura; pace: escreve a velocidade. */
-    void draw(Eyes e, float x, float y, float w, float h, long t, boolean pace) {
+    /** O desenho da letra l de Libras, no quadrado de lado s, como no espelho. */
+    void sign(int l, float x, float y, float s) {
+        if (a.signs == null) return;
+        float k = a.signs.getHeight();
+        a.c.save(); a.c.translate(x + s, y); a.c.scale(-1, 1); a.part(a.signs, 1, Math.round(l * k), 0, Math.round(k), Math.round(k), 0, 0, s, s, 255); a.c.restore();
+    }
+    /** Em Libras, o sinal que vem aí, à esquerda da mão. */
+    private void sheet(int mask, float x, float y, float h) {
+        a.rect(x, y, h, h, 0xff0b0a18);
+        float each = h / Math.max(1, Integer.bitCount(mask)), at = x;
+        for (int l = 0; l < 6; l++) if ((mask >> l & 1) != 0) { sign(l, at, y + h - each, each); a.text(Libras.KEYS[l], at + h * 0.04f, y + h * 0.15f, h * 0.26f, COLORS[l], -1, true, true); at += each; }
+    }
+    /** A imagem e a mão dentro da moldura; pace: escreve a velocidade; next: os sinais que vêm aí, em Libras, ou -1. */
+    void draw(Eyes e, float x, float y, float w, float h, long t, boolean pace, int next) {
         mold(x, y, w, h);
         if (e == null || !e.live()) return;
-        if (pic == null) pic = Bitmap.createBitmap(Eyes.W, Eyes.H, Bitmap.Config.ARGB_8888);
+        if (next >= 0) { sheet(next, x, y, h); x += h; w -= h; }
+        int[] size = e.size();
+        if (pic == null || pic.getWidth() != size[0]) { pic = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888); seen = -1; }
         if (seen != e.seen) { seen = e.seen; e.picture(pic); }
-        a.image(pic, x, y, w, h, 255);
+        if (next < 0) a.image(pic, x, y, w, h, 255); else {                                              // a imagem é mais larga que o lugar: o recorte vai atrás da mão
+            double sum = 0; int n = 0;
+            for (Hands.Side s : e.hands().side) if (s.points != null) { sum += s.points[9][0]; n++; }
+            float cut = size[1] * w / h, most = (size[0] - cut) / 2, want = n == 0 ? 0 : Math.max(-most, Math.min(most, (float) (sum / n - 0.5) * size[0]));
+            pan += (want - pan) * 0.12f;
+            a.part(pic, 1, Math.round(most + pan), 0, Math.round(cut), size[1], x, y, w, h, 255);
+        }
         Arm arm = e.arm();
         if (arm != null) { arm(e, arm, x, y, w, h, t, pace); return; }
         a.rect(x + w / 2 - 0.4f, y, 0.8f, h, 0x40ffe9c0);
         Hands hands = e.hands();
+        boolean signs = hands instanceof Libras.Signs;
         // A imagem cobre o lugar dela inteiro, cortando o que sobra em cima e embaixo ou dos lados
-        double wide = e.wide, vw = Math.max(w, h * wide), vh = vw / wide, x0 = x + (w - vw) / 2, y0 = y + (h - vh) / 2, k = 1 - Math.exp((drew - t) / 22.0);
+        double wide = e.wide, vw = Math.max(next < 0 ? w : h * size[0] / (double) size[1], h * wide), vh = vw / wide, x0 = x + (w - vw) / 2 - (next < 0 ? 0 : pan * h / size[1]), y0 = y + (h - vh) / 2, k = 1 - Math.exp((drew - t) / 22.0);
         drew = t;
         float r = Math.max(1.3f, h / 42);
         a.c.save(); a.c.clipRect(x, y, x + w, y + h);
@@ -46,7 +67,8 @@ final class Quadro {
             if (d == null) { d = drawn[side] = new double[21][2]; for (int i = 0; i < 21; i++) d[i] = p[i].clone(); }
             else for (int i = 0; i < 21; i++) for (int j = 0; j < 2; j++) d[i][j] += (p[i][j] - d[i][j]) * k;       // desliza até a última leitura em vez de saltar
             for (int[] b : BONES) for (int i = 1; i < b.length; i++) a.line((float) (x0 + d[b[i - 1]][0] * vw), (float) (y0 + d[b[i - 1]][1] * vh), (float) (x0 + d[b[i]][0] * vw), (float) (y0 + d[b[i]][1] * vh), r * 0.5f, 0xd9ffe9c0);
-            dot(d[4], x0, y0, vw, vh, r * 1.1f, 0xffffe9c0);
+            dot(d[4], x0, y0, vw, vh, r * 1.1f, CAL);
+            if (signs) { int l = hands.side[side].lane; for (int i : TIP) dot(d[i], x0, y0, vw, vh, r * (l < 0 ? 1.1f : 1.6f), l < 0 ? CAL : COLORS[l]); continue; }
             for (int f = 0; f < 3; f++) { int l = Hands.laneOf(side, f, hands.lanes); if (l >= 0) dot(d[8 + 4 * f], x0, y0, vw, vh, r * (hands.side[side].finger == f ? 2 : 1.3f), COLORS[hands.lanes == 2 ? l * 3 : l]); }
         }
         a.c.restore();
@@ -130,7 +152,8 @@ final class Quadro {
         for (int i = 0; i < PALM.length; i++) if (i == 0) palm.moveTo(p[0][0], p[0][1]); else palm.lineTo(p[PALM[i]][0], p[PALM[i]][1]);
         palm.close(); on.drawPath(palm, RUB);
     }
-    private void bands(float[][] spots, float tall, int held, float[] from) {
+    private float pan;                                      // em Libras, quanto o recorte saiu do meio, em pontos da imagem
+    void bands(float[][] spots, float tall, int held, float[] from) {
         int n = spots.length;
         float mx = 0, my = 0;
         for (float[] s : spots) { mx += s[0] / n; my += s[1] / n; }

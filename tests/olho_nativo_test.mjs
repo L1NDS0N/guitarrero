@@ -1,5 +1,6 @@
 // O leitor de mãos nativo do Android (#242) lê os mesmos pontos que o da web, em cada formato, giro e tamanho de imagem. Precisa de clang e javac.
 //   JSON=caminho.jar node tests/olho_nativo_test.mjs [vezes que a velocidade é medida]
+// OUTRO='comando do java de outro processador|pasta da libmao.so' confere também as de 32 bits que vão no aplicativo (android/nativo/lib/armeabi-v7a e x86): com qemu-arm-static e um java armhf, por exemplo
 import assert from 'node:assert';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -14,7 +15,7 @@ const sum = crypto.createHash('sha256').update(fs.readFileSync(`${R}shared/mao/n
 assert.strictEqual(fs.readFileSync(`${R}android/nativo/mao.sum`, 'utf8').trim(), sum, 'mudou o leitor nativo: rode tools/build_nativo.sh');
 fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D, { recursive: true });
 ran('tools/build_nativo.sh', 'aqui', D);
-ran('javac', '-nowarn', '-encoding', 'UTF-8', '-cp', JAR, '-d', D, `${P}/Olho.java`, 'tests/android/br/guitarrero/OlhoCheck.java');
+ran('javac', '-nowarn', '--release', '17', '-encoding', 'UTF-8', '-cp', JAR, '-d', D, `${P}/Olho.java`, 'tests/android/br/guitarrero/OlhoCheck.java');
 
 /** A mesma cena, menor: cada ponto é o meio dos que caem nele. */
 const less = (p, w, h) => {
@@ -43,8 +44,10 @@ const speed = go => { const l = Array.from({ length: times }, () => { const t = 
 const box = eyes[0].box, web = [speed(() => { eyes[0].box = box; eyes[0].see(0.5, 1, null); }), speed(() => { eyes[1].box = null; eyes[1].find(0, 0.001); })];
 
 const say = [];
-for (const width of ['x64', 'arm64'].includes(process.arch) ? process.arch === 'arm64' ? [4, 2] : [4] : []) {
-  const got = JSON.parse(ran('java', `-Djava.library.path=${D}`, '-cp', `${D}:${JAR}`, 'br.guitarrero.OlhoCheck', `${AT}mao.net`, `${D}/imagens`, String(times), String(width)).trim().split('\n').at(-1));
+const other = process.env.OUTRO?.split('|');
+for (const width of other ? [4] : ['x64', 'arm64'].includes(process.arch) ? process.arch === 'arm64' ? [4, 2] : [4] : []) {
+  const [java, ...first] = other ? other[0].split(' ') : ['java'];
+  const got = JSON.parse(ran(java, ...first, `-Djava.library.path=${other ? other[1] : D}`, '-cp', `${D}:${JAR}`, 'br.guitarrero.OlhoCheck', `${AT}mao.net`, `${D}/imagens`, String(times), String(width)).trim().split('\n').at(-1));
   assert.strictEqual(got.width, width, 'o processador não tem as contas de 16 bits');
   let far = 0;
   want.forEach((w, i) => {
@@ -54,6 +57,6 @@ for (const width of ['x64', 'arm64'].includes(process.arch) ? process.arch === '
     const near = gaps(g, s.wide)[0];
     if (s.press !== null) assert(s.press ? near < PRESS : near > FREE, `${what}: beliscão ${near.toFixed(2)}`);
   });
-  say.push(`${width * 8} bits: seguir ${got.ms[0].toFixed(1)} ms, procurar ${got.ms[1].toFixed(1)}, imagem da tela ${got.ms[2].toFixed(2)}, as duas mãos juntas ${got.ms[3].toFixed(1)}; ponto mais longe a ${(far * 100).toFixed(2)}% da altura`);
+  say.push(`${other ? other[1].split('/').at(-1) : `${width * 8} bits`}: seguir ${got.ms[0].toFixed(1)} ms, procurar ${got.ms[1].toFixed(1)}, imagem da tela ${got.ms[2].toFixed(2)}, as duas mãos juntas ${got.ms[3].toFixed(1)}; ponto mais longe a ${(far * 100).toFixed(2)}% da altura`);
 }
 console.log(`  ok   leitor de mãos nativo, ${want.length} mãos iguais às da web (WebAssembly: seguir ${web[0].toFixed(1)} ms, procurar ${web[1].toFixed(1)}); ${say.join('; ') || 'este computador não o roda'}`);

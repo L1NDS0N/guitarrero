@@ -258,21 +258,22 @@ if espera '^MAO câmera' 60 && espera '^FPS.*EYE mão .*câmera [1-9]' 20; then 
 foto olhar-ligada; canto 176 285; sleep 4; foto olhar-pequena
 caiu 'câmera dos gestos'
 
-# Tocar com gestos, com a câmera de mentira do emulador: não há mão nenhuma nela, mas a página do ajuste, a permissão, o leitor nativo e a partida são os de verdade
+# Tocar com gestos (#278), com a câmera de mentira do emulador: não há mão nenhuma nela, mas a permissão, o leitor nativo, a tela, a rede de Libras e a partida são os de verdade
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm grant $P android.permission.CAMERA
 adb shell am start -n $P/.MainActivity --es arquivos "https://raw.githubusercontent.com/L1NDS0N/guitarrero/${SHA:-main}/web/assets/" >/dev/null; sleep 6
 tabua 0; sleep 2; gestos; sleep 4; foto mao-convite
-adb shell input tap $((W * 27 / 100)) $((H * 69 / 100))      # Ligar a câmera, dentro da moldura
-if [ $velho = 1 ]; then
-  sleep 5; foto mao-velho; adb logcat -d -v raw -s Guitarrero:V | grep -a 'mão: WebView velho' >/dev/null && ok "mão: WebView velho, o jogo avisa e segue" || no "mão: WebView velho sem aviso"
-elif espera '^MAO ligada' 90; then
-  ok "mão: $(log | grep '^MAO ligada' | tail -1)"; sleep 6; foto mao-ajuste
+canto 137 320                                             # Ligar a câmera
+if espera '^MAO câmera' 90 && espera '^FPS.*HANDS mão .*câmera [1-9]' 20; then
+  ok "mão: $(log | grep '^MAO câmera' | tail -1);$(log | grep '^FPS.*HANDS mão' | tail -1 | sed 's/.*HANDS//')"; foto mao-ajuste
+  adb logcat -c; canto 91 35; sleep 8                     # Libras: a rede mais fina chega com a câmera ligada
+  adb logcat -c; espera '^FPS.*HANDS mão .*câmera [1-9]' 20 && ! log | grep -q '^MAO sem' && ok "Libras:$(log | grep '^FPS.*HANDS mão' | tail -1 | sed 's/.*HANDS//')" || no "em Libras a câmera parou, ou a rede não veio"; foto mao-libras
+  canto 1 35; sleep 3                                      # de volta à pinça
   adb shell input keyevent BACK; sleep 2; foto mao-musicas
   tocar
   espera '^PLAY ' 40 && log | grep -q '^MAO nativa' && ok "mão: $(log | grep '^MAO nativa' | tail -1)" || no "com a mão, a partida não começou pelo leitor nativo"
   sleep 9; foto mao-partida; log | grep '^FPS.*PLAY' | sed 's/^/       /'
-else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |chromium|cr_|camera' | cut -c1-240 | tail -40; fi
+else no "o leitor de mãos não abriu"; foto mao-falhou; adb logcat -d -v brief | grep -iE 'MAO |mão|ERRO |camera' | cut -c1-240 | tail -40; fi
 caiu 'tocar com gestos'
 
 # Meus botões e a Feira: os desenhos vêm da internet na primeira vez, e o aparelho pinta

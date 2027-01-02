@@ -83,12 +83,12 @@ final class Board {
     /** Os botões da esteira de bateria, no lugar dos de size. */
     void drums() {
         float[][] on = KitView.pads(vw);
-        wide = hud.wide = false;                            // de cada lado da esteira sobra o bumbo, para qualquer polegar
+        drums = true; wide = hud.wide = false;              // antes das contas: a largura das pistas depende deles. De cada lado da esteira sobra o bumbo, para qualquer polegar
         if (pins) {                                         // nos próprios alvos; o bumbo é tudo o que fica embaixo deles e dos lados
             for (int l = 1; l <= KitView.COLS; l++) on[l] = new float[] {laneX(l - 1, KitView.COLS), SY, lane(KitView.COLS) / 2f};
             if (tall()) for (int s = 0; s < 2; s++) on[s * 5] = new float[] {s == 0 ? 92 : vw - 92, H - 62, 50};
         }
-        pads = on; drums = true;
+        pads = on;
     }
     private boolean drums;
     private double[][] round = {};                          // os botões, com a corda em volta

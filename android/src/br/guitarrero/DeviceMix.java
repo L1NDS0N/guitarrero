@@ -34,7 +34,7 @@ final class DeviceMix {
     }
     private void open(double from) throws IOException {
         if (blend != null) release();
-        final Blend b = blend = new Blend(new Blend.Tape(), new Blend.Tape(), own);
+        final Blend b = blend = new Blend(new Blend.Tape(), new Blend.Tape(), own, blend);      // recomeçar abre tudo de novo, e os pedais vão junto
         tap(song, b.mix); tap(own.file, b.stem);
         if (!b.mix.await(0.3, READY) || !b.stem.await(0.3, READY)) { release(); throw new IOException("o som não abriu a tempo"); }
         b.seek(from);

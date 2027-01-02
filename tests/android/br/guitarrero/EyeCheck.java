@@ -340,7 +340,7 @@ final class EyeCheck {
         final Eyes own = b.g.hand.eyes();
         until(b, () -> own.arm().bands(own.wide, new double[1]) != null, "as cores aparecem só com o braço"); live(b, 400); b.shot("braco-nativo-cores"); b.g.rules.rock = 50;
         must(b.g.rules.held == 0, "só o braço não toca");      // aberta e parada, a mão dele pode ser tomada pela que toca, até a outra chegar (#293)
-        cam.scene = Fake.LAID; until(b, () -> rested(own), "os dedos pousados bastam, e vale a mão que os tem no braço"); b.g.rules.rock = 50; live(b, 400); b.shot("braco-nativo-pousou");
+        cam.scene = Fake.LAID; until(b, () -> { b.g.rules.rock = 50; return rested(own); }, "os dedos pousados bastam, e vale a mão que os tem no braço"); b.g.rules.rock = 50; live(b, 400); b.shot("braco-nativo-pousou");
         must(b.g.rules.held == 0, "pousar para aprender não toca: " + b.g.rules.held);
         int[] order = own.arm().order(); int first = 0; for (int i = 0; i < 4; i++) if (order[i] == 0) first = i;
         final int bit = 1 << first;

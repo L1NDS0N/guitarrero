@@ -86,7 +86,7 @@ export class Arm {
     this.side = [0, 1].map(() => ({ points: null, plays: false, arm: false }));      // arm: desde que apareceu, esta mão já foi a do braço
     this.down = [0, 0, 0, 0]; this.maybe = [null, null, null, null]; this.was = null; this.seen = -1e9; this.held = 0;
     this.free = [false, false, false, false]; this.span = Array(4).fill(SPAN[0]); this.runs = [[], []]; this.vain = this.stray = 0;
-    this.at = null; this.spots = null; this.drawn = 0; this.used = false;      // onde a mão que toca estava; onde estão as cores; já valeu um toque desde que se começou
+    this.at = null; this.spots = null; this.drawn = 0; this.used = this.sure = false;      // onde a mão que toca estava; onde estão as cores; já valeu um toque desde que se começou; já se viu, com as duas mãos, que o jeito é o da que toca
   }
   /** Os dedos que tocam, da esquerda para a direita da tela, como as pistas: serve para canhoto e destro. */
   get order() { const f = [0, 1, 2, 3].slice(0, Math.min(MOST, this.lanes)); return this.known ? f.sort((a, b) => this.known.pose[TIP[a]][0] - this.known.pose[TIP[b]][0]) : f; }
@@ -115,7 +115,7 @@ export class Arm {
     if (!a || !open(a.pose, wide)) return false;
     this.known = { pose: a.pose, off: null };
     this.told.learned++;
-    this.free.fill(false); this.span.fill(Math.min(SPAN[1], Math.max(SPAN[0], a.shake * 3.5))); this.vain = this.stray = 0; this.runs = [[], []]; this.was = null; this.used = false;
+    this.free.fill(false); this.span.fill(Math.min(SPAN[1], Math.max(SPAN[0], a.shake * 3.5))); this.vain = this.stray = 0; this.runs = [[], []]; this.was = null; this.used = this.sure = false;
     this.at = mid(a.pose); this.seen = t; this.spots = null;
     return true;
   }
@@ -139,11 +139,12 @@ export class Arm {
     let who = this.#who(t, two, wide);
     if (who >= 0 && two[0] && two[1]) { this.side[who].arm = false; this.side[1 - who].arm = true; }
     if (this.known && who >= 0 && two[0] && two[1] && this.at) this.stray = away(mid(two[who]), this.at, wide) > away(mid(two[1 - who]), this.at, wide) ? this.stray + 1 : 0;      // aprendeu a mão do braço, e a que toca chegou depois
-    if (this.stray >= STRAY) { this.#drop(t, out); this.known = null; this.stray = 0; }
+    if (this.stray >= STRAY) { this.#drop(t, out); this.stray = 0; if (this.known.off || this.sure) this.at = null; else this.known = null; }      // se o jeito já era dela, só muda a mão
+    if (this.known && who >= 0 && two[0] && two[1] && !this.stray) this.sure = true;
     const was = this.known;
     if (!this.known || who < 0 && lone >= 0) { if (this.#rest(t, this.known ? lone : who, wide)) { if (was) { const n = this.known; this.known = was; this.#drop(t, out); this.known = n; } who = -1; } }
     this.side.forEach((s, i) => { s.plays = i === who && !!s.points; });
-    const k = this.known, mine = k && who >= 0 && all[who];
+    const k = this.known, mine = k && who >= 0 && !this.stray && all[who];
     if (mine) {
       const [ON, OFF, SURE] = k.off ? TAUGHT : RESTED, on = reach(k.pose, k.pose, wide), v = reach(mine, k.pose, wide), now = v.map((v, f) => this.#near(f, v, on)), was = this.was?.v;
       if (!k.off && !this.used && was && v.some((q, f) => Math.hypot(q[0] - was[f][0], q[1] - was[f][1]) > MOVE * 1.5)) this.vain++;

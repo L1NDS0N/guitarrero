@@ -140,6 +140,7 @@ for (const fps of [6, 10, 15]) for (const shake of [0, 2]) for (const lanes of [
   const go = (two, n) => { for (let i = 0; i < n; i++, t += 100) for (const e of arm.see(t, two(), wide).events) held = e.held; };
   go(() => [null, across(false)], 20); assert(arm.known, 'mão aberta e parada');
   go(() => [hand([]), across(false)], 20); assert(arm.known && arm.side[0].plays, 'passa a valer a que tem os dedos no braço');
+  const p = hand([]); assert(TIP.every(i => Math.hypot(arm.known.pose[i][0] - p[i][0], arm.known.pose[i][1] - p[i][1]) < 0.03), 'e o jeito aprendido é o dela, não o da outra');
   go(() => [hand(ALL), across(false)], 4); go(() => [hand([1, 2, 3]), across(false)], 4);
   assert.strictEqual(held, 1 << arm.order.indexOf(0), 'e os toques são dela');
 }

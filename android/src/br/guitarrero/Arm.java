@@ -74,7 +74,7 @@ final class Arm {
     private double[] wasZ, at;                              // at: onde a mão que toca estava
     private double wasT, drawn, seen = -1e9;
     private int vain, stray;
-    private boolean used;                                   // já valeu um toque desde que se começou
+    private boolean used, sure;                             // já valeu um toque desde que se começou; já se viu, com as duas mãos, que o jeito é o da que toca
     /** Só para os registros, como told em arm.js: leituras com nenhuma, uma e duas mãos, vezes que aprendeu e toques. */
     final int[] told = new int[5];
     double near = 99, still = 9;
@@ -173,7 +173,7 @@ final class Arm {
         Known w = new Known();
         w.pose = c.pose;
         known = w; told[3]++;
-        Arrays.fill(free, false); Arrays.fill(span, Math.min(SPAN[1], Math.max(SPAN[0], c.shake * 3.5))); vain = stray = 0; runs.get(0).clear(); runs.get(1).clear(); wasV = null; used = false;
+        Arrays.fill(free, false); Arrays.fill(span, Math.min(SPAN[1], Math.max(SPAN[0], c.shake * 3.5))); vain = stray = 0; runs.get(0).clear(); runs.get(1).clear(); wasV = null; used = sure = false;
         at = mid(c.pose); seen = t; spots = null;
         return true;
     }
@@ -203,11 +203,12 @@ final class Arm {
         int lone = both ? -1 : two[0] != null && !side[0].arm ? 0 : two[1] != null && !side[1].arm ? 1 : -1, who = who(t, two, wide);
         if (who >= 0 && both) { side[who].arm = false; side[1 - who].arm = true; }
         if (known != null && who >= 0 && both && at != null) stray = away(mid(two[who]), at, wide) > away(mid(two[1 - who]), at, wide) ? stray + 1 : 0;      // aprendeu a mão do braço, e a que toca chegou depois
-        if (stray >= STRAY) { drop(t, got); known = null; stray = 0; }
+        if (stray >= STRAY) { drop(t, got); stray = 0; if (known.off != null || sure) at = null; else known = null; }      // se o jeito já era dela, só muda a mão
+        if (known != null && who >= 0 && both && stray == 0) sure = true;
         if ((known == null || who < 0 && lone >= 0) && rest(t, known != null ? lone : who, wide, got)) who = -1;
         for (int i = 0; i < 2; i++) side[i].plays = i == who && side[i].points != null;
         Known w = known;
-        if (w != null && who == k && p != null) {
+        if (w != null && who == k && stray == 0 && p != null) {
             double[] line = w.off != null ? TAUGHT : RESTED, now = new double[4];
             double[][] on = reach(w.pose, w.pose, wide), v = reach(p, w.pose, wide);
             boolean moved = false;

@@ -1056,7 +1056,7 @@ body:has(#estudio[open]) > :is(main, #abrir-vida), body:has(dialog.destino[open]
 .so-leitor { position: absolute; white-space: nowrap; text-overflow: ellipsis; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 #historia:not([hidden]) { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr; align-items: center; gap: calc(var(--u) * 10); padding: calc(var(--u) * 10) max(calc(var(--u) * 14), env(safe-area-inset-right)) calc(var(--u) * 14) max(calc(var(--u) * 14), env(safe-area-inset-left)); background: rgba(13, 10, 22, .88); }
 #historia h2 { margin: 0; grid-column: 2; text-align: center; font: 400 calc(var(--u) * 25)/1.1 Sancreek; color: var(--cal); }
-#historia::before { content: ""; grid-column: 3; grid-row: 1; width: calc(var(--u) * 80); }      /* o título no meio, com o Voltar de um lado só */
+.capitulos { grid-column: 3; grid-row: 1; display: flex; gap: calc(var(--u) * 6); } #historia .capitulos .volta { min-width: max(48px, calc(var(--u) * 42)); padding: 0; font-size: calc(var(--u) * 26); } .capitulos [aria-disabled=true] { opacity: .45; }
 #historia .volta { grid-column: 1; grid-row: 1; min-width: calc(var(--u) * 80); white-space: nowrap; }
 .cenas { grid-column: 1 / -1; list-style: none; margin: 0 auto; padding: calc(var(--u) * 6); width: 100%; max-width: calc(var(--u) * 780); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(var(--u) * 9); overflow: auto hidden; }
 .cenas button { position: relative; width: 100%; height: calc(var(--u) * 196); padding: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; text-align: center; border: calc(var(--u) * 2) solid var(--tinta); border-radius: calc(var(--u) * 6); background: #1a1420 var(--foto) 50% 0 / auto 78% no-repeat; color: var(--cal); font-size: calc(var(--u) * 14); line-height: 1.12; }
@@ -1066,7 +1066,6 @@ body:has(#estudio[open]) > :is(main, #abrir-vida), body:has(dialog.destino[open]
 .cenas .nova { border-color: #ffb070; box-shadow: 0 0 calc(var(--u) * 16) #ff8a3c; } .cenas .nova span { background: var(--verm); }
 .cenas button:disabled { opacity: 1; } .cenas button:disabled strong, .cenas button:disabled span { color: #d8c49a; } .cenas button:disabled::before { content: ""; position: absolute; inset: 0; background: rgba(8, 6, 18, .62); } .cenas button:disabled > * { position: relative; }
 @media (max-aspect-ratio: 1/1) {
-  #historia::before { display: none; } #historia h2 { grid-column: 2 / 4; }
   #historia { --u: min(100vw / 360, 1.6px); } .cenas { grid-template-columns: 1fr; overflow: hidden auto; max-height: 100%; }
   .cenas button { height: calc(var(--u) * 92); background-size: 100% auto; background-position: 50% 40%; } .cenas button:hover { background-size: 100% auto; background-position: 50% 40%; } #historia h2 { font-size: calc(var(--u) * 20); } .cenas span { min-height: calc(var(--u) * 26); }
   [data-em-pe] #cena > .papel:not(.folheto-verso) { bottom: calc(var(--u) * 12); width: calc(var(--u) * 420); height: calc(var(--u) * 212); flex-wrap: wrap; align-content: space-between; justify-content: space-between; padding: calc(var(--u) * 6); }

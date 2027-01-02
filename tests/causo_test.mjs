@@ -1,13 +1,13 @@
-// A história da carreira (#168): as cinco cenas têm texto, gente e desenho para tudo, cabem no tempo, e o roteiro que Causo.java repete. node tests/causo_test.mjs [saida.json]
+// A história da carreira (#168): as cenas têm texto, gente e desenho para tudo, cabem no tempo, e o roteiro que Causo.java repete. node tests/causo_test.mjs [saida.json]
 import assert from 'node:assert';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { Causo, DROP, before, lasts, open, place, seen, sway, tidy, watched, won } from '../web/js/causo.js';
+import { Causo, DROP, PART, before, lasts, open, place, seen, sway, tidy, watched, won } from '../web/js/causo.js';
 
 const read = f => JSON.parse(fs.readFileSync(new URL(`../shared/${f}`, import.meta.url))), T = read('causo.json'), dolls = read('causo-bonecos.json'), files = read('causo-arquivos.json'), N = T.scenes.length;
 const text = s => s.say ?? s.note ?? s.verse.join('\n');
 
-assert.strictEqual(N, 5);
+assert.strictEqual(N, PART * T.chapters.length); assert.strictEqual(new Set(T.scenes.map(s => s.id)).size, N);
 // O nome de cada desenho traz a soma dele: trocar um muda o endereço, e o aplicativo instalado e a página em cache seguem com o de antes
 assert(files.bonecos);
 for (const [k, { file, size, sha }] of Object.entries(files)) {
@@ -32,7 +32,8 @@ for (const s of T.scenes) {
     if ('say' in x) { assert(on[x.who], `${at}: ${x.who} fala fora do palco`); const p = `${x.who}_${on[x.who][1] ?? 'fala'}`; assert(dolls[p] && dolls[`${p}_boca`], `${at}: ${p} sem boca`); }
   }
 }
-const rhyme = l => l.normalize('NFD').replace(/[^a-z ]/gi, '').trim().slice(-2).toLowerCase();
+// A rima vai da vogal tônica em diante: em dó e paletó ela é a última letra, com o acento; nas outras bastam as duas últimas
+const rhyme = l => { const s = l.replace(/[^\p{L} ]/gu, '').trim().toLowerCase(); return /[áéíóúâêô]$/.test(s) ? s.slice(-1) : s.normalize('NFD').replace(/[^a-z ]/g, '').slice(-2); };
 for (const s of T.scenes) for (const { verse: v } of s.steps) if (v) assert(rhyme(v[1]) === rhyme(v[3]) && rhyme(v[3]) === rhyme(v[5]), `rima: ${v[1]} / ${v[3]} / ${v[5]}`);
 for (const [k, [x, y, w, h, dx, dy]] of Object.entries(dolls)) if (k.endsWith('_boca')) { const [, , bw, bh] = dolls[k.slice(0, -5)]; assert(w > 0 && h > 0 && dx >= 0 && dy >= 0 && dx + w <= bw && dy + h <= bh, `${k} fora do boneco`); }
 
@@ -45,23 +46,26 @@ for (let k = 0; k < N; k++) {
   step = watched(step, k); assert(seen(step, k)); assert.strictEqual(watched(step, k), step, 'rever não muda nada');
   const w = won(step, N); assert.strictEqual(w, k < N - 1 ? step + 1 : step); step = w;
 }
-assert.deepStrictEqual([tidy(99, N), tidy(-3, N), tidy('x', N), tidy(2.5, N)], [9, 0, 0, 0]);
+assert.deepStrictEqual([tidy(99, N), tidy(-3, N), tidy('x', N), tidy(2.5, N)], [2 * N - 1, 0, 0, 0]);
 
-// Na campanha (#167): espalhadas pela lista, da primeira música ao fim, sem duas no mesmo lugar; quem chega sem ver nenhuma vê todas, na ordem
+// Na campanha (#167): cada capítulo se espalha pela lista, da primeira música ao fim, sem duas cenas no mesmo lugar; quem chega sem ver nenhuma vê o capítulo inteiro, na ordem
 const tour = [];
 for (let n = 4; n <= 60; n++) {
-  const at = T.scenes.map((_, k) => place(k, N, n)); assert(at[0] === 0 && at[N - 1] === n && at.every((v, k) => !k || v > at[k - 1]), `${n} músicas: ${at}`);
+  const at = [...Array(PART).keys()].map(k => place(k, n)); for (let k = PART; k < N; k++) assert.strictEqual(place(k, n), at[k % PART], 'todo capítulo se espalha igual'); assert(at[0] === 0 && at[PART - 1] === n && at.every((v, k) => !k || v > at[k - 1]), `${n} músicas: ${at}`);
   let s = 0; const seenAt = [];
   for (let i = 0; i <= n; i++) {
     if (i) s = won(s, N, n, i);
-    const k = before(s, N, n, i); if (k >= 0) { seenAt.push(i); s = watched(s, k); }
-    assert.strictEqual(before(s, N, n, i), -1, 'perder e tentar de novo não repete nem adianta a história');
+    const k = before(s, n, i); if (k >= 0) { seenAt.push(i); s = watched(s, k); }
+    assert.strictEqual(before(s, n, i), -1, 'perder e tentar de novo não repete nem adianta a história');
   }
   assert.deepStrictEqual(seenAt, at, `${n} músicas`);
-  for (let s = 0; s < 2 * N; s++) for (let i = 0; i <= n; i++) tour.push([n, s, i, won(s, N, n, i), before(s, N, n, i)]);
+  const more = [];                                           // e outra campanha, começada depois, traz o capítulo seguinte
+  for (let i = 1; i <= n; i++) { s = won(s, N, n, i); const k = before(s, n, i); if (k >= 0) { more.push(k); s = watched(s, k); } }
+  assert.deepStrictEqual(more, [5, 6, 7, 8, 9].slice(0, n === 4 ? 4 : 5), `${n} músicas, capítulo 2`);
+  for (let s = 0; s < 2 * N; s++) for (let i = 0; i <= n; i++) tour.push([n, s, i, won(s, N, n, i), before(s, n, i)]);
 }
-assert.deepStrictEqual([4, 5, 7, 12].map(n => T.scenes.map((_, k) => place(k, N, n))), [[0, 1, 2, 3, 4], [0, 1, 3, 4, 5], [0, 2, 4, 5, 7], [0, 3, 6, 9, 12]]);
-assert.deepStrictEqual([won(1, N, 12, 1), won(1, N), before(2, N, 12, 1), before(0, N, 4, 3)], [1, 2, -1, 0], 'cedo demais espera o lugar dela; atrasada, passa na primeira vez');
+assert.deepStrictEqual([4, 5, 7, 12].map(n => [0, 1, 2, 3, 4].map(k => place(k, n))), [[0, 1, 2, 3, 4], [0, 1, 3, 4, 5], [0, 2, 4, 5, 7], [0, 3, 6, 9, 12]]);
+assert.deepStrictEqual([won(1, N, 12, 1), won(1, N), before(2, 12, 1), before(0, 4, 3)], [1, 2, -1, 0], 'cedo demais espera o lugar dela; atrasada, passa na primeira vez');
 
 // Avançar completa a fala e só depois passa; voltar mostra a de antes, com o palco dela
 {
@@ -87,6 +91,6 @@ if (process.argv[2]) {                                       // o roteiro para o
     }
     out.push({ k, acts, want, lasts: lasts(s) });
   }
-  fs.writeFileSync(process.argv[2], JSON.stringify({ scenes: out, tour, steps: [...Array(12).keys()].map(i => [i - 1, tidy(i - 1, N), won(tidy(i - 1, N), N), watched(tidy(i - 1, N), 2)]) }));
+  fs.writeFileSync(process.argv[2], JSON.stringify({ scenes: out, tour, steps: [...Array(2 * N + 2).keys()].map(i => [i - 1, tidy(i - 1, N), won(tidy(i - 1, N), N), watched(tidy(i - 1, N), 2)]) }));
 }
 console.log(`  ok   história: ${N} cenas, ${T.scenes.map(s => `${Math.round(lasts(s) / 1000)} s`).join(', ')}`);

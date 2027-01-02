@@ -2377,7 +2377,7 @@ const cases = {
     const q = await open(''); await q.click('#itens .abrir-treino'); assert(await q.locator('[data-aula=star]').count() === 1 && await q.locator('[data-aula=hammer]').count() === 0, 'no computador, só o que há no computador'); await shot(q, 'treino-computador'); await q.keyboard.press('Escape'); assert.strictEqual(await q.evaluate(() => guitarrero.screen), 'menu');
     return [p, 'setinhas, lua inteira e ondular em pé; a chave no cartão; no computador, só o que serve lá'];
   },
-  async 'história'() {                                      // o capítulo 1 (#168): a vitória abre a cena, toque, teclado e controle, em pé, e sem os desenhos
+  async 'história'() {                                      // os capítulos 1 e 2 (#168, #33): a vitória abre a cena, toque, teclado e controle, em pé, e sem os desenhos
     const short = JSON.parse(fs.readFileSync(path.join(SONGS, 'catalog.json')));
     short.songs.find(s => s.id === 'coco-do-lobisomem').length_ms = 5000;      // a música acaba logo
     const p = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, before: q => q.route('**/data/catalog.json', r => r.fulfill({ json: short })) });
@@ -2392,10 +2392,17 @@ const cases = {
     assert.match(await p.textContent('[data-cena=ensaio]'), /Vença uma música/); await p.tap('#historia .volta'); assert.strictEqual(await now(p), 'menu');
     await begin(p, 'Coco do Lobisomem', 'Fácil', 4); await p.waitForSelector('#fim .folheto', { timeout: 30000 }); assert.match(await p.textContent('#fim .folheto'), /Abriu uma cena/); await shot(p, 'historia-convite');
     await p.tap('#fim .folheto >> text=Assistir'); assert.strictEqual(await now(p), 'cena'); await p.tap('#cena .pula'); assert.strictEqual(await now(p), 'fim', 'da cena, volta ao resultado'); assert.strictEqual(await kept(p), 3);
-    for (const [k, n] of [[0, 7], [1, 4], [2, 3], [3, 9], [4, 8]]) { await go(p, k, n); await shot(p, `historia-cena-${k + 1}`); assert.deepStrictEqual(await tidy(p, '#cena'), [], `cena ${k + 1}`); }
+    for (const [k, n] of [[0, 7], [1, 4], [2, 3], [3, 9], [4, 8], [5, 11], [6, 6], [7, 9], [8, 13], [9, 7]]) { await go(p, k, n); await shot(p, `historia-cena-${k + 1}`); assert.deepStrictEqual(await tidy(p, '#cena'), [], `cena ${k + 1}`); }
     const u = await open('', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, kept: { ...SEEN, up: true, causo: 8 } });
     await shot(u, 'historia-em-pe-menu'); await u.tap('#abrir-historia'); await shot(u, 'historia-em-pe-lista'); assert.deepStrictEqual(await tidy(u, '#historia'), [], 'lista em pé');
-    for (const [k, n] of [[0, 0], [1, 4], [4, 9]]) { await go(u, k, n); await shot(u, `historia-em-pe-${k + 1}`); assert.deepStrictEqual(await tidy(u, '#cena'), [], `em pé, cena ${k + 1}`); }
+    for (const [k, n] of [[0, 0], [1, 4], [4, 9], [5, 9], [9, 1]]) { await go(u, k, n); await shot(u, `historia-em-pe-${k + 1}`); assert.deepStrictEqual(await tidy(u, '#cena'), [], `em pé, cena ${k + 1}`); }
+    // Quem acabou o primeiro capítulo: a vitória abre o segundo, a lista abre nele e as setas passam de um ao outro
+    const d = await open('', { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, kept: { ...SEEN, causo: 10 } }), head = () => d.textContent('#historia h2');
+    await d.tap('#abrir-historia'); assert.match(await head(), /^Capítulo 2/); assert.deepStrictEqual(await tidy(d, '#historia'), [], 'lista do capítulo 2'); await d.waitForTimeout(600); await shot(d, 'historia-capitulo-2');
+    assert.deepStrictEqual(await d.$$eval('.cenas button', l => l.map(b => !b.disabled)), [true, false, false, false, false]);
+    await d.tap('.capitulos button:first-child'); assert.match(await head(), /^Capítulo 1/); assert.strictEqual(await d.locator('.cenas button:not(:disabled)').count(), 5); assert.strictEqual(await d.getAttribute('.capitulos button:first-child', 'aria-disabled'), 'true');
+    await d.tap('.capitulos button:last-child'); await d.tap('[data-cena=chegada]'); await d.tap('#cena .pula'); assert.match(await head(), /^Capítulo 2/, 'da cena, volta ao capítulo dela'); assert.strictEqual(await kept(d), 11);
+    assert.strictEqual(await d.evaluate(() => { const w = guitarrero.historia.win(); return `${w.k} ${w.text}`; }), '6 2. O almoço');
     const c = await open('', { kept: { ...SEEN, causo: 2 }, before: q => q.addInitScript(() => { window.pad = { mapping: 'standard', index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [window.pad]; }) });
     const pad = async i => { for (const on of [true, false]) { await c.evaluate(([i, on]) => { pad.buttons[i].pressed = on; }, [i, on]); await c.waitForTimeout(250); } };
     await c.click('#abrir-historia'); await shot(c, 'historia-computador'); assert.deepStrictEqual(await tidy(c, '#historia'), [], 'lista no computador'); assert(await c.evaluate(() => { const l = document.querySelector('.cenas'); return l.scrollWidth <= l.clientWidth + 1; }), 'as cinco cenas cabem lado a lado'); await c.keyboard.press('Enter'); assert.strictEqual(await now(c), 'cena', 'o foco já está na cena nova'); await ready(c);
@@ -2413,7 +2420,7 @@ const cases = {
     const f = await open('', { viewport: { width: 806, height: 360 }, hasTouch: true, isMobile: true, before: q => q.route('**/assets/causo/bonecos-*.webp', r => r.abort()) });
     await f.evaluate(() => guitarrero.historia.play(0)); await f.waitForSelector('#cena .longo'); await shot(f, 'historia-sem-desenho'); assert.deepStrictEqual(await tidy(f, '#cena'), [], 'sem desenho');
     await f.tap('#cena .longo'); await f.tap('#cena .principal'); await f.tap('#cena .principal'); assert.strictEqual(await at(f), 1, 'a história segue só com o texto'); await shot(f, 'historia-so-texto');
-    return [p, 'cinco cenas; a primeira vitória convida uma vez, e a vitória abre a seguinte; toque, teclado, controle, em pé e sem os desenhos'];
+    return [p, 'dez cenas, em dois capítulos; a primeira vitória convida uma vez, e a vitória abre a seguinte; toque, teclado, controle, em pé e sem os desenhos'];
   },
   async 'quem já joga'() {                                 // de antes da apresentação: com recorde, nada interrompe; as dicas vêm uma por visita
     const best = { 'coco-do-lobisomem/1/5/2': { score: 900, stars: 3, pct: 80 } }, p = await open('', { kept: { diff: 1, best } });

@@ -38,6 +38,7 @@ FACE = dict(                                                       # pele, cabel
     nenzinha=((138, 84, 56), (64, 50, 46), None, "batom", .7),
     pitoco=((150, 92, 60), (226, 222, 214), "bigode", None, 1.0),
     seuze=((112, 68, 44), (236, 230, 218), None, None, 1.0),
+    astolfo=((226, 168, 138), (92, 58, 36), None, None, .5),
 )
 generate_assets.FACES.update(FACE)
 troupe.WHO.update({k: k for k in FACE})
@@ -90,6 +91,13 @@ def figure(f, G, R, size, ink, only=None):
     return go
 
 
+def suit(c, p):
+    """Terno de linho: o veio do pano, a camisa aparecendo no decote e o bolso com lenço."""
+    x, y = p[:, 0], p[:, 1]
+    c = c * (.82 + .22 * lump(p, (70, 9, 70)))[:, None]
+    return spots(c, (p[:, 2] < -.02) & (abs(x) < .135 * ((y - 1.06) / .42).clip(0, 1)) & (y > 1.06), WHITE)
+
+
 # ---------------------------------------------------------------- pedaços
 def head(b, C):
     """Pontos na medida da cabeça de troupe.person, com o giro dela."""
@@ -137,7 +145,7 @@ def person(p, C):
     if C.get("open"): o = jaw(o, b, C, C["open"])
     out += o
     h, G, R = head(b, C)
-    fat, sk = C.get("fat", 1), C["skin"]
+    fat, sk, a = C.get("fat", 1), C["skin"], [V(*v) for v in C["arms"]]
     if C.get("brow"):                                              # sobrancelha de tábua, caída por fora: cara de gente boa
         up, w = C["brow"]
         up += .014 * bool(C.get("open"))
@@ -185,7 +193,6 @@ def person(p, C):
     if C.get("goatee"):                                            # a barba vai com o queixo
         y = -.262 - C.get("open", 0)
         add(C["hc"], .3, mn(slab(h, (0, y, -.150), (.135, .050, .085), -.10, .02), slab(h, (0, y - .070, -.150), (.090, .045, .060), -.25, .02)) * 1.36, "fio")
-    a = [V(*v) for v in C["arms"]]
     if C.get("book"):                                              # folheto de cordel aberto na mão
         Q, S = a[3] + V(-.02, .16, -.09), rot("y", -10) @ rot("x", -14) @ rot("z", 6)
         q = (b - Q) @ S
@@ -207,6 +214,37 @@ def person(p, C):
         add(rgb("e0bc74"), .1, mx(r - .165, abs(e[:, 2] + .25 * e[:, 0] ** 2) - .012) * .8, ("liso", weave))
         add(rgb("a87838"), .1, (np.hypot(r - .165, e[:, 2] + .25 * e[:, 0] ** 2) - .013) * .8)
         add(LEATH, .3, capsule(q, V(0, -.10, 0), V(0, .12, 0), .016))
+    if C.get("suit"):                                              # lapela, gravata e botão; boina de cineasta e bigodinho de ponta virada
+        z, dark = -.185 * fat - .018, tuple(np.array(C["shirt"]) * .62)
+        add(dark, .1, mn(*[beam(b, V(q * .155, 1.475, z + .05), V(q * .020, 1.075, z - .010), .040, .026) for q in (-1, 1)]), ("liso", None))
+        tie = lambda c, w: np.where((np.sin((w[:, 0] + w[:, 1]) * 95) > .35)[:, None], V(*rgb("f0c83c")), c)
+        add(rgb("c0241c"), .5, mn(slab(b, (0, 1.455, z - .005), (.040, .032, .026), -.2), slab(b, (.006, 1.265, z - .012), (.046, .165, .014), .35)), ("liso", tie))
+        add(rgb("4a2c14"), .8, mn(*[slab(b, (.0, y, z - .012), (.018, .018, .012)) for y in (1.03, .93)]), ("liso", None))
+        add(WHITE, .1, slab(b, (.175, 1.36, z + .012), (.048, .030, .014), .3), ("liso", None))
+        for e, w in ((a[0], a[1]), (a[2], a[3])):                      # a manga vai até o punho, com a camisa aparecendo
+            add(C["shirt"], .1, beam(b, e, e + (w - e) * .74, .092, .084), suit)
+            add(WHITE, .1, beam(b, e + (w - e) * .74, e + (w - e) * .84, .078, .078), ("liso", None))
+        q = (h - V(.045, .245, .01)) @ rot("z", -13)
+        add(rgb("7a1f2c"), .12, smin(ellipsoid(q, V(0, 0, 0), V(.315, .088, .285)), slab(q, (-.03, -.055, 0), (HW + .012, .035, HD_ + .012)), .03) * 1.30, ("liso", lambda c, w: c * (.80 + .3 * lump(w, (60, 60, 60)))[:, None]))
+        add(rgb("7a1f2c"), .12, capsule(q, V(0, .07, 0), V(.03, .125, 0), .016) * 1.36, ("liso", None))
+        m = [capsule(h, V(s * .010, -.086, -HD_ - .020), V(s * .085, -.098, -HD_ - .018), .013, .011) for s in (-1, 1)]
+        m += [capsule(h, V(s * .085, -.098, -HD_ - .018), V(s * .132, -.062, -HD_ - .016), .011, .005) for s in (-1, 1)]
+        add(C["hc"], .4, mn(*m[:2]) * 1.36, "fio"); add(C["hc"], .4, mn(*m[2:]) * 1.36, "fio")
+    if C.get("film"):                                              # a câmera de manivela, com os dois rolos em cima
+        Q, S = V(*C["film"]), rot("y", C.get("pan", -28))
+        q = (b - Q) @ S
+        add((.055, .050, .055), .9, box(q, V(0, 0, 0), V(.085, .115, .160), .014), ("liso", None))
+        rim = lambda g: mx(np.hypot(g[:, 1], g[:, 2]) - .098, abs(g[:, 0]) - .030)
+        for z in (-.088, .098):
+            g = q - V(0, .205, z)
+            add((.10, .095, .10), 1.0, rim(g), ("liso", None))
+            add((.55, .50, .42), 1.8, mn(mx(abs(np.hypot(g[:, 1], g[:, 2]) - .078) - .007, abs(g[:, 0]) - .036), mx(np.hypot(g[:, 1], g[:, 2]) - .022, abs(g[:, 0]) - .042)), ("liso", None))
+        e = np.hypot(q[:, 0], q[:, 1] - .01)
+        add((.50, .46, .40), 1.8, mn(mx(e - .056, abs(q[:, 2] + .205) - .050), mx(e - .070, abs(q[:, 2] + .262) - .016)), ("liso", None))
+        add((.05, .10, .22), 2.6, mx(e - .050, abs(q[:, 2] + .276) - .006), ("liso", None))
+        add((.50, .28, .12), .4, mn(capsule(q, V(0, -.11, .02), V(0, -.25, .03), .026), capsule(q, V(.09, -.01, .05), V(.15, -.01, .05), .010)), ("liso", None))
+        add((.60, .42, .16), 1.6, mn(box(q, V(.088, .045, 0), V(.004, .014, .100), .002), ellipsoid(q, V(.155, -.01, .05), V(.022, .022, .022))), ("liso", None))
+        add(sk, .16, slab(q, (.0, -.175, -.01), (.050, .045, .050), 0, .02))
     if C.get("spade"):                                             # a pá mal escondida atrás das costas
         Q, S = V(.20, 1.05, .36), rot("z", -24)
         q = (b - Q) @ S
@@ -385,6 +423,7 @@ nenzinha = dict(who="nenzinha", brow=OLD, skin=(.36, .185, .105), hc=(.075, .05,
 pitoco = bare("menino", who="pitoco", brow=OLD, hc=(.72, .70, .66), specs=(.20, .10, .04), nose=1, sleeve=.6, sh=1)
 vo = bare("vo", brow=OLD, shirt=rgb("eadcd2"), skirt=rgb("eadcd2"), pat=NIGHT, spat=NIGHT, shawl=rgb("8a4a96"), dip=0)
 seuze = dict(who="seuze", brow=(.004, .022), skin=(.20, .095, .05), hc=(.74, .70, .62), hair=0, hat="palha", shirt=rgb("eee6d2"), pants=rgb("35507c"), apron=rgb("2f7a48"), scarf=rgb("c0322a"), stache=1, cheeks=1, fat=1.12, sleeve=.72)
+astolfo = dict(who="astolfo", brow=(.006, .010), skin=(.66, .36, .25), hc=(.13, .06, .03), hair=0, shirt=rgb("dcc79a"), pat=suit, pants=rgb("c8b084"), suit=1, specs=(.04, .03, .03), cheeks=1, fat=1.06, sleeve=1, sh=1)
 JAW = .050
 P = {
     "zefinha": (person, 16, dict(zefinha, sit=0, look=10, tilt=-3, arms=LAP)),
@@ -413,6 +452,9 @@ P = {
     "rosa_fala": (person, -6, bare("cantora", brow=LADY, look=6, tilt=-5, open=JAW, arms=((-.50, 1.14, -.20), (-.52, 1.48, -.40), (.52, 1.12, -.10), (.34, .96, -.26)))),
     "seuze": (person, 6, dict(seuze, look=2, tilt=-2, arms=((-.54, 1.12, -.02), (-.34, .94, -.24), (.54, 1.12, -.02), (.34, .94, -.24)))),
     "seuze_fala": (person, 6, dict(seuze, look=-6, tilt=5, open=JAW, arms=((-.54, 1.12, -.02), (-.34, .94, -.24), (.56, 1.14, -.20), (.60, 1.52, -.34)))),
+    "astolfo": (person, 8, dict(astolfo, look=4, tilt=-3, film=(.24, 1.18, -.44), arms=DOWN[:2] + ((.50, 1.08, -.12), (.25, 1.00, -.42)))),
+    "astolfo_fala": (person, 8, dict(astolfo, look=-6, tilt=5, open=JAW, film=(.26, 1.14, -.44), arms=((-.52, 1.16, -.18), (-.56, 1.56, -.34), (.50, 1.06, -.12), (.27, .96, -.42)))),
+    "astolfo_pa": (person, 8, dict(astolfo, look=-14, tilt=-5, spade=1, open=JAW, arms=BEHIND)),
     "alma": (ghost, 8, dict(look=0, tilt=-4, arms=((-.56, 1.06, -.22), (.56, 1.06, -.22)))),
     "alma_fala": (ghost, 8, dict(look=0, tilt=6, open=.035, arms=((-.62, 1.40, -.24), (.62, 1.44, -.24)))),
     "repente": (parrot, 14, dict(look=22, tilt=6)),
@@ -564,7 +606,7 @@ def dolls(ss=2):
     for k, (a, b, *_) in pos.items(): sheet.paste(boxes[k], (a, b))
     out = ROOT / "web/assets/causo"
     out.mkdir(parents=True, exist_ok=True)
-    save(sheet, out / "bonecos.webp", 420)
+    save(sheet, out / "bonecos.webp", 440)
     palcos.files()
     (ROOT / "shared/causo-bonecos.json").write_text(json.dumps(dict(sorted(pos.items())), separators=(",", ":")) + "\n")
 

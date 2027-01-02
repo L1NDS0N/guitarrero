@@ -72,6 +72,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             art.moons = BitmapFactory.decodeStream(asset("luas.webp"), null, o);
             art.drums = BitmapFactory.decodeStream(asset("bateria.webp"), null, o);
             art.mold = BitmapFactory.decodeStream(asset("moldura.webp"), null, o);
+            art.signs = BitmapFactory.decodeStream(asset("mao/sinais.webp"), null, o);
             art.pictures = BitmapFactory.decodeStream(asset("opcoes.webp"), null, o);
             art.names = new Names(Library.text(asset("nomes.json")));
             Yard.load(bytes(asset("cena.bin")), where);
@@ -646,15 +647,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public void ease() { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); }       // logo abaixo do desenho: quem espera a mão é a música
     /** Quantos quartos de volta a tela está girada. */
     int tilted() { return getWindowManager().getDefaultDisplay().getRotation(); }
-    @Override public byte[] palms(Hand.Load l) throws IOException {
+    @Override public byte[] palms(String name, Hand.Load l) throws IOException {
         org.json.JSONObject o;
-        try { o = new org.json.JSONObject(Library.text(asset("mao/arquivos.json"))).getJSONObject("mao.net"); } catch (org.json.JSONException e) { throw new IOException(e); }
+        try { o = new org.json.JSONObject(Library.text(asset("mao/arquivos.json"))).getJSONObject(name); } catch (org.json.JSONException e) { throw new IOException(e); }
         File dir = new File(getNoBackupFilesDir(), "mao");
         int size = o.optInt("size");
         String sum = o.optString("sha");
-        boolean far = !Nets.kept(dir, "mao/mao.net", size, sum);
+        boolean far = !Nets.kept(dir, "mao/" + name, size, sum);
         byte[] b = new byte[size];
-        try (InputStream in = Nets.open(dir, "mao/mao.net", size, sum)) { for (int at = 0, n; at < size; at += n) { if ((n = in.read(b, at, Math.min(65536, size - at))) < 0) throw new IOException("veio pela metade"); l.at((at + n) / (double) size, far); } }
+        try (InputStream in = Nets.open(dir, "mao/" + name, size, sum)) { for (int at = 0, n; at < size; at += n) { if ((n = in.read(b, at, Math.min(65536, size - at))) < 0) throw new IOException("veio pela metade"); l.at((at + n) / (double) size, far); } }
         return b;
     }
     /** Um pedaço da tela virtual, em pixels da tela. */

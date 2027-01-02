@@ -10,6 +10,11 @@ import org.json.JSONObject;
 /** Guitarra no braço (#169): Arm igual ao da web, notícia por notícia. O roteiro sai de tests/arm_test.mjs. */
 final class ArmCheck {
     private static boolean same(double a, double b) { return Math.abs(a - b) < 1e-6; }
+    private static boolean near(Object a, Object b) {
+        if (!(b instanceof JSONArray)) return b instanceof Number ? same(((Number) a).doubleValue(), ((Number) b).doubleValue()) : String.valueOf(a).equals(String.valueOf(b));
+        for (int i = 0; i < ((JSONArray) b).length(); i++) if (!near(((JSONArray) a).get(i), ((JSONArray) b).get(i))) return false;
+        return ((JSONArray) a).length() == ((JSONArray) b).length();
+    }
     static void run(File script) throws Exception {
         JSONObject o = new JSONObject(new String(Files.readAllBytes(script.toPath()), "UTF-8"));
         double wide = o.getDouble("wide");
@@ -34,6 +39,23 @@ final class ArmCheck {
                 n++; moves += got.size();
             }
         }
+        int taught = 0;
+        for (Object x : o.getJSONArray("lessons")) {         // a aula dos dedos
+            JSONArray a = (JSONArray) x, steps = a.getJSONArray(0);
+            JSONObject want = a.getJSONObject(1);
+            Lesson l = new Lesson(50);
+            for (int i = 0; i < steps.length(); i++) {
+                JSONArray s = steps.getJSONArray(i), q = s.optJSONArray(2);
+                double[][] p = q == null ? null : new double[21][2];
+                if (p != null) for (int k = 0; k < 21; k++) for (int j = 0; j < 2; j++) p[k][j] = q.getJSONArray(k).getDouble(j);
+                Check.must(l.put(s.getDouble(0), s.getInt(1), p, wide) == s.getBoolean(3) && l.step == s.getInt(4) && l.weak == s.getInt(5), "aula " + taught + ", passo " + i);
+            }
+            JSONObject got = l.known.json();
+            for (String k : want.keySet()) Check.must(near(got.get(k), want.get(k)), "aula " + taught + ", " + k + ": " + got.get(k) + " x " + want.get(k));
+            Check.must(Arm.Known.of(got).json().similar(got), "a aula guardada volta igual");
+            taught++;
+        }
+        System.out.println("  ok   aula dos dedos: " + taught + " iguais às da web");
         System.out.println("  ok   guitarra no braço: " + n + " leituras e " + moves + " mudanças iguais às da web");
     }
 }

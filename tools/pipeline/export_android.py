@@ -118,7 +118,7 @@ def main(out):
     (a / "mao/base.css").write_text((WEB / "css/style.css").read_text().split("/* Até aqui, vai também na página da câmera do Android")[0])      # papel, letra e botões, os mesmos da web
     shutil.copy(WEB / "css/mao.css", a / "mao/maos.css")
     paper(hd, a / "mao")
-    for f in ("olho.wasm", "olho-rapido.wasm", "arquivos.json", "LICENCA.txt"):
+    for f in ("olho.wasm", "olho-rapido.wasm", "arquivos.json", "sinais.webp", "LICENCA.txt"):
         shutil.copy(WEB / "assets/mao" / f, a / "mao")
     shutil.rmtree(a / "charts")                    # sobra de quando a lista era outra
     shutil.copytree(SHARED / "charts", a / "charts", dirs_exist_ok=True)

@@ -1,7 +1,7 @@
 package br.guitarrero;
 
 /** A mão na frente da câmera vira pistas: igual a web/js/hands.js, conferido por roteiro. Entram os 21 pontos por mão (Eyes); sai o que cada mão belisca. */
-final class Hands {
+class Hands {
     static final double PRESS = 0.33, FREE = 0.5;           // distância das pontas pelo tamanho da mão: encostou, soltou
     private static final int[] TIP = {8, 12, 16};           // indicador, médio e anelar
     private static final double LOST = 130, OPEN = 300, HIGH = 0.3;
@@ -22,7 +22,7 @@ final class Hands {
         return Math.min(g[0], Math.min(g[1], g[2])) > FREE;
     }
 
-    static final class Side { double seen = -1e9, t; int finger = -1, lane = -1; double[] gap; volatile double[][] points; }
+    static final class Side { double seen = -1e9, t, since; int finger = -1, lane = -1, maybe = -1, next = -1; double[] gap; volatile double[][] points; }
     interface Out { void event(double t, int held); void star(); }
     final int lanes;
     final Side[] side = {new Side(), new Side()};
@@ -31,7 +31,8 @@ final class Hands {
     int held;
     Hands(int lanes) { this.lanes = lanes; }
 
-    private double touch(Side s, int k, double[][] p, double t, double wide) {
+    /** Lê o que a mão faz e devolve a hora da mudança; a pista fica em s.next. */
+    double touch(Side s, int k, double[][] p, double t, double wide) {
         double[] gap = gaps(p, wide);
         int near = 0, was = s.finger;
         for (int f = 0; f < 3; f++) if (laneOf(k, f, lanes) < 0) gap[f] = 9;
@@ -45,6 +46,7 @@ final class Hands {
             if (a != b) at = s.t + (t - s.t) * Math.min(1, Math.max(0, (line - a) / (b - a)));
         }
         s.gap = gap;
+        s.next = s.finger < 0 ? -1 : laneOf(k, s.finger, lanes);
         return at;
     }
     /** Notícia da mão k: t é quando a imagem foi feita; p, os pontos, já como no espelho, ou null se ela não está ali; wide, largura da imagem pela altura. */
@@ -53,8 +55,8 @@ final class Hands {
         s.points = p;
         if (p != null || t - s.seen > LOST) {
             double at = t;
-            if (p != null) { at = touch(s, k, p, t, wide); s.seen = s.t = t; } else { s.finger = -1; s.gap = null; }
-            int lane = s.finger < 0 ? -1 : laneOf(k, s.finger, lanes);
+            if (p != null) { at = touch(s, k, p, t, wide); s.seen = s.t = t; } else { s.finger = s.next = -1; s.gap = null; }
+            int lane = s.next;
             if (lane != s.lane) {
                 s.lane = now[k] = lane;
                 held = (now[0] < 0 ? 0 : 1 << now[0]) | (now[1] < 0 ? 0 : 1 << now[1]);

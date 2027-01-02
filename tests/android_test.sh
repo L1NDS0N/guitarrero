@@ -12,7 +12,7 @@ if [ ! -f "$J" ]; then
   echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $J.new" | sha256sum -c --quiet
   mv "$J.new" "$J"
 fi
-python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'retratos', 'hud', 'vida', 'pedais', 'amps', 'luas', 'bateria', 'moldura', 'opcoes')]; [Image.open(f'web/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('feira', 'encruzilhada')]"      # o Java2D não lê WebP
+python3 -c "from PIL import Image; [Image.open(f'$B/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('atlas', 'retratos', 'hud', 'vida', 'pedais', 'amps', 'luas', 'bateria', 'moldura', 'opcoes')]; [Image.open(f'web/assets/{n}.webp').convert('RGBA').save(f'$T/{n}.png') for n in ('feira', 'encruzilhada')]; Image.open('web/assets/mao/sinais.webp').convert('RGBA').save('$T/sinais.png')"      # o Java2D não lê WebP
 mkdir -p "$T/oficina"; python3 -c "from PIL import Image; import glob, os; [Image.open(f).convert('RGBA').save('$T/oficina/' + os.path.basename(f)[:-4] + 'png') for f in glob.glob('web/assets/oficina/*.webp')]"
 mkdir -p "$T/causo"; python3 -c "from PIL import Image; import json; [Image.open('web/assets/causo/' + e['file']).convert('RGBA').save(f'$T/causo/{n}.png') for n, e in json.load(open('shared/causo-arquivos.json')).items()]"
 # Os testes tocam as músicas de tests/songs; a que vai no APK é conferida à parte (publicada)
@@ -203,6 +203,7 @@ if (missed < 50) throw new Error(`sinais perdidos: ${missed}`);
 console.log(JSON.stringify(out));
 JS
 node tests/olho_test.mjs
+node tests/libras_test.mjs "$T/letras-libras.json" >/dev/null
 node tests/eye_test.mjs "$T/olhar.json" "$T/olhar.imagens"
 node tests/arm_test.mjs "$T/braco.json"
 JSON="$J" node tests/olho_nativo_test.mjs
@@ -269,7 +270,7 @@ node tests/motor_test.mjs
 tools/build_nativo.sh aqui "$T"
 # Muitos casos correm no relógio de verdade: todos de uma vez, a máquina engasga e eles estouram o tempo sem defeito nenhum
 bad=0; pids=(); most=$(($(nproc) * 2))
-for k in ${CASO:-treino campanha licoes ritmo torneios jogadores conversa opcoes memes plateia assistir outra quintal camera feira duo voz cantar cantar-sala partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos quedas macaco edicao refazer gerador semouvir largada entrada apresenta controle mao olhar letras regras telas passos previa silabas cliques minhas pinos empe 2 3 4 5 6 oficina historia cenas botoes}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Djava.library.path="$T" -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
+for k in ${CASO:-treino campanha licoes ritmo torneios jogadores conversa opcoes memes plateia assistir outra quintal camera feira duo voz cantar cantar-sala partes marcas faixa pedais gestos limpeza meio editor faixas gravar bateria disco luas manobras turma slide vida etiquetas pacote conta sincronismo bloco publicada relogio lan download estudio fila fora avisos quedas macaco edicao refazer gerador semouvir largada entrada apresenta controle mao olhar ajustar letras regras telas passos previa silabas cliques minhas pinos empe 2 3 4 5 6 oficina historia cenas botoes}; do while [ "$(jobs -rp | wc -l)" -ge $most ]; do sleep 0.1; done; java -Djava.awt.headless=true -Djava.library.path="$T" -Dstdout.encoding=UTF-8 -cp "$T:$J" br.guitarrero.Check $k "$A" "$OUT" "$T/roteiro.json" 2>"$T/$k.err" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || bad=1; done
 if [ -z "${CASO:-}" ] && [ $bad = 0 ]; then      # os sons do menu (#189): entre todos os casos, passou-se por todas as telas que têm botão e som
   silent=$(comm -23 <(sed -nE 's/^ *enum Screen \{ (.*) \}/\1/p' android/src/br/guitarrero/Game.java | tr -d ' ' | tr ',' '\n' | grep -vxE 'PLAY|TRAIN|DRILL|TUNER|WATCH|SCENE' | sort) <(cat "$OUT"/sons-*.txt | sort -u))

@@ -90,12 +90,13 @@ final class WebHand implements Hand.Wire {
             if (p.matches("/assets/(GermaniaOne|Sancreek)-Regular\\.ttf")) return give("font/ttf", act.getAssets().open(p.substring(8)));
             if (p.matches("/js/[a-z-]+\\.js")) return give("text/javascript", asset(p.substring(4)));
             if (p.matches("/assets/mao/olho(-rapido)?\\.wasm")) return give("application/wasm", asset(p.substring(12)));
-            if (p.matches("/assets/mao/(mao\\.net|fina\\.net|sinais\\.webp)")) {
+            if (p.equals("/assets/mao/sinais.webp")) return give("image/webp", asset("sinais.webp"));
+            if (p.matches("/assets/mao/(mao|fina)\\.net")) {
                 String n = p.substring(12);
                 JSONObject o = new JSONObject(Library.text(asset("arquivos.json"))).getJSONObject(n);
                 File dir = new File(act.getNoBackupFilesDir(), "mao");
                 boolean kept = Nets.kept(dir, "mao/" + n, o.getLong("size"), o.getString("sha"));
-                WebResourceResponse r = give(n.endsWith("webp") ? "image/webp" : "application/octet-stream", Nets.open(dir, "mao/" + n, o.getLong("size"), o.getString("sha")));
+                WebResourceResponse r = give("application/octet-stream", Nets.open(dir, "mao/" + n, o.getLong("size"), o.getString("sha")));
                 r.setResponseHeaders(Nets.note(kept));
                 return r;
             }

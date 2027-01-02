@@ -20,7 +20,7 @@ import org.json.JSONObject;
  * Um erro solto no desenho ou no toque também fica aqui, mas perde só um quadro (slip); repetido sem parar, o jogo fecha.
  */
 final class Falls {
-    static final int KEEP = 12, LINES = 24, ROW = 30;       // quedas guardadas; linhas de cada uma; quadros seguidos com erro até desistir
+    static final int KEEP = 12, TOP = 8, OURS = 8, ROW = 30;       // quedas guardadas; linhas de cada erro, as primeiras e mais as do jogo; quadros seguidos com erro até desistir
     static final String CRASH = "Erro no jogo", SLIP = "Erro contornado", NATIVE = "Erro no código nativo", MEMORY = "Faltou memória", STUCK = "Parou de responder", KILLED = "Fechado pelo Android";
 
     static final class Fall {
@@ -107,14 +107,20 @@ final class Falls {
 
     /* ---------------------------------------------- texto */
 
-    /** O erro e onde foi, com as causas, sem nada da pessoa. */
+    /** O erro e onde foi, com as causas, sem nada da pessoa. Depois das primeiras linhas, só as do jogo: são elas que dizem quem chamou. */
     static String trace(Throwable e) {
         StringBuilder s = new StringBuilder();
-        int n = 0;
-        for (int deep = 0; e != null && deep < 4 && n < LINES; deep++, e = e.getCause()) {
+        for (int deep = 0; e != null && deep < 4; deep++, e = e.getCause()) {
             s.append(deep > 0 ? "\ncausa: " : "").append(name(e));
             StackTraceElement[] l = e.getStackTrace();
-            for (int i = 0; i < l.length && i < (deep == 0 ? 14 : 6) && n < LINES; i++, n++) s.append("\n  ").append(l[i].getClassName().replace("br.guitarrero.", "")).append('.').append(l[i].getMethodName()).append(':').append(l[i].getLineNumber());
+boolean gap = false;
+            for (int i = 0, ours = 0; i < l.length && ours < OURS; i++) {
+                if (i >= TOP && !l[i].getClassName().startsWith("br.guitarrero.")) { gap = true; continue; }
+                if (i >= TOP) ours++;
+                if (gap) s.append("\n  ...");
+                gap = false;
+                s.append("\n  ").append(l[i].getClassName().replace("br.guitarrero.", "")).append('.').append(l[i].getMethodName()).append(':').append(l[i].getLineNumber());
+            }
         }
         return s.toString();
     }

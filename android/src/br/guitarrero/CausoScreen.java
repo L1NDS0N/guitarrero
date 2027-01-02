@@ -149,7 +149,8 @@ final class CausoScreen {
         if (art) {
             Bitmap b = back;
             float z = Math.max(up ? Math.min(DEEP, (foot + 40) / b.getHeight()) : h / b.getHeight() * 1.03f, w / b.getWidth() * 1.03f), bw = b.getWidth() * z, top = up ? foot + 40 - b.getHeight() * z : 0;
-            a.image(b, mid - bw / 2 + (calm ? 0 : (float) Math.sin(s.at * 0.7 + s.t / 9000) * 5), top, bw, b.getHeight() * z, 255);
+            float over = up ? Math.max(w / 2 + 6 - bw, Math.min(-w / 2 - 6, -bw * (float) s.scene.optDouble("look", 0.5))) : -bw / 2;        // em pé só cabe um pedaço do cenário: look diz qual fica no meio
+            a.image(b, mid + over + (calm ? 0 : (float) Math.sin(s.at * 0.7 + s.t / 9000) * 5), top, bw, b.getHeight() * z, 255);
             for (int i = 0; top > 0 && i < 35; i++) a.rect(0, top + i * 2, w, 2, (int) (255 * (1 - i / 35f)) << 24 | NIGHT);      // em pé, o palco fica embaixo e some no escuro em cima
             if (up && !verse && h >= 782) a.text(name(k), mid, top / 2 + 40, 28, Art.CREAM, 0, true, true);
             if (verse) doll("pitoco", mid + (up ? h < 782 ? -120 : -90 : VERSE), foot, q, "fala", s.typing() && (long) (s.t / 105) % 2 == 0, 0, true, Causo.DROP, calm);

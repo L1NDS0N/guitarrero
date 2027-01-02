@@ -131,7 +131,7 @@
       ]
     },
     {
-      "id": "chegada", "name": "A chegada", "place": "atolado", "light": [226, 206, 214],
+      "id": "chegada", "name": "A chegada", "place": "atolado", "look": 0.76, "light": [226, 206, 214],
       "steps": [
         {"verse": ["O carro entrou pela rua", "e atolou de fazer dó.", "Desceu um homem suado,", "de gravata e paletó,", "e perguntou pela seca", "com lama no mocotó."]},
         {"on": {"astolfo": [-10], "zefinha": [-200]}, "who": "astolfo", "say": "Boa noite, brava gente! Sou o doutor Astolfo. Vim filmar o povo sofrido da seca."},

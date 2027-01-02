@@ -95,7 +95,8 @@ export class Historia {
     if (this.#failed !== 'texto') { c.fillStyle = '#0b0a18'; c.fillRect(-half, 0, half * 2, H); }
     if (this.#art) {
       const { back } = this.#art, q = Math.max(tall() ? Math.min(DEEP, (foot + 40) / back.height) : H / back.height * 1.03, half * 2 / back.width * 1.03), top = tall() ? foot + 40 - back.height * q : 0, calm = this.#home.calm();
-      c.drawImage(back, -back.width * q / 2 + (calm ? 0 : Math.sin(s.at * 0.7 + s.t / 9000) * 5), top, back.width * q, back.height * q);
+      const bw = back.width * q, over = tall() ? Math.max(half + 6 - bw, Math.min(-half - 6, -bw * (s.scene.look ?? 0.5))) : -bw / 2;      // em pé só cabe um pedaço do cenário: look diz qual fica no meio
+      c.drawImage(back, over + (calm ? 0 : Math.sin(s.at * 0.7 + s.t / 9000) * 5), top, bw, back.height * q);
       if (top > 0) { const g = c.createLinearGradient(0, top, 0, top + 70); g.addColorStop(0, '#0b0a18'); g.addColorStop(1, 'rgba(11,10,24,0)'); c.fillStyle = g; c.fillRect(-half, top, half * 2, 70); }      // em pé, o palco fica embaixo e some no escuro em cima
       if (s.step.verse) this.#doll(c, 'pitoco', tall() ? H < 782 ? -120 : -90 : VERSE, foot, k, 'fala', s.typing && Math.floor(s.t / 105) % 2 === 0, 0, true, DROP);
       else for (const [i, [who, x, pose, age]] of s.cast.entries()) this.#doll(c, who, x * by, foot, k, pose, who === s.step.who && s.mouth, i, who === s.step.who && s.typing, calm ? DROP : age);

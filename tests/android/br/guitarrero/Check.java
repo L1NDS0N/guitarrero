@@ -57,7 +57,7 @@ public final class Check {
         double pos; boolean on; int misses; String loaded; final List<String> fx = new ArrayList<>();
         int silence; public void load(String asset, File f, int s, Lift own) throws IOException { loaded = asset != null ? asset : f.getName(); silence = s; }
         public void start(int ms) { start(ms, 1); }
-        float rate = 1; boolean slows = true; public void start(int ms, float r) { pos = ms; rate = r; on = true; }
+        float rate = 1; boolean slows = true; Runnable begins; public void start(int ms, float r) { if (begins != null) begins.run(); pos = ms; rate = r; on = true; }
         public boolean slows() { return slows; }
         boolean yields; public void pace(float r) { if (yields) rate = r; }      // só onde o jogo anda no relógio de verdade, como o da sala
         public void stop() { on = false; }
@@ -231,6 +231,7 @@ public final class Check {
         }
         String version = "dev", page = "", refuse; byte[] installed;
         public String version() { return version; }
+        Falls falls = new Falls(null, "1.0"); public Falls falls() { return falls; }
         public String device() { return "Teste Um, Android 14 (34), 8 núcleos"; }
         public boolean midi() { return !prefs.containsKey("semmidi"); }
         public void browse(String u) { page = u; }
@@ -2072,6 +2073,8 @@ public final class Check {
                 case "download": download(); update(); nets(); break;
                 case "fora": AwayCheck.run(new File(a[3]).getParentFile()); break;
                 case "avisos": NoticeCheck.run(); break;
+                case "quedas": FallCheck.run(); break;
+                case "macaco": MonkeyCheck.run(a.length > 4 ? Integer.parseInt(a[4]) : 30, a.length > 5 ? Long.parseLong(a[5]) : 1); break;
                 case "fila": QueueCheck.run(new File(a[3]).getParentFile()); break;
                 case "memes": MemesCheck.rules(new File(new File(a[3]).getParentFile(), "memes.json")); MemesCheck.screens(); break;
                 case "estudio": studio(new File(a[3]).getParentFile()); break;

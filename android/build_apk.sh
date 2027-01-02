@@ -39,7 +39,7 @@ aapt2 link -o "$B/base.apk" -I "$JAR" --manifest "$M" --java "$B/gen" -A "$B/ass
   --min-sdk-version $MIN --target-sdk-version 34 --version-code $((a * 10000 + b * 100 + c)) --version-name "${VERSION#v}" "$B/res.zip"
 javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR" -d "$B/stubs" $(find android/stubs -name "*.java")       # só para compilar: não vão no APK
 javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$JAR:$B/stubs" -d "$B/classes" android/src/br/guitarrero/*.java "$B"/gen/br/guitarrero/{Cena,Tinta}.java
-# O R8 tira o que ninguém chama e encurta os nomes (#213); android/r8.pro diz o que é chamado de fora. Nome curto num erro: build/android/mapping.txt
+# O R8 tira o que ninguém chama (#213); android/r8.pro diz o que é chamado de fora. O que mudou de lugar: build/android/mapping.txt
 classes=$(find "$B/classes" -name '*.class')
 java -cp "$R8" com.android.tools.r8.D8 --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --output "$B/dex" $classes; before=$(stat -c %s "$B/dex/classes.dex")
 java -cp "$R8" com.android.tools.r8.R8 --release --min-api $MIN --lib "$JAR" --classpath "$B/stubs" --pg-conf android/r8.pro --pg-map-output "$B/mapping.txt" --output "$B/dex" $classes

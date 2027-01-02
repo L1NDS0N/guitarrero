@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Telas e partida. Quem chama frame() e os toques é a MainActivity (ou o teste). */
 final class Game implements Rules.Events {
-    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, TUNER, EYE, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DECOR, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
+    enum Screen { MENU, LOADING, PLAY, PAUSE, END, ONLINE, FIND, ROOM, RANK, STUDIO, SONGS, OPTIONS, ABOUT, VOICE, FACES, PADS, BLOCK, INTRO, TRAIN, LIFE, CLOUD, EDITOR, SPACE, FALLS, TUNER, EYE, SING, YARD, SEAT, WATCH, LOBBY, MEMES, CUP, BELLS, PEDALS, BUTTONS, DECOR, DRILLS, DRILL, ARRANGE, PALS, PAPO, CAMPAIGN, STORY, SCENE }
     enum Key { UP, DOWN, LEFT, RIGHT, OK, BACK, START, STAR }
     interface Answer { void got(String s); }
     interface Picked { void got(File copy, String file, String title, String artist); }     // cópia que já é do jogo; null: não deu para ler
@@ -33,6 +33,8 @@ final class Game implements Rules.Events {
         String OTHER_KEY = "Esta cópia tem outra assinatura. Desinstale e instale pela página.";
         Talk.Wire wire(Talk t);                                     // página da ligação direta; null: este aparelho não tem
         String version();
+        default Falls falls() { return NO_FALLS; }         // as vezes em que o jogo fechou sozinho
+        Falls NO_FALLS = new Falls(null, "");
         default String device() { return ""; }              // modelo, versão do Android e núcleos, para os registros
         default int detail() { return 0; }                          // o perfil gráfico de agora: 0 Alto, 1 Médio, 2 Leve, 3 Mínimo
         default void detail(int want) { }                           // o que a pessoa escolheu; -1: Automático
@@ -251,6 +253,7 @@ final class Game implements Rules.Events {
         padScreen = new PadScreen(this, a, host.midi());
         disc = new DiscScreen(this, host.place());
         space = new CleanScreen(this, a);
+        erros = new FallScreen(this, a);
         arrange = new Arrange(this, a);
         records = new RecordsScreen(this, a);
         Mic mic = host.mic();
@@ -365,6 +368,7 @@ final class Game implements Rules.Events {
         host.save("name", name = nick);
         if (wan != null) wan.connect();
     }
+    final FallScreen erros;                                 // registros de erro
     final CleanScreen space;                                // espaço e limpeza
     /** Por que não dá para apagar nada agora; vazio: dá. */
     String busy() {
@@ -557,7 +561,7 @@ final class Game implements Rules.Events {
                 if (screen == Screen.PLAY && (Math.abs(x - sw + Hud.PAUSE_X) < 27 && Math.abs(y - Hud.PAUSE_Y) < 27 || enter.canSkip())) { taps.add(new float[] {x, y}); return; }
                 if ((screen == Screen.PLAY || drills.star()) && board.dale(x, y) && board.hud.ready(rules)) { keys.add(Key.STAR); return; }
                 if (m == 0) { if (y > 50 && (!board.pins || board.high(y))) keys.add(Key.STAR); return; }
-            } else if (old == null) return;
+            } else if (old == null || old.length < 4) return;       // o dedo já estava na tela quando a partida abriu (#283): só vale depois de soltar
             else {
 
                 java.util.ArrayDeque<float[]> way = paths.get(id);
@@ -567,7 +571,8 @@ final class Game implements Rules.Events {
                 int side = Thumbs.side(Integer.numberOfTrailingZeros((int) old[0]), nowLanes());
                 int s = lastFinger[side] == id ? Thumbs.swipe(side, x - way.peek()[0], y - way.peek()[1], x < 8 || x > sw - 8, y > sh - 8) : 0;
                 if (s != 0) { while (way.size() > 1) way.poll(); edge(0, s); old[3] = 1; }
-                if (rules.armed != null && rules.armed.moon > 0 && (rules.armed.mask & (int) old[0]) != 0) old[3] = 2;      // na volta da lua o dedo não troca de botão até soltar
+                Rules.Note arrow = rules.armed;             // o desenho pode acabar com ela no meio desta conta
+                if (arrow != null && arrow.moon > 0 && (arrow.mask & (int) old[0]) != 0) old[3] = 2;      // na volta da lua o dedo não troca de botão até soltar
                 Thumbs.Curl c = curls.get(id);
                 if (lastFinger[side] == id && c != null) { int was = c.did(); c.add(x, y); int did = c.did() & ~was; if (did != 0) edge(0, Thumbs.spin(side, did)); }
                 Rules.Note g = rules.glide;
@@ -993,7 +998,13 @@ final class Game implements Rules.Events {
     private boolean tried;                                  // na tela de fim de uma tentativa
     private boolean set() { return match || attempt != null; }      // dificuldade e notas combinadas, sem pausa
     private long cupAt;                                     // quando o resultado de uma partida de torneio dá lugar à chave
-    void pause() {
+    /** Vem da linha da interface, e mexe na partida e na sala: espera o quadro que estiver sendo desenhado acabar (#283). Quem tem a tranca de Game não chama isto, senão uma linha esperaria a outra. */
+    void pause() { synchronized (desk) { halt(); } }
+    private final Object desk = new Object();               // um quadro, ou uma pausa: nunca os dois juntos
+    /** Roda no começo do próximo quadro: para o que chega de outra linha e mexe no jogo. */
+    void soon(Runnable r) { soon.add(r); }
+    private final java.util.Queue<Runnable> soon = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private void halt() {
         previa.away();
         if (cloud != null) cloud.flush();
         feel.stop();
@@ -1163,7 +1174,9 @@ final class Game implements Rules.Events {
     /** Telas em que a câmera pode esperar ligada pela próxima música. */
     private static final java.util.Set<Screen> AIM = java.util.EnumSet.of(Screen.LOADING, Screen.PLAY, Screen.PAUSE, Screen.END, Screen.SONGS, Screen.CAMPAIGN, Screen.OPTIONS, Screen.EYE, Screen.PADS);
     private boolean resumed;                                // a fila que o jogo deixou no meio já voltou a andar
-    void frame(Canvas c, long t) {
+    void frame(Canvas c, long t) { synchronized (desk) { paint(c, t); } }
+    private void paint(Canvas c, long t) {
+        for (Runnable r; (r = soon.poll()) != null; ) r.run();
         if (screen != Screen.SONGS) steps.field(false);
         if (roda != null && screen != Screen.YARD) roda.field(false);
         hearing(t);
@@ -1345,6 +1358,7 @@ final class Game implements Rules.Events {
         c.save(); c.scale(zoom, zoom); c.translate(0, lift);
         float real = vw, sheet = screen == Screen.ONLINE ? 430 : screen == Screen.ROOM ? 590 : screen == Screen.END && !match && over == null ? 600 : vw;
         vw = real - tips.room(real, sheet);                 // a folha chega para o lado, e a dica não cobre nada
+        if (screen == Screen.MENU && tips.showing().isEmpty() && !home.leaving && host.falls().fresh()) tips.ask("queda", "O jogo fechou sozinho", "O motivo ficou anotado, para ver e copiar.", "Ver", "Agora não", erros::open);
         if (screen == Screen.INTRO) intro.draw(vw);
         else if (screen == Screen.DRILLS) drills.draw(vw);
         else if (screen == Screen.STORY) story.draw(vw);
@@ -1360,6 +1374,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.PALS) pals.draw(vw);
         else if (screen == Screen.PAPO) papos.draw(vw);
         else if (screen == Screen.SPACE) space.draw(vw);
+        else if (screen == Screen.FALLS) erros.draw(vw);
         else if (screen == Screen.BELLS) bells.draw(vw);
         else if (screen == Screen.PEDALS) rack.draw(vw, t);
         else if (screen == Screen.BUTTONS) skins.draw(vw, t);
@@ -1416,6 +1431,7 @@ final class Game implements Rules.Events {
             case STUDIO: if (shelf.plain()) { w = Steps.UP_W; h = Steps.UP_H; } else h = 726; break;
             case SONGS: if (!parts.open()) { w = Steps.UP_W; h = Steps.UP_H; } break;
             case BLOCK: case SPACE: h = 690; break;
+            case FALLS: h = 574; break;
             case RANK: case ONLINE: w = Steps.UP_W; h = Steps.UP_H; break;
             case VOICE: h = 520; break;
             case LOBBY: h = Lobby.UP_H + 14; break;
@@ -1497,6 +1513,7 @@ final class Game implements Rules.Events {
         else if (screen == Screen.CLOUD) cloudScreen.back();
         else if (screen == Screen.SEAT || screen == Screen.WATCH) stands.leave("");
         else if (screen == Screen.SPACE) space.back();
+        else if (screen == Screen.FALLS) erros.back();
         else if (screen == Screen.BELLS) bells.back();
         else if (screen == Screen.PEDALS) rack.back();
         else if (screen == Screen.BUTTONS) skins.back();
@@ -1921,6 +1938,7 @@ final class Game implements Rules.Events {
         button("Procurar sozinho: " + (upAuto ? "ligado" : "desligado"), x, y + 242, w / 2 - 5, 36, false, false, () -> { upAuto = !upAuto; host.save("update", upAuto ? "1" : "0"); });
         button("Página do projeto", x + w / 2 + 5, y + 242, w / 2 - 5, 36, false, false, () -> host.browse(PAGE + (fresh ? "/releases/latest" : "")));
         close(x + w + 2, y + 6, this::leaveAbout);
+        button("Registros de erro", x, y + 284, w / 2 - 5, 42, false, false, erros::open);
         if (!up.busy) button(fresh ? "Atualizar agora" : "Procurar atualização", x + w / 2 + 5, y + 284, w / 2 - 5, 42, true, true, fresh ? this::update : () -> later(() -> up.check(true)));
     }
 

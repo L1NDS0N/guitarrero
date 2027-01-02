@@ -42,6 +42,7 @@ nosso() { # a queda desta linha é do jogo? No Android 5, o próprio comando am 
   [ -z "$n" ] || adb logcat -d -v time | tr -d '\r' | grep -E "Start proc $n:$P/|Start proc $P .*pid=$n |Process $P \(pid $n\)|Guitarrero *\( *$n\)|pid $n \($P\)|pid: $n, .*>>> $P <<<|\( *$n\): Process: $P," >/dev/null
 }
 caiu() { # o aplicativo fechou com erro? Mostra onde, antes que o próximo passo limpe o registro
+  adb logcat -d -v time -s Guitarrero:E | tr -d '\r' | grep -a -m1 -A12 'ERRO contornado' && no "$1: um erro que o jogo contornou (#283)"
   local e; e=$(adb logcat -d -v time | tr -d '\r' | grep -E 'AndroidRuntime.*(FATAL|Process|Exception|Error|Caused|at )|Fatal signal|/DEBUG|/libc|Force finishing|has died' | grep -vE 'AndroidRuntime START|Calling main' | cut -c7-240)
   local q= l; while IFS= read -r l; do [ -z "$l" ] || { nosso "$l" && q=$l || echo "       queda de outro processo: $l"; }; done < <(echo "$e" | grep -E "FATAL EXCEPTION|Fatal signal")
   [ -n "$q" ] && [ "$q" != "${visto:-}" ] || return 0        # no Android 5 o registro antigo volta: conta uma vez só
@@ -292,6 +293,12 @@ if [ $velho = 0 ]; then
   espera '^PLAY ' 40 && sleep 14; foto botoes-partida; cena 'Meus botões'
   caiu 'Meus botões'
 fi
+# Uma queda de verdade (#283): o Android derruba o jogo, que abre de novo, tem o motivo anotado uma vez só e convida a ver
+adb shell am force-stop $P; adb logcat -c; adb shell am start -n $P/.MainActivity >/dev/null; espera '^FPS.*MENU' 30
+adb shell am crash $P; sleep 4; adb shell am force-stop $P; adb logcat -c; MARCA=.
+adb shell am start -n $P/.MainActivity >/dev/null
+if espera '^QUEDAS Erro no jogo, tela MENU' 30 && sleep 3 && [ "$(log | grep -c '^QUEDAS Erro no jogo')" = 1 ]; then ok "queda anotada: $(log | grep -m1 '^QUEDAS')"; foto queda-convite
+else no "a queda não ficou anotada"; log | grep -aE '^QUEDAS|quedas' | head; adb logcat -d -v raw -s Guitarrero:W | grep quedas | head -5; fi
 # Em pé, só para quem escolhe: o jogo abre deitado, e a opção vira a tela. Por último, num aparelho sem nada guardado
 MARCA=.
 adb logcat -c; adb shell am force-stop $P; adb shell pm clear $P >/dev/null; vira em-pe; sleep 2      # o Android ainda fecha o que sobrou do jogo depois de limpar

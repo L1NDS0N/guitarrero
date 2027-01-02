@@ -48,6 +48,8 @@ final class WebVoice implements Talk.Wire {
             web.setWebViewClient(new WebViewClient() {
                 @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return file(r.getUrl(), talk.files); }
                 @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; }
+                // Android 8: sem isto, a página que cai leva o jogo junto (#283). Fica sem voz até a próxima sala
+                public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { Log.w(TAG, "voz: a página caiu"); close(); talk.fell(); return true; }
             });
             web.setWebChromeClient(new WebChromeClient() {
                 @Override public void onPermissionRequest(PermissionRequest q) {

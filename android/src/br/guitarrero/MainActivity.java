@@ -45,6 +45,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        falls = DeviceFalls.of(this, version());             // antes de tudo: o que cair daqui em diante fica anotado
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs = getPreferences(MODE_PRIVATE);
@@ -270,13 +271,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             try {
                 if (gl != null) gl.begin(Math.round(ox * us), Math.round(oy * us), Math.round(vw * us), Math.round(vh * us), vw, vh);
                 c.drawColor(gl != null ? 0 : 0xff0b0a18, android.graphics.PorterDuff.Mode.SRC);
-                c.save();
+                final int saved = c.save();
                 c.scale(s, s);
                 c.translate(ox, oy);
                 c.clipRect(0, 0, vw, vh);
-                game.frame(c, t);
+                DeviceFalls.at(this, game.screen.name());
+                try { game.frame(c, t); falls.fine(); }
+                catch (RuntimeException e) { slipped(e); }  // um erro solto custa um quadro, e não o jogo
                 hold(game.hold());
-                c.restore();
+                c.restoreToCount(saved);
                 busy += System.nanoTime() - n0;
                 hint.frame(System.nanoTime() - drawn);
             } finally { if (gpu) h.getSurface().unlockCanvasAndPost(c); else h.unlockCanvasAndPost(c); }
@@ -320,7 +323,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     private void finger(MotionEvent e, int i, int kind) {
         padId = -1;
-        game.touch(e.getPointerId(i), (e.getX(i) - padX) / touchScale, (e.getY(i) - padY) / touchScale, kind);
+        try { game.touch(e.getPointerId(i), (e.getX(i) - padX) / touchScale, (e.getY(i) - padY) / touchScale, kind); }
+        catch (RuntimeException x) { slipped(x); }
+    }
+    private Falls falls;
+    @Override public Falls falls() { return falls; }
+    /** Anota o erro e segue; se não para de acontecer, fecha como sempre, que é melhor do que uma tela parada. */
+    private void slipped(RuntimeException e) {
+        Log.e(TAG, "ERRO contornado", e);
+        if (!falls.slip(Thread.currentThread().getName(), e, System.currentTimeMillis())) throw e;
     }
 
     /** Teclado no editor de notas: o que a tecla escreve, e as que não escrevem. */
@@ -765,7 +776,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             asking = true;
             game.clicks.say("abre");
             boolean up = view.getHeight() > view.getWidth();
-            DeviceSlip d = new DeviceSlip(this, paper, touchScale, view.getWidth() / touchScale, up, title, now, max, to);
+            DeviceSlip d = new DeviceSlip(this, paper, touchScale, view.getWidth() / touchScale, up, title, now, max, s -> game.soon(() -> to.got(s)));       // a resposta mexe nas listas que o desenho lê
             d.setOnDismissListener(x -> { asking = false; game.clicks.say("fecha"); });
             d.show();
         });

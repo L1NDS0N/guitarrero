@@ -90,12 +90,13 @@ final class Online {
         private boolean kicked;
         Link() { super("rede"); setDaemon(true); }
 
-        void shut() { try { if (s != null) s.close(); } catch (IOException e) { /* já estava fechado */ } interrupt(); }
+        /** Só nas linhas da rede: fechar TLS ainda escreve, e na linha da interface o Android derruba o jogo por isso (#283). */
+        private void shut() { try { if (s != null) s.close(); } catch (IOException e) { /* já estava fechado */ } interrupt(); }
 
-        /** Fecha depois de dar tempo ao que já estava na fila: "saí" precisa chegar, senão a outra pessoa espera à toa. */
+        /** Fecha em outra linha, porque quem pede costuma ser a da interface, e depois de dar tempo ao que já estava na fila: "saí" precisa chegar, senão a outra pessoa espera à toa. */
         void last() {
-            if (out.isEmpty()) { shut(); return; }
-            Thread t = new Thread(() -> { try { sleep(300); } catch (InterruptedException e) { /* fecha já */ } shut(); }, "rede-fim");
+            int more = out.isEmpty() ? 0 : 300;
+            Thread t = new Thread(() -> { try { sleep(more); } catch (InterruptedException e) { /* fecha já */ } shut(); }, "rede-fim");
             t.setDaemon(true);
             t.start();
         }
